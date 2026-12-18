@@ -4,6 +4,13 @@
 
 ## 2026-12-19 컨테이너 개발 실행 선택
 
+### 버전·도구 추천안 — 사용자 확정 전
+
+- 공식 문서 확인 후 Java 25 LTS·Spring Boot 4.2.0, Gradle 9.9.4 Wrapper/Groovy DSL, Node.js 24 LTS/npm, Next.js 16.5.3 App Router·React 19 계열·TypeScript 5.1 이상 호환 버전, PostgreSQL 18.7을 추천했다. React·TypeScript·Node의 정확한 패치와 이미지 태그/다이제스트는 승인 후 프로젝트 생성 시 확인·고정한다. `latest`를 재현 기준으로 삼지 않는다.
+- 호환성 근거: [Java LTS](https://www.oracle.com/java/technologies/java-se-support-roadmap.html), [Spring Boot 요구사항](https://docs.spring.io/spring-boot/system-requirements.html), [Gradle Java 호환표](https://docs.gradle.org/current/userguide/compatibility.html), [Next.js 설치·버전 요구사항](https://nextjs.org/docs/app/getting-started/installation), [Node 지원 릴리스](https://nodejs.org/en/about/previous-releases), [PostgreSQL 지원 정책](https://www.postgresql.org/support/versioning/). Java 25는 Gradle 9.1 이상에서 실행 지원하며 Boot 4.2는 Gradle 9.x를 지원한다. 문서 호환성 확인이며 실제 조합 빌드 검증은 아니다.
+- 개발은 기존 Windows·Docker Compose로 시작하고, 배포는 핵심 흐름 검증 후 Linux 서버 한 대에 Compose·Nginx·HTTPS로 구성하는 안을 제안했다. 호스팅·서버 버전·예산·도메인은 미정이며 유료 자원은 생성하지 않았다.
+- 이번 작업은 추천안 제시와 근거 조사다. 사용자 확정 전이며 앱 생성·의존성 설치·이미지 다운로드·컨테이너 실행은 하지 않았다.
+
 - 사용자가 개발 실행 방식을 컨테이너로 선택했다. Windows에서 백엔드·프론트엔드·개발 DB를 Docker Compose로 구성하는 기본안을 준비한다. 이 선택으로 배포 서버·환경이나 앱/이미지 버전까지 정한 것은 아니다.
 - 확인한 설치 상태: Docker CLI 29.9.2, Compose v5.6.1. 이는 현재 PC의 관찰값이며 앱 버전 선정 결과가 아니다. Docker 엔진 정보 조회는 Linux 엔진 파이프 연결 실패로 종료되어 실제 컨테이너 실행은 검증하지 못했다.
 - 이번에는 실행 방식을 문서에 반영하고 설치·연결 상태를 조회했다. 설치·Docker 시작·이미지 다운로드·컨테이너 생성·앱 프로젝트 생성은 수행하지 않았다.
