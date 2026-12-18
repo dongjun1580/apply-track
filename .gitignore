@@ -1,0 +1,39 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
+*.pem
+*.key
+*.p12
+*.pfx
+/secrets/
+/.local/
+/.codex/
+/.agents/
+
+# Runtime files and user uploads
+/uploads/
+/storage/
+/data/
+*.log
+
+# Build output and dependencies
+**/build/
+**/target/
+**/.gradle/
+**/node_modules/
+**/.next/
+**/coverage/
+
+# Worktrees and machine-specific files
+/.worktrees/
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.iml

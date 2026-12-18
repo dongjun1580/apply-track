@@ -1,0 +1,23 @@
+# Apply Track
+
+지원한 회사, 채용 마감일, 전형 진행 상황과 합격·불합격 결과를 관리하는 개인용 웹 서비스.
+
+백엔드 취업용 포트폴리오로 약 한 달 동안 개발할 예정이다. 현재는 프로젝트 준비 단계이며 앱 코드는 아직 없다.
+
+- 백엔드: Java · Spring Boot · Spring Data JPA
+- DB: PostgreSQL
+- 백엔드 아키텍처: 헥사고날(Ports and Adapters)
+- 프론트엔드 기본값: Next.js · React · TypeScript
+- 버전·배포 환경과 상세 기능 범위는 추후 확정한다.
+
+개인 에이전트 키트와 HTML 학습 자료는 `H:/study-agent-kit`에 분리해 보관한다. 개발 지침은 [AGENTS.md](AGENTS.md)를 따른다.
+
+다음 작업을 이어갈 때는 [프로젝트 기준과 인수인계](docs/project-context.md)를 먼저 확인한다. 목표, 현재 상태, 미정 사항과 다음 작업 순서를 기록한다.
+
+검토 중인 설계는 [서비스 흐름과 MVP 설계 초안](docs/service-flow.md)에 정리한다. 확정된 요구사항과 제안을 구분하며 아직 구현된 기능은 없다.
+
+데이터 관계와 제약 후보는 [데이터 관계 설계 초안](docs/data-model.md)에서 검토한다. 물리 스키마 확정 전이다.
+
+포트·어댑터 책임과 외부 호출·자동 수집·트랜잭션 경계는 [아키텍처 검토 초안](docs/architecture.md)에 정리한다. 구현 전 검토안이다.
+
+GitHub 운영과 기능별 브랜치·작업 폴더 분리는 [개발 협업 방식](docs/development-workflow.md)을 따른다.
