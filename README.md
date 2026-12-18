@@ -8,6 +8,7 @@
 - DB: PostgreSQL
 - 백엔드 아키텍처: 헥사고날(Ports and Adapters)
 - 프론트엔드 기본값: Next.js · React · TypeScript
+- 개발 실행: Windows에서 컨테이너 사용. Docker Compose 구성을 기본안으로 준비한다.
 - 버전·배포 환경과 상세 기능 범위는 추후 확정한다.
 
 개인 에이전트 키트와 HTML 학습 자료는 `H:/study-agent-kit`에 분리해 보관한다. 개발 지침은 [AGENTS.md](AGENTS.md)를 따른다.
