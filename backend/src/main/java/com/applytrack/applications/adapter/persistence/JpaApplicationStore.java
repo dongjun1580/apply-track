@@ -15,7 +15,7 @@ import org.springframework.data.domain.*;
   try{return insert.execute(tx->view(repository.saveAndFlush(new ApplicationEntity(owner,input))));}
   catch(DataIntegrityViolationException error){var winner=repository.findByOwnerIdAndRequestId(owner,input.requestId());if(winner.isEmpty())throw error;return replay(winner.get(),input);}
  }
- private ApplicationView replay(ApplicationEntity entity,ApplicationInput input){if(!entity.input().equals(input))throw new ApplicationFailure.Conflict();return view(entity);}
+ private ApplicationView replay(ApplicationEntity entity,ApplicationInput input){if(!input.fingerprint().equals(entity.registrationFingerprint))throw new ApplicationFailure.Conflict();return view(entity);}
  public ApplicationView detail(UUID owner,UUID id){return view(repository.findByIdAndOwnerIdAndTrashedAtIsNull(id,owner).orElseThrow(ApplicationFailure.Missing::new));}
  public Results list(UUID owner,int page,int size,String status){if(page<0||size<1||size>100||status!=null&&!Set.of("PREPARING","SUBMITTED").contains(status))throw new IllegalArgumentException("Invalid page or status");var paging=PageRequest.of(page,size,Sort.by(Sort.Order.desc("createdAt"),Sort.Order.asc("id")));var result=status==null?repository.findByOwnerIdAndTrashedAtIsNull(owner,paging):repository.findByOwnerIdAndTrashedAtIsNullAndSubmissionStatus(owner,status,paging);return new Results(result.stream().map(JpaApplicationStore::view).toList(),page,size,result.getTotalElements(),result.getTotalPages());}
  private static ApplicationView view(ApplicationEntity e){return new ApplicationView(e.id,e.companyName,e.postingTitle,e.sourceUrl,e.jobDescription,e.qualifications,e.memo,e.input().deadline(),e.submissionStatus,e.revision,e.createdAt,e.updatedAt);}
