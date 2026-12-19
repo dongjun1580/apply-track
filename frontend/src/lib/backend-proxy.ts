@@ -1,6 +1,6 @@
 import "server-only";
 
-const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session"]);
+const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 
 export async function proxyBackend(request: Request, path: string) {
   if (!paths.has(path)) return new Response(null, { status: 404 });
@@ -35,6 +35,11 @@ export async function proxyBackend(request: Request, path: string) {
       signal: AbortSignal.timeout(15000),
     });
     if (upstream.status >= 300 && upstream.status < 400) throw new Error("redirect");
+    if (upstream.status === 204) {
+      const headers = new Headers({ "Cache-Control": "no-store" });
+      for (const cookie of upstream.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
+      return new Response(null, { status: 204, headers });
+    }
     const reader = upstream.body?.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
