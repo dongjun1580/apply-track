@@ -54,7 +54,12 @@ public class AuthenticationConfiguration {
             http.oauth2Login(login -> login.userInfoEndpoint(info -> info.oidcUserService(request -> {
                 var verified = new org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService().loadUser(request);
                 var linker = http.getSharedObject(org.springframework.context.ApplicationContext.class).getBean(com.applytrack.auth.application.port.in.LinkExternalIdentity.class);
-                return new LinkedOidcUser(linker.link("google", verified.getSubject()), verified);
+                try {
+                    return new LinkedOidcUser(linker.link("google", verified.getSubject()), verified);
+                } catch (RuntimeException failure) {
+                    throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException(
+                        new org.springframework.security.oauth2.core.OAuth2Error("account_link_failed"));
+                }
             })).defaultSuccessUrl(frontend + "/applications/new", true)
                     .failureUrl(frontend + "/applications/new?login=failed"));
         }
