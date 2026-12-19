@@ -62,6 +62,12 @@ docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 
 빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 도메인 저장·조회 기능 테스트가 아니다. 현재 DB 스키마는 자동 생성하지 않고 `ddl-auto=validate`를 사용한다. 업무 테이블·마이그레이션은 다음 기능에서 설계와 함께 도입한다.
 
+지원 도메인 규칙만 검사하려면 DB 없이 다음 명령을 사용할 수 있다. 이 검사는 위 Spring/DB 통합 테스트를 포함하지 않는다.
+
+```powershell
+docker compose run --rm --no-deps backend sh ./gradlew test --tests 'com.applytrack.applications.domain.*' bootJar --no-daemon
+```
+
 프론트 패키지 변경 후에는 lockfile도 갱신하고 이미지를 다시 빌드한다. 서비스 시작 시 `npm ci`를 실행하여 재사용 중인 의존성 볼륨도 lockfile에 맞춘다.
 
 ```powershell
