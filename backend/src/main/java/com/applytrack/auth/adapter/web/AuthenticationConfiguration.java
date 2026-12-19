@@ -14,6 +14,11 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class AuthenticationConfiguration {
     @Bean
+    com.applytrack.auth.application.port.in.LinkExternalIdentity identityLink(com.applytrack.auth.application.port.out.IdentityStore store) {
+        return new com.applytrack.auth.application.IdentityLinkService(store);
+    }
+
+    @Bean
     @Conditional(GoogleConfigured.class)
     ClientRegistrationRepository googleRegistration(
             @Value("${applytrack.google.client-id:}") String id,

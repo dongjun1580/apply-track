@@ -22,7 +22,12 @@ class AuthenticationSecurityTests {
     @EnableWebMvc
     @EnableWebSecurity
     @Import({AuthenticationConfiguration.class, AuthenticationController.class})
-    static class Config {}
+    static class Config {
+        @org.springframework.context.annotation.Bean
+        com.applytrack.auth.application.port.out.IdentityStore identityStore() {
+            return (provider, subject) -> java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
+        }
+    }
 
     @Autowired WebApplicationContext context;
 
