@@ -14,6 +14,8 @@ public class JdbcIdentityStore implements IdentityStore {
     public JdbcIdentityStore(JdbcTemplate jdbc, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(manager);
+        this.transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.transaction.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
     public UUID findOrCreate(String provider, String subject) {
         if (!"google".equals(provider) || subject == null || subject.isBlank() || subject.length() > 255)
