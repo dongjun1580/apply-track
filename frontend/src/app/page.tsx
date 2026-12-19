@@ -10,6 +10,7 @@ export default async function Home() {
     <main className="shell">
       <p className="brand">APPLY TRACK</p>
       <Link href="/applications/new">지원할 공고 확인하기</Link>
+      <Link href="/applications">지원 목록</Link>
       <h1>지원 준비부터<br />면접 전 확인까지.</h1>
       <p className="intro">공고와 지원 서류, 전형 진행 상황을 한곳에서 관리합니다.</p>
       <section aria-labelledby="status-heading" className="status-card">
@@ -17,7 +18,7 @@ export default async function Home() {
         <p className={ready ? "ready" : "unavailable"}>
           {ready ? "백엔드와 데이터베이스에 연결됐습니다." : "백엔드 또는 데이터베이스 연결을 확인해 주세요."}
         </p>
-        <p className="note">현재는 실행 기반을 확인하는 화면입니다. 공고 등록과 지원 관리 기능은 아직 구현 전입니다.</p>
+        <p className="note">Google 로그인 후 공고 정보를 준비 중으로 저장하고 지원 목록에서 확인할 수 있습니다.</p>
       </section>
     </main>
   );
