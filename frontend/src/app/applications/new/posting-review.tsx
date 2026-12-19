@@ -16,6 +16,7 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
   const [busy, setBusy] = useState(false);
   const [google, setGoogle] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [resultSource, setResultSource] = useState("");
   const generation = useRef(0);
@@ -29,6 +30,20 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
     return () => { abort.abort(); controller.current?.abort(); };
   }, []);
   function invalidate() { generation.current++; controller.current?.abort(); setBusy(false); }
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      const response = await fetch("/api/auth/csrf", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const csrf = await response.json();
+      if (typeof csrf.token !== "string" || !["X-CSRF-TOKEN", "X-XSRF-TOKEN"].includes(csrf.headerName)) throw new Error();
+      const result = await fetch("/api/auth/logout", { method: "POST", headers: { [csrf.headerName]: csrf.token } });
+      if (result.status !== 204) throw new Error();
+      setDisplayName(null);
+      setMessage("로그아웃했습니다. 작성 중인 공고 정보는 이 화면에 유지됩니다.");
+    } catch { setMessage("로그아웃하지 못했습니다. 작성 내용은 유지됩니다. 다시 시도해 주세요."); }
+    finally { setLoggingOut(false); }
+  }
   async function extract(event: FormEvent) {
     event.preventDefault();
     if ((Object.values(fields).some(Boolean) || kind !== "UNKNOWN" || date) && !window.confirm("가져온 정보로 현재 작성 내용을 바꿀까요?")) return;
@@ -59,7 +74,7 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
     } finally { if (current === generation.current) setBusy(false); }
   }
   return <>
-    {displayName ? <p>{displayName}님으로 로그인했습니다.</p> : google ? <a href={loginUrl}>Google 계정으로 로그인</a> : <p>Google 로그인은 아직 준비 중입니다. 공고 정보는 아래에서 작성할 수 있습니다.</p>}
+    {displayName ? <p>{displayName}님으로 로그인했습니다. <button type="button" disabled={loggingOut || busy} onClick={logout}>{loggingOut ? "로그아웃 중" : "로그아웃"}</button></p> : google ? <a href={loginUrl}>Google 계정으로 로그인</a> : <p>Google 로그인은 아직 준비 중입니다. 공고 정보는 아래에서 작성할 수 있습니다.</p>}
     <form onSubmit={extract}>
       <label htmlFor="sourceUrl">사람인 공고 주소</label><input id="sourceUrl" type="url" required maxLength={4096} value={sourceUrl} onChange={e => { invalidate(); setSourceUrl(e.target.value); setMessage(""); }} style={{ width: "100%" }} />
       <button type="submit" disabled={busy}>공고 정보 가져오기</button>
