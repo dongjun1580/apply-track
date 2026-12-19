@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T01:10:00Z
+- Updated (UTC): 2026-12-19T01:29:02Z
 - Work item: F06
 - Branch: feature/saramin-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 61760f3
+- Existing commit before this checkpoint: 38a6213
 
 ## Progress
 
-사람인 최초 지원 확정, 직접 공고 주소 검증·정규화 구현 및 계약 갱신.
+사용자 요청에 따라 여기서 종료. project-context 상단에 최신 결정·구현/미구현·브랜치 의존·재개 순서 정리.
 
 ## Validation
 
-컨테이너 단위 테스트 33건(주소 22, 기존 도메인 11) 실패·오류 0, bootJar 성공. 실제 HTTP/DB/브라우저 미검증.
+최근 단위 테스트 33건 실패·오류 0, bootJar 성공. 이번에는 문서만 변경. Git 원격 기능 커밋 38a6213 일치, 열린 PR #1/#2 확인, 세 서비스 exited 확인.
 
 ## Running commands / sessions
 
@@ -20,17 +20,12 @@ None
 
 ## Blockers
 
-실제 사람인 조회에는 별도 API 키 필요. 공식 API는 상세 업무·자격 요건 본문 미제공.
+실제 사람인 조회용 API 키와 Google OAuth 설정 미준비. 상세 업무·자격 요건 본문은 공식 API 미제공.
 
 ## Next action
 
-고정 공식 API 출력 어댑터와 응답 매핑·오류 안내·후보 확인 흐름 구현
+최신 인수인계부터 읽고 사람인 공식 조회 어댑터·합성 응답 검증·후보 확인 흐름 구현
 
 ## Changes before this checkpoint write
 
--  M docs/api-contract.md
--  M docs/checkpoints/integration.md
--  M docs/implementation-map.md
 -  M docs/project-context.md
-- ?? backend/src/main/java/com/applytrack/jobextraction/domain/SaraminPostingUrl.java
-- ?? backend/src/test/java/com/applytrack/jobextraction/domain/SaraminPostingUrlTests.java
