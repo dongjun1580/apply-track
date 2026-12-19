@@ -78,6 +78,20 @@ docker compose logs --tail 80 backend frontend
 
 외부 시스템 실패를 성공으로 숨기지 않도록 `/api/health`는 백엔드 또는 DB가 준비되지 않았을 때 503을 반환한다. 화면에서도 연결 불가 상태를 표시한다. 상세 내부 주소·비밀번호·오류 스택을 API 응답으로 반환하지 않는다.
 
+## 외부 키 없이 개발하기 (2026-12-20)
+
+`.env.example`의 `SARAMIN_ACCESS_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`은 비워 둘 수 있다. 실제 값은 Git에서 제외된 로컬 `.env`로만 공급한다. 키가 없는 사람인 조회는 성공으로 위장하지 않고 설정 미완료 안내를 반환한다. 화면에서는 직접 정보를 입력할 수 있지만 지원 건 저장은 아직 연결하지 않았다.
+
+Google 로그인은 두 설정값이 모두 있을 때 활성화한다. 로컬 콜백 기본값은 `http://localhost:8080/login/oauth2/code/google`, 로그인 완료 목적지는 `FRONTEND_URL`의 `/applications/new`다. Google 설정이 없는 상태의 서버 기동과 보안 처리는 검증할 수 있지만 실제 로그인 성공 검증을 대신하지 않는다.
+
+`BACKEND_URL`은 프론트 서버가 접근하는 내부 주소이고 `BACKEND_PUBLIC_URL`은 브라우저에서 로그인할 백엔드 주소다. Compose 기본값은 각각 `http://backend:8080`, `http://localhost:8080`이다. 포트를 바꾸면 `.env`의 공개 주소와 Google 등록 redirect URI도 맞춘다. `SESSION_COOKIE_SECURE=false`는 로컬 HTTP용이며 HTTPS 배포에서는 true로 변경한다.
+
+병렬 작업 폴더는 `.env`가 자동 복사되지 않는다. 비밀값을 복제하지 않고 다음처럼 공통 로컬 env 파일을 읽되 프로젝트 이름·볼륨을 분리한다. 전체 서비스는 동시에 띄우지 않고 무상태 일회성 검증부터 순서를 조율한다.
+
+```powershell
+docker compose --env-file H:/apply-track/.env -p apply-track-saramin run --rm --no-deps backend sh ./gradlew test --tests 'com.applytrack.jobextraction.*' bootJar --no-daemon
+```
+
 ## 4. 중지와 데이터
 
 개발이 끝나면 이 프로젝트의 컨테이너를 중지한다.
