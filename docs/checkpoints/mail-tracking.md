@@ -1,22 +1,22 @@
 # Checkpoint: mail-tracking
 
-- Updated (UTC): 2026-12-19T21:04:45Z
+- Updated (UTC): 2026-12-19T21:08:33Z
 - Work item: auth
 - Branch: feature/account-link
 - Worktree: H:/apply-track-account-link
-- Existing commit before this checkpoint: 920a14f
+- Existing commit before this checkpoint: f3aba75
 
 ## Progress
 
-Google 내부 UUID 영속 연결과 CurrentUser 구현, 동시 로그인 PostgreSQL 검증 준비.
+Google 내부 UUID 영속 연결, 순수 입력/출력 포트와 서비스, 신뢰된 OIDC principal·CurrentUser·세션 UUID 구현.
 
 ## Validation
 
-컴파일·보안 테스트 실행 중. DB 통합 검증 대기.
+분리 PostgreSQL 동시 최초 로그인1건과 보안4건 총5건 실패0 및 bootJar 성공. 실제 Google 로그인 미검증. 명시적 격리 설정은 통합검사에서 재확인.
 
 ## Running commands / sessions
 
-Gradle session85550
+None
 
 ## Blockers
 
@@ -24,13 +24,8 @@ None
 
 ## Next action
 
-보안 테스트/계정 DB 통합 검증 후 commit push
+통합 담당에게 f3aba75까지 전달. 실제 OAuth 설정 후 로그인 검증
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/auth/adapter/persistence/JdbcIdentityStore.java
--  M backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationConfiguration.java
--  M backend/src/test/java/com/applytrack/auth/adapter/web/AuthenticationSecurityTests.java
-- ?? backend/src/main/java/com/applytrack/auth/application/IdentityLinkService.java
-- ?? backend/src/main/java/com/applytrack/auth/application/port/out/IdentityStore.java
-- ?? backend/src/test/java/com/applytrack/auth/adapter/persistence/IdentityLinkIntegrationTests.java
+- No uncommitted changes at the time of capture.
