@@ -1,0 +1,22 @@
+export type ApplicationDetail = { id:string;companyName:string;postingTitle:string;sourceUrl:string|null;jobDescription:string|null;qualifications:string|null;memo:string|null;deadline:{kind:string;date?:string|null;closesAt?:string|null};submissionStatus:"PREPARING"|"SUBMITTED" };
+export function isUuid(value:unknown):value is string { return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value); }
+export function validDeadline(value:unknown):boolean {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string,unknown>;
+  if (item.kind === "OPEN" || item.kind === "UNKNOWN") return item.date == null && item.closesAt == null;
+  if (item.kind === "DATE" && typeof item.date === "string" && item.closesAt == null) return /^\d{4}-\d{2}-\d{2}$/.test(item.date) && Number.isFinite(Date.parse(item.date)) && new Date(item.date).toISOString().slice(0,10) === item.date;
+  return item.kind === "DATE_TIME" && item.date == null && typeof item.closesAt === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(item.closesAt) && Number.isFinite(Date.parse(item.closesAt));
+}
+export function isApplication(value:unknown):value is ApplicationDetail {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string,unknown>;
+  return isUuid(item.id) && typeof item.companyName === "string" && typeof item.postingTitle === "string" && ["sourceUrl","jobDescription","qualifications","memo"].every(key=>item[key] === null || typeof item[key] === "string") && ["PREPARING","SUBMITTED"].includes(String(item.submissionStatus)) && validDeadline(item.deadline);
+}
+export function isApplicationPage(value:unknown):value is {items:ApplicationDetail[];totalPages:number} {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string,unknown>;
+  return Array.isArray(item.items) && item.items.every(isApplication) && ["page","size","totalPages","totalElements"].every(key=>Number.isSafeInteger(item[key]) && Number(item[key]) >= 0) && Number(item.size) >= 1;
+}
+export function deadlineDate(deadline:ApplicationDetail["deadline"]):string|null {
+  return deadline.kind === "DATE" ? deadline.date ?? null : deadline.kind === "DATE_TIME" && deadline.closesAt ? new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date(deadline.closesAt)) : null;
+}
