@@ -1,22 +1,22 @@
 # Checkpoint: mail-tracking
 
-- Updated (UTC): 2026-12-19T20:39:57Z
-- Work item: AUTH
-- Branch: feature/google-login
-- Worktree: H:/apply-track-auth
-- Existing commit before this checkpoint: 02fd579
+- Updated (UTC): 2026-12-19T21:04:45Z
+- Work item: auth
+- Branch: feature/account-link
+- Worktree: H:/apply-track-account-link
+- Existing commit before this checkpoint: 920a14f
 
 ## Progress
 
-선택적 Google OIDC·CSRF·상태/세션·로그아웃 기반 구현. 내부 UUID 영속 매핑은 미구현, 더미 사용자/빈 포트 없음.
+Google 내부 UUID 영속 연결과 CurrentUser 구현, 동시 로그인 PostgreSQL 검증 준비.
 
 ## Validation
 
-별도 Compose 프로젝트에서 보안 MockMvc 테스트 3건 및 bootJar 성공. Google 실제 로그인·DB 매핑 미검증.
+컴파일·보안 테스트 실행 중. DB 통합 검증 대기.
 
 ## Running commands / sessions
 
-None
+Gradle session85550
 
 ## Blockers
 
@@ -24,13 +24,13 @@ None
 
 ## Next action
 
-통합 후 실제 OAuth 설정으로 브라우저 검증, 내부 이용자 UUID 영속 연결 구현
+보안 테스트/계정 DB 통합 검증 후 commit push
 
 ## Changes before this checkpoint write
 
--  M backend/build.gradle
--  M backend/src/main/resources/application.properties
-- ?? backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationConfiguration.java
-- ?? backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationController.java
-- ?? backend/src/test/java/com/applytrack/auth/adapter/web/AuthenticationSecurityTests.java
-- ?? docs/checkpoints/mail-tracking.md
+-  M backend/src/main/java/com/applytrack/auth/adapter/persistence/JdbcIdentityStore.java
+-  M backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationConfiguration.java
+-  M backend/src/test/java/com/applytrack/auth/adapter/web/AuthenticationSecurityTests.java
+- ?? backend/src/main/java/com/applytrack/auth/application/IdentityLinkService.java
+- ?? backend/src/main/java/com/applytrack/auth/application/port/out/IdentityStore.java
+- ?? backend/src/test/java/com/applytrack/auth/adapter/persistence/IdentityLinkIntegrationTests.java
