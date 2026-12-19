@@ -11,7 +11,8 @@
 - 검증 완료: Compose 설정 검사와 3서비스 healthy, 실제 PostgreSQL 18.7 연결, 백엔드 통합 테스트 1건/실패 0·bootJar 성공, 프론트 lint·타입 검사·프로덕션 빌드 성공, HTTP 준비 상태/HTML 확인. DB 중단 시 백엔드와 프론트 health 모두 503, 재기동 후 양쪽 UP 및 화면 복구를 확인했다. 이는 공고 저장·JPA 업무 데이터·파일·Gmail·동시성 검증이 아니다.
 - 설치 중 ESLint 9 지원 종료와 묶음 플러그인의 ESLint 10 peer 범위 충돌을 확인해 ESLint 10.17.0·공식 Next 플러그인·TypeScript ESLint로 조정했다. 최종 설치·검사는 peer 충돌 없이 통과했다. [ESLint 지원 정보](https://eslint.org/version-support/)와 실제 패키지 계약을 확인했다. Windows PowerShell에서 vendor JSON이 바이트로 반환되는 경우도 확인 스크립트에서 UTF-8로 처리했다.
 - [구현 대응표](implementation-map.md)에 F00 완료와 F01~F08 미착수를 기록했다. 생성한 도메인·Entity·업무 API는 아직 없다. 후속 병렬 담당·worktree는 아직 시작하지 않았다.
-- 검증 후 이 프로젝트의 backend/frontend/db 컨테이너를 모두 중지하고 `exited` 상태를 확인했다. DB·캐시 볼륨은 유지했고 Docker Desktop 자체와 OS 자동 시작 설정은 변경하지 않았다. 브라우저의 시각·상호작용 검증은 아직 하지 않았으며 화면은 HTTP/HTML 응답으로 확인했다.
+- 검증 후 이 프로젝트의 backend/frontend/db 컨테이너를 모두 중지하고 `exited` 상태를 확인했다. DB·캐시 볼륨은 유지했다. Docker Desktop은 실행 중이며 OS 자동 시작 설정은 바꾸지 않았다. 브라우저의 시각·상호작용 검증은 아직 하지 않았으며 화면은 HTTP/HTML 응답으로 확인했다.
+- GitHub에 `chore/project-foundation` 브랜치를 push하고 [초안 PR #1](https://github.com/dongjun1580/apply-track/pull/1)을 만들었다. 초기 구현 커밋은 `2eb45fb`다. 현재 작업 브랜치는 해당 브랜치이며 `main`에는 아직 병합하지 않았다. PR과 문서에서 로컬 검증 결과·미구현 범위를 구분했다.
 - 다음 작업: F01/F06의 입력·소유권·오류·마감 정보 계약과 첫 물리 스키마/마이그레이션을 정하고 공고 확인→준비 중 저장→목록/상세 재조회를 구현한다. 지원할 공고 사이트·분석 방식, 인증, 문서 형식·보관 기간, Gmail 수집 주기는 미정이다.
 
 아래 항목은 이전 작업 당시 기록이다. 현재 구현 상태는 위 F00 기록과 구현 대응표를 우선한다.
