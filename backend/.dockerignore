@@ -1,0 +1,8 @@
+.gradle
+build
+.env*
+*.log
+**/application-local.*
+*.pem
+*.key
+HELP.md

@@ -1,0 +1,89 @@
+# 로컬 컨테이너 개발
+
+Windows의 Docker Desktop Linux 엔진과 Docker Compose를 사용한다. 호스트에 프로젝트용 Java·Node.js·PostgreSQL을 추가 설치하지 않고 컨테이너에서 빌드·실행한다. 로컬 실행 설정이며 실제 서버 배포 설정은 아니다.
+
+## 1. 고정한 버전
+
+| 항목 | 버전과 관리 위치 |
+|---|---|
+| Java | Eclipse Temurin 25, `backend/Dockerfile.dev`의 이미지 digest 고정 |
+| Spring Boot | 4.2.0, `backend/build.gradle` |
+| Gradle | 9.9.4 Wrapper, Groovy DSL |
+| Node.js / npm | 24.24.0 / 이미지에 포함된 npm 11.21.3, `frontend/Dockerfile.dev`의 digest 고정 |
+| Next.js / React | 16.5.3 / 19.3.1 |
+| TypeScript / ESLint | 5.9.3 / 10.17.0. TypeScript ESLint parser와 Node.js peer 범위를 확인하여 선택 |
+| PostgreSQL | 18.7-bookworm, `compose.yaml`의 digest 고정 |
+
+프론트 의존성은 `package-lock.json`과 `npm ci`로 설치한다. 이미지/의존성 버전 갱신은 변경 후 검증하며 `latest`를 실행 기준으로 사용하지 않는다. 기본 문서와 파일·메일 외부 API, AI 모델 제공자는 아직 선택하지 않았다.
+
+ESLint는 지원 중인 10 계열과 공식 Next.js 플러그인·TypeScript ESLint를 조합한다. `eslint-config-next`의 일부 부속 플러그인이 ESLint 10을 peer 범위에 포함하지 않아 해당 묶음 설정을 그대로 사용하지 않았다. 강제 설치 옵션은 사용하지 않는다. React Hooks·접근성 전용 추가 플러그인은 현재 검사 범위에 포함하지 않으며 화면 기능 도입 시 지원 범위를 확인한다.
+
+## 2. 실행
+
+Docker Desktop을 실행하고 Linux 엔진이 준비됐는지 확인한다.
+
+```powershell
+docker info --format '{{.OSType}}'
+```
+
+최초 한 번 `.env.example`을 `.env`로 복사하고 로컬 DB 비밀번호를 바꾼다. 기존 `.env`가 있으면 덮어쓰지 않는다. `.env`는 Git에서 제외한다.
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d --wait --wait-timeout 600
+```
+
+첫 실행은 이미지·Gradle·npm 의존성 다운로드로 시간이 걸릴 수 있다. 주소는 기본값 기준이다.
+
+- 화면: `http://localhost:3000`
+- 화면에서 확인하는 연결 상태: `http://localhost:3000/api/health`
+- 백엔드·DB 준비 상태: `http://localhost:8080/actuator/health/readiness`
+
+포트는 `127.0.0.1`에만 바인딩한다. DB는 호스트에 포트를 열지 않고 백엔드가 Compose 서비스명 `db:5432`로 연결한다. 호스트에 이미 실행 중인 PostgreSQL을 사용하거나 중지하지 않는다. DB가 필요하면 이 프로젝트의 컨테이너 안에서 접근한다.
+
+```powershell
+docker compose exec db psql -U applytrack -d applytrack
+```
+
+DB 사용자/이름·호스트 포트는 `.env`에서 바꿀 수 있다. DB 볼륨을 만든 뒤 비밀번호·DB 이름만 수정하면 기존 DB에 자동 반영되지 않는다. 데이터가 있는 볼륨을 삭제해 해결하지 말고 해당 DB의 변경 절차를 따른다.
+
+## 3. 수정·검증
+
+소스는 각각 `/workspace`에 연결한다. 프론트는 개발 서버가 변경을 감지하며, 백엔드는 수정 후 재시작하면 Wrapper가 다시 컴파일한다. 백엔드 자동 재시작용 별도 도구는 아직 추가하지 않았다.
+
+```powershell
+docker compose restart backend
+docker compose exec backend sh ./gradlew test bootJar --no-daemon
+docker compose exec frontend npm run lint
+docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run typecheck
+docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
+./scripts/check-foundation.ps1
+```
+
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 도메인 저장·조회 기능 테스트가 아니다. 현재 DB 스키마는 자동 생성하지 않고 `ddl-auto=validate`를 사용한다. 업무 테이블·마이그레이션은 다음 기능에서 설계와 함께 도입한다.
+
+프론트 패키지 변경 후에는 lockfile도 갱신하고 이미지를 다시 빌드한다. 서비스 시작 시 `npm ci`를 실행하여 재사용 중인 의존성 볼륨도 lockfile에 맞춘다.
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 600
+docker compose ps
+docker compose logs --tail 80 backend frontend
+```
+
+외부 시스템 실패를 성공으로 숨기지 않도록 `/api/health`는 백엔드 또는 DB가 준비되지 않았을 때 503을 반환한다. 화면에서도 연결 불가 상태를 표시한다. 상세 내부 주소·비밀번호·오류 스택을 API 응답으로 반환하지 않는다.
+
+## 4. 중지와 데이터
+
+개발이 끝나면 이 프로젝트의 컨테이너를 중지한다.
+
+```powershell
+docker compose stop
+```
+
+기본 재시작 정책을 추가하지 않았으므로 항상 켜 두는 구성은 아니다. 컨테이너를 중지해도 Docker Desktop/Linux 실행 환경은 남을 수 있어 필요하면 Docker Desktop도 종료한다. OS 자동 시작 설정은 변경하지 않았다.
+
+PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후에도 같은 볼륨에 데이터를 유지한다. Gradle/npm 캐시와 프론트 의존성도 프로젝트별 볼륨에 저장한다. `docker compose down -v`는 DB 데이터를 지우므로 일반 중지·재시작 절차에 사용하지 않는다.
+
+프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
+
+현재 설정은 개발용이며 인증·공고 등록·문서 업로드·Gmail 연동·운영 배포는 포함하지 않는다. 기동 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.

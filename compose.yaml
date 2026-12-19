@@ -1,0 +1,72 @@
+name: ${COMPOSE_PROJECT_NAME:-apply-track}
+
+services:
+  db:
+    image: postgres:18.7-bookworm@sha256:d61945156bb80d74caf2b77220d826eca2c1bc4e28fc8d9a4b3b7addd490ad3d
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-applytrack}
+      POSTGRES_USER: ${POSTGRES_USER:-applytrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Create .env using .env.example}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-applytrack}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-applytrack}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Create .env using .env.example}
+    ports:
+      - '127.0.0.1:${BACKEND_PORT:-8080}:8080'
+    volumes:
+      - ./backend:/workspace
+      - gradle-cache:/root/.gradle
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --max-time, '3', http://localhost:8080/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 12
+    mem_limit: 1536m
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    environment:
+      BACKEND_URL: http://backend:8080
+      NEXT_TELEMETRY_DISABLED: '1'
+    command: [sh, -c, 'npm ci --no-audit --no-fund && npm run dev -- --hostname 0.0.0.0']
+    ports:
+      - '127.0.0.1:${FRONTEND_PORT:-3000}:3000'
+    volumes:
+      - ./frontend:/workspace
+      - frontend-dependencies:/workspace/node_modules
+      - npm-cache:/root/.npm
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://localhost:3000/api/health").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))']
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 8
+    mem_limit: 2048m
+
+volumes:
+  postgres-data:
+  gradle-cache:
+  frontend-dependencies:
+  npm-cache:

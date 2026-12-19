@@ -1,0 +1,10 @@
+FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677
+
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+COPY . .
+EXPOSE 8080
+CMD ["sh", "-c", "sh ./gradlew bootJar --no-daemon && exec java -jar build/libs/apply-track-0.0.1-SNAPSHOT.jar"]
