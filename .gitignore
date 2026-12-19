@@ -34,6 +34,7 @@
 
 # Worktrees and machine-specific files
 /.worktrees/
+/docs/checkpoints/*.tmp
 /.idea/
 /.vscode/
 .DS_Store
