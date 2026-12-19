@@ -4,6 +4,7 @@
 
 ## 2026-12-20 최신 인수인계 — 여기서 재개
 
+- 추가 요청: 사용량 절약을 위한 Cursor CLI 활용 가능성을 조사했다. 현재 PowerShell의 `cursor`/`agent`/`cursor-agent`와 Debian WSL에서 실행 명령을 찾지 못해 실제 호출·사용량 절감은 검증하지 못했다. 실행 터미널/명령/경로를 사용자에게 질문한 상태다. 설치·로그인·과금 설정 변경이나 다른 AI에 프로젝트를 넘기는 작업은 아직 하지 않았다. 우선 일반 테스트는 직접 실행·요약하고, 실행 경로 확인 후 실패 분석/검토 위임을 작은 범위로 시험한다. 이 확인은 기존 기능 구현 상태를 바꾸지 않는다.
 - 사용자 요청: 사람인 API 키 없이 할 수 있는 세 작업을 병렬 진행. 실제로 담당 3명을 별도 worktree/브랜치에서 실행했고 통합 담당이 변경을 검토·cherry-pick하여 함께 검증했다. 실제 경로·담당은 [협업 기록](development-workflow.md)에 있다. 담당 작업은 종료됐고 백그라운드에서 계속 실행되지 않는다.
 - 현재 브랜치 `feature/parallel-foundations`, 선행 `feature/saramin-extraction`에서 분기. [초안 PR #3](https://github.com/dongjun1580/apply-track/pull/3)의 base는 `feature/saramin-extraction`이다. 선행 PR #1/#2와 사람인 주소 브랜치가 아직 main 미병합이므로 병합 시 의존 관계·base를 재확인한다. 이번에도 main 병합/배포는 하지 않았다.
 - **사람인 조회 구현**: `jobextraction/application`의 입력/출력 포트·유스케이스, `adapter`의 고정 공식 HTTP 클라이언트·추출 API. 키 미설정은 외부 호출 전에 503, 잘못된 주소400, 공고 없음404, provider 한도/오류/잘못된 응답을 구별한다. 리다이렉트를 따르지 않으며 수신 크기1MiB·요청시간8초·연결시간5초를 제한한다. 진행 여부 누락은 null, 채용시/수시는 미확인으로 유지하고 원래 마감 안내를 보존한다. 실제 사람인 조회는 미검증이다.
