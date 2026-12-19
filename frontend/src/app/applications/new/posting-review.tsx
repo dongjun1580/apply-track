@@ -9,6 +9,8 @@ const labels: Record<keyof Fields, string> = { companyName: "회사명", posting
 
 export default function PostingReview({ loginUrl }: { loginUrl: string }) {
   const [sourceUrl, setSourceUrl] = useState("");
+  const [saving, setSaving] = useState(false);
+  const retry = useRef<{body:string;id:string}|null>(null);
   const [fields, setFields] = useState(empty);
   const [kind, setKind] = useState("UNKNOWN");
   const [date, setDate] = useState("");
@@ -73,6 +75,26 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
       if (current === generation.current) setMessage(error instanceof Error ? error.message : "가져오지 못했습니다.");
     } finally { if (current === generation.current) setBusy(false); }
   }
+  async function save() {
+    setSaving(true);
+    try {
+      if (!fields.companyName.trim() || !fields.postingTitle.trim()) throw new Error("회사명과 공고 제목을 입력해 주세요.");
+      const deadline = kind === "DATE" ? {kind,date} : kind === "DATE_TIME" ? {kind,closesAt:date} : {kind};
+      const input = {...fields, sourceUrl:sourceUrl.trim() || null, memo:null, deadline};
+      const body = JSON.stringify(input);
+      if (retry.current?.body !== body) retry.current = {body,id:crypto.randomUUID()};
+      const csrfResponse = await fetch("/api/auth/csrf",{cache:"no-store"});
+      if (!csrfResponse.ok) throw new Error("保存");
+      const csrf = await csrfResponse.json();
+      if (typeof csrf.token !== "string" || !["X-CSRF-TOKEN","X-XSRF-TOKEN"].includes(csrf.headerName)) throw new Error("保存");
+      const response = await fetch("/api/applications",{method:"POST",headers:{"Content-Type":"application/json",[csrf.headerName]:csrf.token},body:JSON.stringify({...input,requestId:retry.current.id})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(response.status === 401 ? "로그인이 필요합니다. 입력 내용은 유지됩니다." : data.detail || "저장하지 못했습니다.");
+      if (typeof data.id !== "string" || !/^[0-9a-f-]{36}$/i.test(data.id)) throw new Error("저장 응답을 확인하지 못했습니다. 같은 내용으로 다시 시도해 주세요.");
+      window.location.assign(`/applications/${data.id}`);
+    } catch(error) {setMessage(error instanceof Error ? error.message : "저장하지 못했습니다. 입력은 유지됩니다.");}
+    finally {setSaving(false);}
+  }
   return <>
     {displayName ? <p>{displayName}님으로 로그인했습니다. <button type="button" disabled={loggingOut || busy} onClick={logout}>{loggingOut ? "로그아웃 중" : "로그아웃"}</button></p> : google ? <a href={loginUrl}>Google 계정으로 로그인</a> : <p>Google 로그인은 아직 준비 중입니다. 공고 정보는 아래에서 작성할 수 있습니다.</p>}
     <form onSubmit={extract}>
@@ -83,12 +105,13 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
     <p role="status" aria-live="polite">{message}</p>
     {resultSource && <p>현재 입력란 주소와 별개로, 아래 내용은 마지막으로 가져온 공고 정보입니다: {resultSource}</p>}
     {warnings.map((warning, i) => <p key={i}>{warning}</p>)}
-    <fieldset disabled={busy}><legend>공고 정보 확인·수정</legend>
+    <fieldset disabled={busy || saving}><legend>공고 정보 확인·수정</legend>
       <p>자동으로 채워지지 않은 항목은 원문을 확인해서 입력해 주세요.</p>
       {(Object.keys(empty) as (keyof Fields)[]).map(key => <p key={key}><label htmlFor={key}>{labels[key]}{key === "companyName" || key === "postingTitle" ? " (필수)" : ""}</label><textarea id={key} value={fields[key]} maxLength={key === "companyName" ? 200 : key === "postingTitle" ? 300 : 20000} onChange={e => setFields(previous => ({ ...previous, [key]: e.target.value }))} style={{ display: "block", width: "100%" }} /></p>)}
       <label htmlFor="deadline-kind">마감 유형</label><select id="deadline-kind" value={kind} onChange={e => { setKind(e.target.value); setDate(""); }}><option value="UNKNOWN">미확인</option><option value="OPEN">상시 채용</option><option value="DATE">날짜</option><option value="DATE_TIME">정확한 시각</option></select>
       {(kind === "DATE" || kind === "DATE_TIME") && <p><label htmlFor="deadline-value">{kind === "DATE" ? "마감일" : "마감 시각 (시간대 포함, 예: 2027-01-15T18:00:00+09:00)"}</label><input id="deadline-value" type={kind === "DATE" ? "date" : "text"} value={date} onChange={e => setDate(e.target.value)} /></p>}
     </fieldset>
-    <p>아직 저장되지 않았습니다. 현재는 공고 정보 확인 화면이며, 저장 기능은 준비 중입니다. 페이지를 벗어나면 입력 내용이 사라집니다.</p>
+    <button type="button" disabled={busy || saving} onClick={save}>{saving ? "저장 중" : "준비 중으로 저장"}</button>
+    <p>로그인 후 저장할 수 있습니다. 저장 전 페이지를 벗어나면 입력 내용이 사라집니다.</p>
   </>;
 }
