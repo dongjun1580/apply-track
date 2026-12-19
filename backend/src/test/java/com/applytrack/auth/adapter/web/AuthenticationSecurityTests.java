@@ -49,6 +49,18 @@ class AuthenticationSecurityTests {
         mvc.perform(post("/api/job-extractions")).andExpect(status().isForbidden());
     }
 
+    @Test void linkedSessionExposesInternalUuidInsteadOfGoogleSubject() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var now = java.time.Instant.now();
+        var token = new org.springframework.security.oauth2.core.oidc.OidcIdToken("synthetic", now, now.plusSeconds(60), java.util.Map.of("sub", "synthetic-google-sub", "name", "Test User"));
+        var delegate = new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")), token);
+        var id = java.util.UUID.randomUUID();
+        var linked = new LinkedOidcUser(id, delegate);
+        mvc.perform(get("/api/auth/session").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin().oidcUser(linked)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(id.toString()))
+            .andExpect(jsonPath("$.displayName").value("Test User"));
+    }
+
     @Test void configuredGoogleUsesStandardAuthorizationCodeFlowWithoutGmailScope() throws Exception {
         try (var configured = new org.springframework.web.context.support.AnnotationConfigWebApplicationContext()) {
             configured.setServletContext(new org.springframework.mock.web.MockServletContext());

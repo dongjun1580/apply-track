@@ -12,6 +12,7 @@ class IdentityLinkIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Test void concurrentFirstLoginReusesOneOwnerWithoutOrphans() throws Exception {
         String subject = "synthetic-" + UUID.randomUUID();
+        int priorOrphans = jdbc.queryForObject("select count(*) from app_user u where not exists (select 1 from external_identity e where e.user_id=u.id)",Integer.class);
         try (var executor = Executors.newFixedThreadPool(4)) {
             var gate = new CountDownLatch(1);
             var futures = new ArrayList<Future<UUID>>();
@@ -22,7 +23,7 @@ class IdentityLinkIntegrationTests {
             assertThat(owners).hasSize(1);
             assertThat(identities.findOrCreate("google",subject)).isEqualTo(owners.iterator().next());
             assertThat(jdbc.queryForObject("select count(*) from external_identity where provider='google' and subject=?",Integer.class,subject)).isEqualTo(1);
-            assertThat(jdbc.queryForObject("select count(*) from app_user u where not exists (select 1 from external_identity e where e.user_id=u.id)",Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from app_user u where not exists (select 1 from external_identity e where e.user_id=u.id)",Integer.class)).isEqualTo(priorOrphans);
             jdbc.update("delete from external_identity where provider='google' and subject=?",subject);
             jdbc.update("delete from app_user where id=?",owners.iterator().next());
         }
