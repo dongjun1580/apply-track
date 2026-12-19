@@ -1,31 +1,33 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T00:39:44Z
-- Work item: F01/F02
+- Updated (UTC): 2026-12-19T00:55:41Z
+- Work item: F01
 - Branch: feature/application-domain
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 1e78c01
+- Existing commit before this checkpoint: e0be05c
 
 ## Progress
 
-지원 상태·휴지통·마감일 도메인과 검증 문서를 커밋·push했고 초안 PR #2를 생성했다. base는 선행 PR #1의 chore/project-foundation.
+Google 계정 로그인 선택을 기록하고 로그인/Gmail 권한 분리·내부 소유자 연결 계약을 작성했다. 사이트는 아직 미정.
 
 ## Validation
 
-도메인 테스트 11건 실패/오류 0, bootJar 성공. 문서 12개·로컬 링크 59개와 순수 Java import 확인. API·업무 DB·로그인·공고 추출 미구현.
+Google OIDC·Spring Security 공식 문서와 계약 대조. 인증 코드·실제 로그인·DB 매핑 검증 미실행. 앱 코드 변경 없음.
 
 ## Running commands / sessions
 
-없음. 테스트 세션 81633 완료. 세 서비스는 중지 상태.
+없음. 기존 프로젝트 컨테이너는 중지 상태.
 
 ## Blockers
 
-서비스 로그인 방식과 최초 공고 사이트/주소 응답 대기. PR #1·#2는 미병합.
+첫 공고 사이트/실제 주소 응답 대기. 실제 Google 검증에는 OAuth 클라이언트 설정 필요.
 
 ## Next action
 
-사용자 선택에 맞춰 소유권·등록 재전송·첫 스키마/마이그레이션과 웹/영속성 어댑터 구현
+Google 로그인과 내부 이용자 영속 연결을 구현하고, 사용자에게서 받은 사이트/공고 주소로 추출 범위 확정
 
 ## Changes before this checkpoint write
 
+-  M docs/api-contract.md
 -  M docs/project-context.md
+- ?? docs/authentication.md
