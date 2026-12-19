@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isExtractionResponse } from "@/lib/extraction-response";
+import { saveAttempt } from "@/lib/save-attempt";
 
 type Fields = { companyName: string; postingTitle: string; jobDescription: string; qualifications: string };
 const empty: Fields = { companyName: "", postingTitle: "", jobDescription: "", qualifications: "" };
@@ -82,11 +83,11 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
       const deadline = kind === "DATE" ? {kind,date} : kind === "DATE_TIME" ? {kind,closesAt:date} : {kind};
       const input = {...fields, sourceUrl:sourceUrl.trim() || null, memo:null, deadline};
       const body = JSON.stringify(input);
-      if (retry.current?.body !== body) retry.current = {body,id:crypto.randomUUID()};
+      retry.current = saveAttempt(retry.current, body, () => crypto.randomUUID());
       const csrfResponse = await fetch("/api/auth/csrf",{cache:"no-store"});
-      if (!csrfResponse.ok) throw new Error("保存");
+      if (!csrfResponse.ok) throw new Error("저장 요청을 준비하지 못했습니다.");
       const csrf = await csrfResponse.json();
-      if (typeof csrf.token !== "string" || !["X-CSRF-TOKEN","X-XSRF-TOKEN"].includes(csrf.headerName)) throw new Error("保存");
+      if (typeof csrf.token !== "string" || !["X-CSRF-TOKEN","X-XSRF-TOKEN"].includes(csrf.headerName)) throw new Error("저장 요청을 준비하지 못했습니다.");
       const response = await fetch("/api/applications",{method:"POST",headers:{"Content-Type":"application/json",[csrf.headerName]:csrf.token},body:JSON.stringify({...input,requestId:retry.current.id})});
       const data = await response.json();
       if (!response.ok) throw new Error(response.status === 401 ? "로그인이 필요합니다. 입력 내용은 유지됩니다." : data.detail || "저장하지 못했습니다.");
