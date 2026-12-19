@@ -10,6 +10,7 @@
 - 지원·내부 소유자 ID는 UUID로 시작했다. 로그인 제공자 ID와의 매핑·HTTP 인가·물리 PK/FK/스키마는 아직 구현하지 않았다. 업무 클래스는 HTTP·JPA·Spring·외부 SDK에 의존하지 않으며 가짜 사용자·고정 소유자 어댑터를 추가하지 않았다.
 - 검증: 컨테이너에서 `test --tests com.applytrack.applications.domain.* bootJar` 실행, DeadlineTests 5건·JobApplicationTests 6건 총 11건/실패·오류 0, bootJar 성공. 실제 DB를 요구하지 않는 도메인 테스트이며 기존 Spring/DB 통합 테스트는 이번 변경에서 반복하지 않았다. HTTP·DB 저장·브라우저·공고 추출 검증은 미실행이다.
 - 코드와 중간 체크포인트를 `c28f34e`로 먼저 커밋·push했다. 장시간 명령 전후에 기록했고 테스트 세션 81633은 완료됐다. 프로젝트의 세 서비스 컨테이너는 기존 exited 상태를 유지했으며 일회성 테스트 컨테이너는 종료·제거됐다.
+- [초안 PR #2](https://github.com/dongjun1580/apply-track/pull/2)을 만들었다. head는 `feature/application-domain`, base는 선행 PR #1의 `chore/project-foundation`이다. main 병합은 아직 하지 않았다. 선행 PR 병합 시 이 PR의 base와 차이를 다시 확인해야 한다.
 - 로그인 방식과 첫 공고 사이트/주소를 사용자에게 질문했고 응답을 기다린다. 다음은 그 답변에 맞춘 소유권·등록 재전송·첫 스키마/마이그레이션·웹/영속성 어댑터와 실제 저장/재조회다. 현재는 기능 전체 완료가 아니라 도메인 일부 구현 상태다.
 
 ## 2026-12-19 중간 저장 규칙 적용
