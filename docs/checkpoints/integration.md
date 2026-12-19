@@ -1,33 +1,36 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T00:55:41Z
-- Work item: F01
-- Branch: feature/application-domain
+- Updated (UTC): 2026-12-19T01:10:00Z
+- Work item: F06
+- Branch: feature/saramin-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: e0be05c
+- Existing commit before this checkpoint: 61760f3
 
 ## Progress
 
-Google 계정 로그인 선택을 기록하고 로그인/Gmail 권한 분리·내부 소유자 연결 계약을 작성했다. 사이트는 아직 미정.
+사람인 최초 지원 확정, 직접 공고 주소 검증·정규화 구현 및 계약 갱신.
 
 ## Validation
 
-Google OIDC·Spring Security 공식 문서와 계약 대조. 인증 코드·실제 로그인·DB 매핑 검증 미실행. 앱 코드 변경 없음.
+컨테이너 단위 테스트 33건(주소 22, 기존 도메인 11) 실패·오류 0, bootJar 성공. 실제 HTTP/DB/브라우저 미검증.
 
 ## Running commands / sessions
 
-없음. 기존 프로젝트 컨테이너는 중지 상태.
+None
 
 ## Blockers
 
-첫 공고 사이트/실제 주소 응답 대기. 실제 Google 검증에는 OAuth 클라이언트 설정 필요.
+실제 사람인 조회에는 별도 API 키 필요. 공식 API는 상세 업무·자격 요건 본문 미제공.
 
 ## Next action
 
-Google 로그인과 내부 이용자 영속 연결을 구현하고, 사용자에게서 받은 사이트/공고 주소로 추출 범위 확정
+고정 공식 API 출력 어댑터와 응답 매핑·오류 안내·후보 확인 흐름 구현
 
 ## Changes before this checkpoint write
 
 -  M docs/api-contract.md
+-  M docs/checkpoints/integration.md
+-  M docs/implementation-map.md
 -  M docs/project-context.md
-- ?? docs/authentication.md
+- ?? backend/src/main/java/com/applytrack/jobextraction/domain/SaraminPostingUrl.java
+- ?? backend/src/test/java/com/applytrack/jobextraction/domain/SaraminPostingUrlTests.java
