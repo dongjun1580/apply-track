@@ -52,7 +52,15 @@ git worktree add -b feature/mail-tracking H:/apply-track-worktrees/mail-tracking
 - GitHub에서는 PR로 변경과 검증 결과를 검토할 수 있다. PR 제출·병합의 자동화 범위는 사용자 지시에 따른다. 병렬 작업 요청만으로 모든 병합·배포가 자동 승인된 것으로 취급하지 않는다.
 - Git worktree는 브랜치 파일을 분리하지만 실행 포트·DB·환경변수까지 자동으로 격리하지는 않는다. 관련 설정은 따로 관리한다.
 
-현재 확인: 로컬 Git·GitHub CLI 사용 가능, GitHub CLI 로그인 상태 확인. 저장소 생성/업로드 결과는 [인수인계](project-context.md)에 기록한다. 실제 병렬 구현·기능 테스트는 아직 수행하지 않았다.
+현재 확인(2026-12-20): 실제 3담당 병렬 구현을 실행했다. 통합 브랜치는 `feature/parallel-foundations`이며 기존 `feature/saramin-extraction`에서 분기했다. 각 담당이 구현·검증·commit/push한 변경을 통합 담당이 순차 cherry-pick하여 확인했다. `main` 병합·배포는 수행하지 않았다.
+
+| 이번 담당 | 브랜치·작업 폴더 | 범위 |
+|---|---|---|
+| 사람인 조회 | `feature/saramin-client`, `H:/apply-track-saramin` | 고정 공식 API 클라이언트·유스케이스·추출 API·합성/로컬 HTTP 검증 |
+| 인증 | `feature/google-login`, `H:/apply-track-auth` | 조건부 Google OIDC·세션·CSRF 기반, 내부 계정 DB 연결은 후속 |
+| 공고 확인 화면 | `feature/posting-review`, `H:/apply-track-ui` | 조회·직접 입력·편집·인증 표시·제한된 API 중계 |
+
+이 분담은 당시 독립 구현 가능한 범위에 맞춘 실제 작업이다. 위 3절의 장기 기능 담당표를 삭제하거나 영구 서비스로 분리한 것이 아니다. 담당 검증 컨테이너는 프로젝트 이름·볼륨을 분리하고 DB 없이 일회성으로 실행했다. 통합 검증에서만 기본 Compose의 DB와 앱을 연결한다. 실제 외부 키/Google 계정 연결 검증은 별도로 남아 있다.
 
 ## 6. 중간 저장과 작업 재개
 

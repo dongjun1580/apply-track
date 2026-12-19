@@ -4,7 +4,8 @@ const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/stat
 
 export async function proxyBackend(request: Request, path: string) {
   if (!paths.has(path)) return new Response(null, { status: 404 });
-  if (request.method === "POST" && request.headers.get("origin") !== new URL(request.url).origin) {
+  const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
+  if (request.method === "POST" && request.headers.get("origin") !== expectedOrigin) {
     return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
   }
   try {

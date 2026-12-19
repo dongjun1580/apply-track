@@ -53,6 +53,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8080
       BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8080}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       NEXT_TELEMETRY_DISABLED: '1'
     command: [sh, -c, 'npm ci --no-audit --no-fund && npm run dev -- --hostname 0.0.0.0']
     ports:
