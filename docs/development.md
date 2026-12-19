@@ -70,6 +70,12 @@ docker compose run --rm --no-deps backend sh ./gradlew test --tests 'com.applytr
 
 프론트 패키지 변경 후에는 lockfile도 갱신하고 이미지를 다시 빌드한다. 서비스 시작 시 `npm ci`를 실행하여 재사용 중인 의존성 볼륨도 lockfile에 맞춘다.
 
+공고 응답과 프록시 회귀 테스트는 새 테스트 라이브러리 없이 Node 내장 테스트로 실행한다. `react-server` 조건은 서버 전용 모듈을 검증할 때 필요하다.
+
+```powershell
+docker compose exec -T frontend node --experimental-strip-types --conditions=react-server --test tests/backend-proxy.test.mjs tests/extraction-response.test.mjs
+```
+
 ```powershell
 docker compose up --build -d --wait --wait-timeout 600
 docker compose ps

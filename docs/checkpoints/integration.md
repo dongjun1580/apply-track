@@ -1,31 +1,34 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T20:41:47Z
+- Updated (UTC): 2026-12-19T20:48:18Z
 - Work item: F06/auth
 - Branch: feature/parallel-foundations
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: c1909e0
+- Existing commit before this checkpoint: 5e7e1eb
 
 ## Progress
 
-3담당 첫 결과를 통합. 인증 기반·사람인 HTTP/유스케이스·공고 확인 화면 코드 포함. 실제 통합 검증 시작.
+3담당 병렬 구현을 순차 통합하고 초안 PR #3 생성. 실제 프록시 Origin 오류 수정·회귀 검증 완료. 문서 최신 인수인계 갱신.
 
 ## Validation
 
-담당 검증: 사람인31건, 인증3건, 프론트3건 및 lint/typecheck/build 통과. 통합 전체 검증 대기.
+백엔드 전체48건/오류0+bootJar. 프론트6건+lint/typecheck/build. 실제 HTTP12조건·기반 health 검사 통과. 브라우저조작/실제Google/사람인미검증.
 
 ## Running commands / sessions
 
-DB만 기동. 다음 전체 백엔드 테스트/서비스 기동.
+None
 
 ## Blockers
 
-실제 provider 키없음. 사용자 UUID DB 연결/지원저장미구현.
+내부사용자UUID 영속연결·지원저장미구현. 외부provider키/GoogleOAuth클라이언트미준비.
 
 ## Next action
 
-백엔드 전체 테스트·bootJar, 프록시와 실제 HTTP 요청 확인
+feature/parallel-foundations에서 계정스키마/UUID연결·소유권 적용한 준비중저장/재조회 구현. 실제외부검증은설정후.
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/jobextraction/adapter/ExtractionController.java
+-  M docs/checkpoints/integration.md
+-  M docs/development.md
+-  M docs/implementation-map.md
+-  M docs/project-context.md
