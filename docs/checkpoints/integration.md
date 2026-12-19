@@ -1,31 +1,34 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T20:36:32Z
+- Updated (UTC): 2026-12-19T20:38:54Z
 - Work item: F06/auth
 - Branch: feature/parallel-foundations
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 02fd579
+- Existing commit before this checkpoint: 946b210
 
 ## Progress
 
-사용자 병렬 진행 요청으로 사람인·인증·화면 3담당을 별도 worktree/브랜치에서 시작. 공통 추출 JSON 계약 공유.
+3담당 구현 진행. 선택적 provider env 연결 커밋/push 완료. 추출·인증 공통 계약과 실제 HTTP 통합 테스트 추가 중.
 
 ## Validation
 
-기존 인수인계 확인. 신규 코드 검증은 담당 구현 후 실행 예정.
+Compose config 검사 통과. 담당 단위·정적 검사 실행 중. 통합 테스트 아직 미실행.
 
 ## Running commands / sessions
 
-세 담당 구현 중. 테스트는 자원 충돌 방지를 위해 순서 조율.
+사람인 backend, UI frontend 일회성 검증 진행. 인증 별도 compile 완료/보안 테스트 준비.
 
 ## Blockers
 
-사람인 API 키와 Google OAuth 비밀 설정 없음. 실제 외부 연결은 후속.
+실제 외부 키/Google OAuth 설정 없음. 내부 UUID 영속 연결 및 지원 저장은 후속.
 
 ## Next action
 
-환경변수 연결·통합 계약 문서 정리 후 담당 변경 순차 통합·검증
+담당 검증 결과 검토 후 기능 브랜치로 순차 통합하고 전체 API·프록시 HTTP 검사
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M .env.example
+-  M backend/src/test/java/com/applytrack/ApplyTrackApplicationTests.java
+-  M compose.yaml
+-  M docs/api-contract.md

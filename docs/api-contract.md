@@ -36,6 +36,20 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 현재 지�
 
 ## 3. 등록 정보
 
+### 병렬 구현 공통 계약 (2026-12-20)
+
+공고 후보 조회는 공개 공고 메타데이터만 다루며 개인 지원 건을 저장하지 않는다. 브라우저는 같은 출처의 Next.js 경로를 통해 백엔드로 요청한다. 백엔드의 세션·CSRF 검사를 유지하고 프록시에서도 쿠키와 CSRF 헤더를 필요한 경로에만 전달한다.
+
+- `GET /api/auth/status`: `{ "googleConfigured": false }` 형태로 로그인 설정 준비 여부를 알려준다.
+- `GET /api/auth/csrf`: `{ "token": "...", "headerName": "X-CSRF-TOKEN" }`. 응답 세션 쿠키를 보존하고 POST에 반환된 헤더를 붙인다.
+- `GET /api/auth/session`: 미인증 401, 인증 시 표시용 정보만 반환한다. Google 계정 식별자를 지원 소유자 UUID로 대신 사용하지 않는다.
+- `POST /api/auth/logout`: 유효 CSRF가 있는 경우 서비스 세션을 종료한다. Gmail 연결 해제와 다르다.
+- `POST /api/job-extractions` 요청: `{ "sourceUrl": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=12345" }`.
+- 성공 응답 필드: `sourceUrl`, nullable `companyName`, `postingTitle`, `jobDescription`, `qualifications`, `deadline`, nullable `active`, `deadlineLabel`, `missingFields`, `warnings`, `reviewRequired: true`. `deadline`은 기존 DATE/DATE_TIME/OPEN/UNKNOWN 계약을 따른다. `missingFields`에는 해당 필드 이름을 사용한다.
+- 실패 응답은 `application/problem+json`의 `status`, `code`, `detail`을 사용한다. 주소 오류 `INVALID_SOURCE_URL`(400), 키 미설정 `PROVIDER_NOT_CONFIGURED`(503), 외부 실패 `PROVIDER_UNAVAILABLE`(502), 한도 초과 `PROVIDER_RATE_LIMITED`(503), 공고 없음 `POSTING_NOT_FOUND`(404), 잘못된 응답 `INVALID_PROVIDER_RESPONSE`(502). 인증/CSRF 오류는 보안 어댑터에서 별도 처리한다.
+
+이번 화면은 조회한 후보를 수정·보완하는 범위다. 실제 지원 저장은 아직 연결하지 않으므로 저장 완료로 안내하지 않으며, 입력값을 브라우저 영구 저장소에 보관하지 않는다.
+
 | 필드 | 입력 규칙 제안 |
 |---|---|
 | `companyName` | 필수, 앞뒤 공백 제거 후 1~200자 |
