@@ -46,7 +46,11 @@ public class AuthenticationConfiguration {
             .logout(logout -> logout.logoutUrl("/api/auth/logout")
                 .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
         if (registrations.getIfAvailable() != null) {
-            http.oauth2Login(login -> login.defaultSuccessUrl(frontend + "/applications/new", true)
+            http.oauth2Login(login -> login.userInfoEndpoint(info -> info.oidcUserService(request -> {
+                var verified = new org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService().loadUser(request);
+                var linker = http.getSharedObject(org.springframework.context.ApplicationContext.class).getBean(com.applytrack.auth.application.port.in.LinkExternalIdentity.class);
+                return new LinkedOidcUser(linker.link("google", verified.getSubject()), verified);
+            })).defaultSuccessUrl(frontend + "/applications/new", true)
                     .failureUrl(frontend + "/applications/new?login=failed"));
         }
         return http.build();
