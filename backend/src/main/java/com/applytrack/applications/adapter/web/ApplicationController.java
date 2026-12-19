@@ -27,7 +27,10 @@ import org.springframework.http.*;
         IllegalArgumentException.class,ApplicationFailure.Missing.class,ApplicationFailure.Conflict.class}
         ) public ResponseEntity<ProblemDetail> error(RuntimeException error){
             int status=error instanceof ApplicationFailure.Missing?404:error instanceof ApplicationFailure.Conflict?409:400;
-            var p=ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status),"Request could not be completed.");
+            String detail = status == 404 ? "지원 정보를 찾지 못했습니다."
+                    : status == 409 ? "이 저장 요청은 다른 내용으로 처리됐습니다. 저장된 지원을 확인해 주세요."
+                    : "입력한 지원 정보와 마감 형식을 확인해 주세요.";
+            var p=ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status),detail);
             p.setProperty("code",status==404?"APPLICATION_NOT_FOUND":status==409?"REQUEST_CONFLICT":"INVALID_APPLICATION");
             return ResponseEntity.status(status).body(p);
         }

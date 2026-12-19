@@ -1,31 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T21:07:14Z
+- Updated (UTC): 2026-12-19T21:12:01Z
 - Work item: F01/auth
 - Branch: feature/application-storage
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 4249de5
+- Existing commit before this checkpoint: ea4b3ac
 
 ## Progress
 
-계정연결/지원저장API/화면 3담당 병렬 구현첫결과 통합. Cursor한정기간기록 및 읽기검토1회실행. V1/V2와 등록fingerprint V3마이그레이션작성.
+계정연결·지원등록재전송·소유권API·화면통합. Cursor검토보완 반영. 마이그레이션V1~V3 실제적용확인.
 
 ## Validation
 
-담당개별컴파일/검사중. Cursor검토에서재전송원본비교기준불변성·READCOMMITTED명시보완확인. 통합검증전.
+백엔드전체57건/오류0+bootJar. Flyway3건success,기본DBsyntheticfixture정리후3업무테이블0행. 프론트9건및lint/typecheck통과,build마무리중. API안내한국어수정후HTTP3건재검증중.
 
 ## Running commands / sessions
 
-담당backend테스트진행,기본db만기동. Cursor검토종료.
+backendHTTP재검증8477,frontendbuild45935. DB기동중.
 
 ## Blockers
 
-실제Google설정/사람인키없음. 실제로그인검증불가.
+Google실제OAuth/브라우저로그인·사람인실호출미검증. 사용자키미설정.
 
 ## Next action
 
-불변등록fingerprint·연결트랜잭션격리반영,전체통합검증·소유권HTTP검사
+실제서비스HTTP검사후컨테이너중지,문서·초안PR·인수인계저장
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M backend/src/main/java/com/applytrack/applications/adapter/web/ApplicationController.java
