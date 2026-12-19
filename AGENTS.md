@@ -4,7 +4,7 @@
 - 백엔드는 Java · Spring Boot · Spring Data JPA · PostgreSQL을 사용하고, 헥사고날(Ports and Adapters) 구조를 따른다.
 - 도메인과 애플리케이션은 HTTP·JPA·외부 SDK에 의존하지 않는다. 웹 어댑터는 입력 포트를 호출하고, 애플리케이션은 출력 포트를 사용하며, 영속성 어댑터는 출력 포트를 구현한다.
 - 불필요한 멀티모듈이나 모든 클래스의 인터페이스화를 강제하지 않는다.
-- 프론트엔드 기본값은 Next.js · React · TypeScript다. 기술 버전과 배포 환경은 아직 미정이므로 설치나 프로젝트 생성 전에 함께 확인한다.
+- 프론트엔드는 Next.js · React · TypeScript를 사용한다. 합의한 개발 버전과 컨테이너 실행 방법은 `docs/development.md`를 따른다. 기술 버전 변경이나 새 실행·배포 환경 도입은 설치·구성 전에 함께 확인한다.
 - 작업 시작 시 이 파일과 기존 프로젝트 문서를 우선 확인한다.
 - 다음 대화에서는 `docs/project-context.md`의 인수인계를 읽고 이어간다. 작업 종료 시 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
 - 개인 참고 키트는 `H:/study-agent-kit`에 있다. 구현·수정·리뷰·DB 설계·배포 전에 해당 폴더의 `AGENTS.md`와 `.agents/skills/blog-driven-development/SKILL.md`를 읽고 관련 참고 문서만 적용한다. 키트 내부 상대 경로는 키트 폴더를 기준으로 해석한다.

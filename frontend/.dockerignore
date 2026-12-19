@@ -1,0 +1,8 @@
+node_modules
+.next
+.next-build
+.env*
+*.log
+*.tsbuildinfo
+*.pem
+*.key

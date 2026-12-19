@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light;
+  color: #202b32;
+  background: #f4f6f5;
+  font-family: Arial, "Noto Sans KR", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { max-width: 960px; margin: 0 auto; padding: 80px 24px; }
+.brand { color: #21604d; font-size: 14px; font-weight: 700; letter-spacing: .14em; }
+h1 { margin: 24px 0; font-size: clamp(36px, 6vw, 64px); line-height: 1.2; letter-spacing: -.04em; }
+.intro { color: #52615e; line-height: 1.8; }
+.status-card { margin-top: 48px; padding: 24px; border: 1px solid #d4dfd9; border-radius: 16px; background: white; }
+h2 { margin-top: 0; font-size: 18px; }
+.ready { color: #21604d; font-weight: 700; }
+.unavailable { color: #a42b2b; font-weight: 700; }
+.note { color: #5b6662; font-size: 14px; line-height: 1.7; }

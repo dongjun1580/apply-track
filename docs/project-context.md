@@ -2,9 +2,23 @@
 
 최종 갱신: 2026-12-19. 다음 대화에서는 루트 `AGENTS.md`와 이 문서를 먼저 읽는다. 작업 후 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
 
+## 2026-12-19 공통 컨테이너 실행 기반 F00 구현
+
+- 사용자가 추천안의 무료 사용 범위를 확인한 뒤 진행을 요청하여 개발 버전·구성을 확정하고 프로젝트를 생성했다. Java는 무료 배포판 Eclipse Temurin 25를 사용한다. 정확한 버전·이미지 digest와 실행 방법은 [개발 실행](development.md)에 기록했다. 실제 서버·도메인·유료 AI API는 선택/생성하지 않았다.
+- `chore/project-foundation`에서 `backend/`·`frontend/`·`compose.yaml`·확인 스크립트를 구현했다. 초기화는 공식 Spring Initializr를 사용했다. npm lockfile과 Gradle Wrapper를 포함하고 호스트 Java·Node를 업그레이드하지 않았다.
+- Docker Desktop을 백그라운드로 시작해 Linux 엔진 연결을 확인했다. OS 자동 시작 설정은 바꾸지 않았다. 이미 사용 중인 호스트 5432 포트는 건드리지 않고 DB는 내부 네트워크에서만 연결했다. 화면/백엔드는 기본 127.0.0.1:3000/8080이다.
+- 로컬 `.env`에 생성한 DB 비밀번호는 Git에서 제외했다. 업무 테이블은 추가하지 않았고 실제 `public` 스키마 테이블 0개를 확인했다. Hibernate 자동 생성 대신 `ddl-auto=validate`를 사용하며 마이그레이션은 첫 업무 기능에서 설계와 함께 도입한다.
+- 검증 완료: Compose 설정 검사와 3서비스 healthy, 실제 PostgreSQL 18.7 연결, 백엔드 통합 테스트 1건/실패 0·bootJar 성공, 프론트 lint·타입 검사·프로덕션 빌드 성공, HTTP 준비 상태/HTML 확인. DB 중단 시 백엔드와 프론트 health 모두 503, 재기동 후 양쪽 UP 및 화면 복구를 확인했다. 이는 공고 저장·JPA 업무 데이터·파일·Gmail·동시성 검증이 아니다.
+- 설치 중 ESLint 9 지원 종료와 묶음 플러그인의 ESLint 10 peer 범위 충돌을 확인해 ESLint 10.17.0·공식 Next 플러그인·TypeScript ESLint로 조정했다. 최종 설치·검사는 peer 충돌 없이 통과했다. [ESLint 지원 정보](https://eslint.org/version-support/)와 실제 패키지 계약을 확인했다. Windows PowerShell에서 vendor JSON이 바이트로 반환되는 경우도 확인 스크립트에서 UTF-8로 처리했다.
+- [구현 대응표](implementation-map.md)에 F00 완료와 F01~F08 미착수를 기록했다. 생성한 도메인·Entity·업무 API는 아직 없다. 후속 병렬 담당·worktree는 아직 시작하지 않았다.
+- 검증 후 이 프로젝트의 backend/frontend/db 컨테이너를 모두 중지하고 `exited` 상태를 확인했다. DB·캐시 볼륨은 유지했고 Docker Desktop 자체와 OS 자동 시작 설정은 변경하지 않았다. 브라우저의 시각·상호작용 검증은 아직 하지 않았으며 화면은 HTTP/HTML 응답으로 확인했다.
+- 다음 작업: F01/F06의 입력·소유권·오류·마감 정보 계약과 첫 물리 스키마/마이그레이션을 정하고 공고 확인→준비 중 저장→목록/상세 재조회를 구현한다. 지원할 공고 사이트·분석 방식, 인증, 문서 형식·보관 기간, Gmail 수집 주기는 미정이다.
+
+아래 항목은 이전 작업 당시 기록이다. 현재 구현 상태는 위 F00 기록과 구현 대응표를 우선한다.
+
 ## 2026-12-19 컨테이너 개발 실행 선택
 
-### 버전·도구 추천안 — 사용자 확정 전
+### 당시 버전·도구 추천 기록 — 이후 F00에서 사용자 승인 후 적용
 
 - 공식 문서 확인 후 Java 25 LTS·Spring Boot 4.2.0, Gradle 9.9.4 Wrapper/Groovy DSL, Node.js 24 LTS/npm, Next.js 16.5.3 App Router·React 19 계열·TypeScript 5.1 이상 호환 버전, PostgreSQL 18.7을 추천했다. React·TypeScript·Node의 정확한 패치와 이미지 태그/다이제스트는 승인 후 프로젝트 생성 시 확인·고정한다. `latest`를 재현 기준으로 삼지 않는다.
 - 호환성 근거: [Java LTS](https://www.oracle.com/java/technologies/java-se-support-roadmap.html), [Spring Boot 요구사항](https://docs.spring.io/spring-boot/system-requirements.html), [Gradle Java 호환표](https://docs.gradle.org/current/userguide/compatibility.html), [Next.js 설치·버전 요구사항](https://nextjs.org/docs/app/getting-started/installation), [Node 지원 릴리스](https://nodejs.org/en/about/previous-releases), [PostgreSQL 지원 정책](https://www.postgresql.org/support/versioning/). Java 25는 Gradle 9.1 이상에서 실행 지원하며 Boot 4.2는 Gradle 9.x를 지원한다. 문서 호환성 확인이며 실제 조합 빌드 검증은 아니다.
@@ -145,7 +159,7 @@
 - `py -3 H:/study-agent-kit/scripts/check-development-kit.py` 통과: 파일 72개, Markdown 25개, 내부 링크 160개, 원본 HTML 30개, 첨부 자료 12개 확인.
 - 프로젝트 지침에서 외부 키트의 AGENTS와 스킬을 읽도록 연결했다. 개인 키트는 프로젝트에 복사하거나 커밋하지 않는다.
 - [서비스 흐름](service-flow.md), [개념·논리 데이터 모델 초안](data-model.md), [아키텍처 검토 초안](architecture.md), [후속 작업](backlog.md)이 있다. F01~F08 작업 ID와 완료 조건 후보는 서비스 흐름 8절에 정리했다.
-- 앱 소스·빌드·실행 명령·테스트·물리 테이블 명세·상세 API 계약·일정 WBS·마이그레이션은 아직 없다. DB 접속·실제 스키마 조회도 수행하지 않았다.
+- 앱 소스·Compose·Wrapper·npm lockfile·실행/검증 명령·기반 통합 테스트가 있다. 실제 PostgreSQL 접속과 빈 업무 스키마를 확인했다. 물리 업무 테이블 명세·상세 업무 API 계약·일정 WBS·마이그레이션은 아직 없다.
 - 작업 유형은 기존 설계 구현이 아닌, 요구사항부터 설계하는 새 프로젝트다.
 
 ## 제안과 확정 사항 구분

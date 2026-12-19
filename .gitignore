@@ -27,7 +27,10 @@
 **/.gradle/
 **/node_modules/
 **/.next/
+**/.next-build/
 **/coverage/
+*.tsbuildinfo
+**/next-env.d.ts
 
 # Worktrees and machine-specific files
 /.worktrees/
