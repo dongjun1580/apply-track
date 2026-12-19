@@ -1,31 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T01:29:02Z
-- Work item: F06
-- Branch: feature/saramin-extraction
+- Updated (UTC): 2026-12-19T20:36:32Z
+- Work item: F06/auth
+- Branch: feature/parallel-foundations
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 38a6213
+- Existing commit before this checkpoint: 02fd579
 
 ## Progress
 
-사용자 요청에 따라 여기서 종료. project-context 상단에 최신 결정·구현/미구현·브랜치 의존·재개 순서 정리.
+사용자 병렬 진행 요청으로 사람인·인증·화면 3담당을 별도 worktree/브랜치에서 시작. 공통 추출 JSON 계약 공유.
 
 ## Validation
 
-최근 단위 테스트 33건 실패·오류 0, bootJar 성공. 이번에는 문서만 변경. Git 원격 기능 커밋 38a6213 일치, 열린 PR #1/#2 확인, 세 서비스 exited 확인.
+기존 인수인계 확인. 신규 코드 검증은 담당 구현 후 실행 예정.
 
 ## Running commands / sessions
 
-None
+세 담당 구현 중. 테스트는 자원 충돌 방지를 위해 순서 조율.
 
 ## Blockers
 
-실제 사람인 조회용 API 키와 Google OAuth 설정 미준비. 상세 업무·자격 요건 본문은 공식 API 미제공.
+사람인 API 키와 Google OAuth 비밀 설정 없음. 실제 외부 연결은 후속.
 
 ## Next action
 
-최신 인수인계부터 읽고 사람인 공식 조회 어댑터·합성 응답 검증·후보 확인 흐름 구현
+환경변수 연결·통합 계약 문서 정리 후 담당 변경 순차 통합·검증
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
