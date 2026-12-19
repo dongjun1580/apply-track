@@ -10,9 +10,12 @@ import static org.assertj.core.api.Assertions.*;
 @SpringBootTest class ApplicationPersistenceTests {
     @Autowired ApplicationStore store;
     @Autowired JdbcTemplate jdbc;
+    private final java.util.List<UUID> createdOwners = new java.util.ArrayList<>();
+    @org.junit.jupiter.api.AfterEach void cleanup(){for(UUID owner:createdOwners){jdbc.update("delete from job_application where owner_id=?",owner);jdbc.update("delete from app_user where id=?",owner);}}
     UUID owner(){
         UUID id=UUID.randomUUID();
         jdbc.update("insert into app_user(id) values(?)",id);
+        createdOwners.add(id);
         return id;
     }
     ApplicationInput input(UUID request,String title){
@@ -33,7 +36,8 @@ import static org.assertj.core.api.Assertions.*;
         UUID owner=owner(),request=UUID.randomUUID();
         try(var executor=Executors.newFixedThreadPool(4)){
             var tasks=new ArrayList<Callable<UUID>>();
-            for(int i=0;i<4;i++)tasks.add(()->store.save(owner,input(request,"Concurrent")).id());
+            var barrier=new CyclicBarrier(4);
+            for(int i=0;i<4;i++)tasks.add(()->{barrier.await(10,TimeUnit.SECONDS);return store.save(owner,input(request,"Concurrent")).id();});
             var ids=new HashSet<UUID>();
             for(var future:executor.invokeAll(tasks))ids.add(future.get());
             assertThat(ids).hasSize(1);
