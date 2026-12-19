@@ -1,6 +1,6 @@
 package com.applytrack.auth.adapter.persistence;
 
-import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import com.applytrack.auth.application.port.out.IdentityStore;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -8,14 +8,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Component
-public class JdbcIdentityStore implements LinkExternalIdentity {
+public class JdbcIdentityStore implements IdentityStore {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     public JdbcIdentityStore(JdbcTemplate jdbc, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(manager);
     }
-    public UUID link(String provider, String subject) {
+    public UUID findOrCreate(String provider, String subject) {
         if (!"google".equals(provider) || subject == null || subject.isBlank() || subject.length() > 255)
             throw new IllegalArgumentException("Invalid verified identity");
         return transaction.execute(status -> {
