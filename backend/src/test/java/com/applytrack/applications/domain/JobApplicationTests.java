@@ -1,0 +1,81 @@
+package com.applytrack.applications.domain;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+class JobApplicationTests {
+
+    @Test
+    void preparingDoesNotRequireSubmittedDocumentsOrMarkTheApplicationSubmitted() {
+        var application = preparing();
+        assertThat(application.companyName()).isEqualTo("Example Company");
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.PREPARING);
+        assertThat(application.submittedOn()).isNull();
+        assertThat(application.isTrashed()).isFalse();
+    }
+
+    @Test
+    void confirmingAnActualSubmissionRecordsTheDateWithoutRequiringDocuments() {
+        var application = preparing();
+        application.confirmSubmission(LocalDate.of(2026, 12, 19));
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+        assertThat(application.submittedOn()).isEqualTo(LocalDate.of(2026, 12, 19));
+    }
+
+    @Test
+    void repeatingTheSameSubmissionDoesNotChangeItAndDifferentDatesRequireExplicitCorrection() {
+        var application = preparing();
+        var date = LocalDate.of(2026, 12, 19);
+        application.confirmSubmission(date);
+        application.confirmSubmission(date);
+        assertThatIllegalStateException().isThrownBy(() -> application.confirmSubmission(date.plusDays(1)));
+        assertThat(application.submittedOn()).isEqualTo(date);
+    }
+
+    @Test
+    void trashAndRestorePreserveTheSubmittedState() {
+        var application = preparing();
+        var date = LocalDate.of(2026, 12, 19);
+        var at = Instant.parse("2026-12-19T10:00:00Z");
+        application.confirmSubmission(date);
+        application.moveToTrash(at);
+        application.moveToTrash(at.plusSeconds(60));
+        assertThat(application.trashedAt()).isEqualTo(at);
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+        application.restoreFromTrash();
+        assertThat(application.isTrashed()).isFalse();
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+        assertThat(application.submittedOn()).isEqualTo(date);
+    }
+
+    @Test
+    void trashedApplicationsCannotBeSubmittedUntilRestored() {
+        var application = preparing();
+        application.moveToTrash(Instant.parse("2026-12-19T10:00:00Z"));
+        assertThatIllegalStateException().isThrownBy(() -> application.confirmSubmission(LocalDate.of(2026, 12, 19)));
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.PREPARING);
+        application.restoreFromTrash();
+        application.confirmSubmission(LocalDate.of(2026, 12, 19));
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+    }
+
+    @Test
+    void blankCompanyAndPostingAreRejected() {
+        assertThatIllegalArgumentException().isThrownBy(() -> JobApplication.prepare(
+                UUID.randomUUID(), UUID.randomUUID(), "  ", "Backend Engineer", Deadline.unknown()));
+        assertThatIllegalArgumentException().isThrownBy(() -> JobApplication.prepare(
+                UUID.randomUUID(), UUID.randomUUID(), "Example Company", "\t", Deadline.unknown()));
+    }
+
+    private static JobApplication preparing() {
+        return JobApplication.prepare(UUID.randomUUID(), UUID.randomUUID(), " Example Company ",
+                "Backend Engineer", Deadline.unknown());
+    }
+}

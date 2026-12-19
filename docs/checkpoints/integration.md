@@ -1,34 +1,35 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T00:28:51Z
-- Work item: F01/F06
-- Branch: chore/project-foundation
+- Updated (UTC): 2026-12-19T00:36:40Z
+- Work item: F01/F02
+- Branch: feature/application-domain
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 0d9ee02
+- Existing commit before this checkpoint: bd25e02
 
 ## Progress
 
-중간 저장 규칙·명령은 먼저 커밋·push 완료. 공고 등록 API 계약 초안 작성 및 구현 대응표 갱신.
+지원 상태·휴지통·마감일 도메인 규칙과 테스트 구현. 컨테이너 도메인 테스트·bootJar 성공.
 
 ## Validation
 
-체크포인트 생성·교체 실행 확인. API 초안은 문서 검토만 수행. 앱·DB 코드 변경 없음.
+DeadlineTests 5건 + JobApplicationTests 6건, 총 11건 실패/오류 0. 업무 코드 import는 Java 표준 타입뿐. API·DB 저장·브라우저 검증 미실행.
 
 ## Running commands / sessions
 
-None
+없음. Gradle 세션 81633 완료.
 
 ## Blockers
 
-서비스 로그인 방식과 최초 공고 사이트/주소를 사용자에게 질문했고 응답 대기 중. 실제 API·스키마는 미구현.
+로그인 방식·첫 공고 사이트 선택 응답 대기. HTTP·DB 어댑터 미구현.
 
 ## Next action
 
-로그인·공고 사이트 응답을 반영한 뒤 소유권·등록 재전송·물리 스키마/마이그레이션 계약을 확정하고 구현
+도메인 변경을 작은 단위로 커밋하고 검토 기록·API/데이터 모델의 현재 구현 상태 갱신
 
 ## Changes before this checkpoint write
 
--  M .gitignore
--  M docs/implementation-map.md
--  M docs/project-context.md
-- ?? docs/api-contract.md
+-  M docs/checkpoints/integration.md
+- ?? backend/src/main/java/com/applytrack/applications/domain/Deadline.java
+- ?? backend/src/main/java/com/applytrack/applications/domain/JobApplication.java
+- ?? backend/src/test/java/com/applytrack/applications/domain/DeadlineTests.java
+- ?? backend/src/test/java/com/applytrack/applications/domain/JobApplicationTests.java
