@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성·갱신: 2026-12-19. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 준비/제출·휴지통·마감일 도메인 규칙 일부는 구현했지만 실제 API·업무 테이블은 아직 없다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로, 병렬 작업에서 공유할 계약을 제안한다. 아래 경로·DTO·제약은 검토안이다.
+작성: 2026-12-19, 갱신: 2026-12-20. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출 API와 후보 확인 화면, 인증 기반을 구현했다. 지원 등록·목록·상세 API와 업무 테이블은 아직 없다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -27,14 +27,28 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 현재 지�
 
 - 사용자가 최초 공고 사이트를 사람인으로 확정했다. 데스크톱 `/zf_user/jobs/relay/view?rec_idx=...`와 모바일 `/job-search/view?rec_idx=...` 직접 공고 주소부터 지원한다. 단축 주소·다른 사이트·다른 경로는 아직 지원하지 않는다.
 - `SaraminPostingUrl`은 허용 호스트·경로·단일 양수 공고 번호(최대 20자리), 주소 길이(최대 4096자)를 검증한다. 사용자 정보·명시적 포트·중복 번호는 거부하고 추적 파라미터·fragment를 제외한 HTTPS 데스크톱 주소로 정규화한다. 이 클래스 자체는 네트워크에 접근하지 않는다.
-- 후속 조회는 사용자 주소를 직접 fetch하지 않고 고정된 사람인 공식 `https://oapi.saramin.co.kr/job-search`에 검증한 공고 번호를 전달한다. 실제 조회에는 별도 발급받은 access-key가 필요하며 비밀값을 저장소나 채팅에 넣지 않는다. HTTP 어댑터와 추출 API는 아직 미구현이다.
-- 공식 API의 기업명·제목·마감·진행 여부를 후보로 매핑할 예정이다. 상세 업무·자격 요건 본문은 공식 출력 항목에 없으므로 누락을 표시하고 사용자 보완을 받는다. 학력·직무 코드에서 본문을 만들어내지 않는다.
-- 마감 유형 1은 유효한 실제 마감 시각, 3은 상시로 매핑할 예정이다. 2(채용시)·4(수시)는 현재 모델에서 UNKNOWN과 원래 안내 문구를 함께 제공한다. 비정기 유형의 먼 미래 timestamp를 실제 마감으로 사용하지 않는다. `active=0`은 공고 종료 여부이며 임의의 마감 시각으로 바꾸지 않는다.
+- 조회 코드는 사용자 주소를 직접 fetch하지 않고 고정된 사람인 공식 `https://oapi.saramin.co.kr/job-search`에 검증한 공고 번호를 전달한다. 실제 조회에는 별도 발급받은 access-key가 필요하며 비밀값을 저장소나 채팅에 넣지 않는다. HTTP 어댑터와 추출 API는 구현했고 합성/로컬 HTTP로 검증했다. 실제 사람인 조회 성공은 아직 검증하지 않았다.
+- 공식 API의 기업명·제목·마감·진행 여부를 후보로 매핑한다. 상세 업무·자격 요건 본문은 공식 출력 항목에 없으므로 누락을 표시하고 사용자 보완을 받는다. 학력·직무 코드에서 본문을 만들어내지 않는다.
+- 마감 유형 1은 유효한 expiration-timestamp가 있을 때 실제 마감 시각, 3은 상시로 매핑한다. 2(채용시)·4(수시)는 현재 모델에서 UNKNOWN과 원래 안내 문구를 함께 제공한다. 비정기 유형의 먼 미래 timestamp를 실제 마감으로 사용하지 않는다. `active=0`은 공고 종료 여부이며 임의의 마감 시각으로 바꾸지 않는다.
 - 키 미설정·일일 한도 초과·공고 미발견·응답 오류는 성공이나 빈 공고로 바꾸지 않고 보완/재시도 안내를 제공한다. 원본 provider 오류나 access-key가 포함된 URL을 노출하지 않는다. 공고 조회는 지원 건 저장이나 지원 완료를 의미하지 않는다.
 
 근거: [공고 번호 검색 공식 명세](https://oapi.saramin.co.kr/guide/job-search-id), [키 발급 안내](https://oapi.saramin.co.kr/guide/1). 실제 키 발급·서비스 이용 신청·실제 공고 조회는 수행하지 않았다.
 
 ## 3. 등록 정보
+
+### 병렬 구현 공통 계약 (2026-12-20)
+
+공고 후보 조회는 공개 공고 메타데이터만 다루며 개인 지원 건을 저장하지 않는다. 브라우저는 같은 출처의 Next.js 경로를 통해 백엔드로 요청한다. 백엔드의 세션·CSRF 검사를 유지하고 프록시에서도 쿠키와 CSRF 헤더를 필요한 경로에만 전달한다.
+
+- `GET /api/auth/status`: `{ "googleConfigured": false }` 형태로 로그인 설정 준비 여부를 알려준다.
+- `GET /api/auth/csrf`: `{ "token": "...", "headerName": "X-CSRF-TOKEN" }`. 응답 세션 쿠키를 보존하고 POST에 반환된 헤더를 붙인다.
+- `GET /api/auth/session`: 미인증 401, 인증 시 표시용 정보만 반환한다. Google 계정 식별자를 지원 소유자 UUID로 대신 사용하지 않는다.
+- `POST /api/auth/logout`: 유효 CSRF가 있는 경우 서비스 세션을 종료한다. Gmail 연결 해제와 다르다.
+- `POST /api/job-extractions` 요청: `{ "sourceUrl": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=12345" }`.
+- 성공 응답 필드: `sourceUrl`, nullable `companyName`, `postingTitle`, `jobDescription`, `qualifications`, `deadline`, nullable `active`, `deadlineLabel`, `missingFields`, `warnings`, `reviewRequired: true`. `deadline`은 기존 DATE/DATE_TIME/OPEN/UNKNOWN 계약을 따른다. `missingFields`에는 해당 필드 이름을 사용한다.
+- 실패 응답은 `application/problem+json`의 `status`, `code`, `detail`을 사용한다. 주소 오류 `INVALID_SOURCE_URL`(400), 키 미설정 `PROVIDER_NOT_CONFIGURED`(503), 외부 실패 `PROVIDER_UNAVAILABLE`(502), 한도 초과 `PROVIDER_RATE_LIMITED`(503), 공고 없음 `POSTING_NOT_FOUND`(404), 잘못된 응답 `INVALID_PROVIDER_RESPONSE`(502). 인증/CSRF 오류는 보안 어댑터에서 별도 처리한다.
+
+이번 화면은 조회한 후보를 수정·보완하는 범위다. 실제 지원 저장은 아직 연결하지 않으므로 저장 완료로 안내하지 않으며, 입력값을 브라우저 영구 저장소에 보관하지 않는다.
 
 | 필드 | 입력 규칙 제안 |
 |---|---|

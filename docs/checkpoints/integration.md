@@ -1,31 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T01:29:02Z
-- Work item: F06
-- Branch: feature/saramin-extraction
+- Updated (UTC): 2026-12-19T20:41:47Z
+- Work item: F06/auth
+- Branch: feature/parallel-foundations
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 38a6213
+- Existing commit before this checkpoint: c1909e0
 
 ## Progress
 
-사용자 요청에 따라 여기서 종료. project-context 상단에 최신 결정·구현/미구현·브랜치 의존·재개 순서 정리.
+3담당 첫 결과를 통합. 인증 기반·사람인 HTTP/유스케이스·공고 확인 화면 코드 포함. 실제 통합 검증 시작.
 
 ## Validation
 
-최근 단위 테스트 33건 실패·오류 0, bootJar 성공. 이번에는 문서만 변경. Git 원격 기능 커밋 38a6213 일치, 열린 PR #1/#2 확인, 세 서비스 exited 확인.
+담당 검증: 사람인31건, 인증3건, 프론트3건 및 lint/typecheck/build 통과. 통합 전체 검증 대기.
 
 ## Running commands / sessions
 
-None
+DB만 기동. 다음 전체 백엔드 테스트/서비스 기동.
 
 ## Blockers
 
-실제 사람인 조회용 API 키와 Google OAuth 설정 미준비. 상세 업무·자격 요건 본문은 공식 API 미제공.
+실제 provider 키없음. 사용자 UUID DB 연결/지원저장미구현.
 
 ## Next action
 
-최신 인수인계부터 읽고 사람인 공식 조회 어댑터·합성 응답 검증·후보 확인 흐름 구현
+백엔드 전체 테스트·bootJar, 프록시와 실제 HTTP 요청 확인
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+-  M backend/src/main/java/com/applytrack/jobextraction/adapter/ExtractionController.java

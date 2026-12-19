@@ -1,0 +1,71 @@
+import "server-only";
+
+const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
+
+export async function proxyBackend(request: Request, path: string) {
+  if (!paths.has(path)) return new Response(null, { status: 404 });
+  const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
+  if (request.method === "POST" && request.headers.get("origin") !== expectedOrigin) {
+    return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
+  }
+  try {
+    const headers = new Headers({ Accept: "application/json" });
+    for (const name of ["cookie", "x-csrf-token", "x-xsrf-token", "content-type"]) {
+      const value = request.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    let body: string | undefined;
+    if (request.method === "POST") {
+      const reader = request.body?.getReader();
+      const decoder = new TextDecoder();
+      let size = 0;
+      body = "";
+      if (reader) try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 8192) return new Response(null, { status: 413 });
+          body += decoder.decode(value, { stream: true });
+        }
+        body += decoder.decode();
+      } finally { await reader.cancel(); }
+    }
+    const upstream = await fetch(new URL(path, process.env.BACKEND_URL ?? "http://localhost:8080"), {
+      method: request.method, headers, body, cache: "no-store", redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (upstream.status >= 300 && upstream.status < 400) throw new Error("redirect");
+    if (upstream.status === 204) {
+      const headers = new Headers({ "Cache-Control": "no-store" });
+      for (const cookie of upstream.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
+      return new Response(null, { status: 204, headers });
+    }
+    const reader = upstream.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    if (reader) {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 262144) throw new Error("response too large");
+          chunks.push(value);
+        }
+      } finally { await reader.cancel(); }
+    }
+    const output = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(output));
+    if (parsed === null || typeof parsed !== "object") throw new Error("invalid response");
+    const contentType = upstream.headers.get("content-type") ?? "";
+    const responseHeaders = new Headers({ "Cache-Control": "no-store", "Content-Type": contentType.includes("problem+json") ? "application/problem+json" : "application/json" });
+    for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append("Set-Cookie", cookie);
+    if (!upstream.headers.get("content-type")?.includes("json")) throw new Error("invalid response");
+    return new Response(output, { status: upstream.status, headers: responseHeaders });
+  } catch {
+    return Response.json({ code: "BACKEND_UNAVAILABLE", detail: "연결하지 못했습니다. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요." }, { status: 502 });
+  }
+}
