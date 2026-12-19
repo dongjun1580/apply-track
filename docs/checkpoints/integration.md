@@ -1,34 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T20:48:18Z
-- Work item: F06/auth
-- Branch: feature/parallel-foundations
+- Updated (UTC): 2026-12-19T21:07:14Z
+- Work item: F01/auth
+- Branch: feature/application-storage
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 5e7e1eb
+- Existing commit before this checkpoint: 4249de5
 
 ## Progress
 
-3담당 병렬 구현을 순차 통합하고 초안 PR #3 생성. 실제 프록시 Origin 오류 수정·회귀 검증 완료. 문서 최신 인수인계 갱신.
+계정연결/지원저장API/화면 3담당 병렬 구현첫결과 통합. Cursor한정기간기록 및 읽기검토1회실행. V1/V2와 등록fingerprint V3마이그레이션작성.
 
 ## Validation
 
-백엔드 전체48건/오류0+bootJar. 프론트6건+lint/typecheck/build. 실제 HTTP12조건·기반 health 검사 통과. 브라우저조작/실제Google/사람인미검증.
+담당개별컴파일/검사중. Cursor검토에서재전송원본비교기준불변성·READCOMMITTED명시보완확인. 통합검증전.
 
 ## Running commands / sessions
 
-None
+담당backend테스트진행,기본db만기동. Cursor검토종료.
 
 ## Blockers
 
-내부사용자UUID 영속연결·지원저장미구현. 외부provider키/GoogleOAuth클라이언트미준비.
+실제Google설정/사람인키없음. 실제로그인검증불가.
 
 ## Next action
 
-feature/parallel-foundations에서 계정스키마/UUID연결·소유권 적용한 준비중저장/재조회 구현. 실제외부검증은설정후.
+불변등록fingerprint·연결트랜잭션격리반영,전체통합검증·소유권HTTP검사
 
 ## Changes before this checkpoint write
 
--  M docs/checkpoints/integration.md
--  M docs/development.md
--  M docs/implementation-map.md
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.

@@ -1,0 +1,127 @@
+package com.applytrack.applications.adapter;
+
+import com.applytrack.auth.adapter.web.LinkedOidcUser;
+import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+class ApplicationHttpOwnershipTests {
+    @Autowired WebApplicationContext context;
+    @Autowired LinkExternalIdentity identities;
+    @Autowired JdbcTemplate jdbc;
+    private MockMvc mvc;
+    private final List<UUID> testUsers = new ArrayList<>();
+
+    @BeforeEach
+    void prepare() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @AfterEach
+    void removeOnlyThisTestsFixtures() {
+        for (UUID id : testUsers) {
+            jdbc.update("delete from job_application where owner_id=?", id);
+            jdbc.update("delete from external_identity where user_id=?", id);
+            jdbc.update("delete from app_user where id=?", id);
+        }
+    }
+
+    private RequestPostProcessor linkedUser() {
+        String subject = "http-test-" + UUID.randomUUID();
+        UUID id = identities.link("google", subject);
+        testUsers.add(id);
+        // Only the test request supplies a synthetic, already-verified principal.
+        // Production still requires Spring Security's complete Google OIDC flow.
+        var token = new OidcIdToken("synthetic-test-token", Instant.now(), Instant.now().plusSeconds(60),
+                Map.of("sub", subject, "name", "Test User"));
+        var verified = new DefaultOidcUser(List.of(), token);
+        var user = new LinkedOidcUser(id, verified);
+        return SecurityMockMvcRequestPostProcessors.authentication(
+                new OAuth2AuthenticationToken(user, user.getAuthorities(), "google"));
+    }
+
+    private String input(UUID request, String title) {
+        return """
+                {"requestId":"%s","companyName":"Example","postingTitle":"%s",
+                 "deadline":{"kind":"DATE_TIME","closesAt":"2027-01-15T18:00:00+09:00"}}
+                """.formatted(request, title);
+    }
+
+    @Test
+    void anonymousRequestsCannotReadOrSavePrivateApplications() throws Exception {
+        mvc.perform(get("/api/applications")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/applications").with(csrf()).contentType("application/json")
+                .content(input(UUID.randomUUID(), "Engineer"))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void saveReplayAndOwnerScopedReadsUseTheServerIdentity() throws Exception {
+        var firstUser = linkedUser();
+        var otherUser = linkedUser();
+        UUID request = UUID.randomUUID();
+        var first = mvc.perform(post("/api/applications").with(firstUser).with(csrf())
+                .contentType("application/json").content(input(request, "Engineer")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.submissionStatus").value("PREPARING"))
+                .andReturn().getResponse();
+        String id = JsonMapper.builder().build().readTree(first.getContentAsString()).path("id").asText();
+        assertThat(first.getHeader("Location")).isEqualTo("/api/applications/" + id);
+        mvc.perform(get("/api/applications/" + id).with(firstUser))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.postingTitle").value("Engineer"));
+        mvc.perform(get("/api/applications").with(firstUser))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/applications/" + id).with(otherUser)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/applications").with(otherUser))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(post("/api/applications").with(firstUser).with(csrf()).contentType("application/json")
+                .content(input(request, "Engineer"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(id));
+        mvc.perform(post("/api/applications").with(firstUser).with(csrf()).contentType("application/json")
+                .content(input(request, "Different"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+    }
+
+    @Test
+    void csrfValidationInputBoundariesAndTrashAreEnforced() throws Exception {
+        var user = linkedUser();
+        mvc.perform(post("/api/applications").with(user).contentType("application/json")
+                .content(input(UUID.randomUUID(), "Engineer"))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/applications").with(user).with(csrf()).contentType("application/json")
+                .content("{\"requestId\":\"" + UUID.randomUUID() + "\",\"companyName\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/applications?page=-1").with(user)).andExpect(status().isBadRequest());
+        var saved = mvc.perform(post("/api/applications").with(user).with(csrf()).contentType("application/json")
+                .content(input(UUID.randomUUID(), "Trash test"))).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonMapper.builder().build().readTree(saved).path("id").asText());
+        jdbc.update("update job_application set trashed_at=current_timestamp where id=?", id);
+        mvc.perform(get("/api/applications/" + id).with(user)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/applications").with(user)).andExpect(jsonPath("$.totalElements").value(0));
+    }
+}
