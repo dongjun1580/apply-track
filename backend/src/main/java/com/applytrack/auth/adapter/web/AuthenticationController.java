@@ -27,8 +27,8 @@ public class AuthenticationController {
 
     @GetMapping("/api/auth/session")
     Map<String, Object> session(org.springframework.security.core.Authentication authentication) {
-        if (authentication.getPrincipal() instanceof org.springframework.security.oauth2.core.oidc.user.OidcUser user) {
-            return Map.of("authenticated", true, "displayName", user.getFullName() == null ? "사용자" : user.getFullName());
+        if (authentication.getPrincipal() instanceof LinkedOidcUser user) {
+            return Map.of("authenticated", true, "userId", user.userId(), "displayName", user.getFullName() == null ? "사용자" : user.getFullName());
         }
         throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);
     }
