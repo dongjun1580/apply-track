@@ -4,6 +4,7 @@
 
 ## 2026-12-20 최신 인수인계 — 여기서 재개
 
+- 상시 작업 선호: 사용자는 병렬 가능한 작업을 매번 먼저 알리고 바로 활용하도록 요청했다. 루트 AGENTS와 협업 지침에 기록했다. 다음 계정/지원 저장 흐름도 계약·마이그레이션 의존성을 먼저 맞춘 뒤 계정 연결, 지원 저장/조회, 화면 작업을 분담하고 테스트 준비/별도 검토를 병행할 수 있다. 진행 요청을 받은 범위에서는 병렬 배정을 다시 승인받지 않는다. 이 지침 정리 자체로 다음 기능 구현을 시작한 것은 아니다.
 - 추가 요청: 사용량 절약을 위한 Cursor CLI 활용을 조사한 뒤, SSD 교체로 사라진 것 같아 설치가 필요하다는 사용자 요청에 따라 기존 Debian WSL에 공식 Cursor CLI `2026.12.15-99da7c2`를 설치했다. 공식 배포 체크섬과 SHA-256 일치를 확인하고 사용자 영역에 설치했으며 `bash -lc`에서 `agent --version` 실행을 검증했다. 경로는 `/home/rmfjcl/.local/bin/agent`(별칭 cursor-agent). `agent status`는 `Not logged in`이다. 사용자는 PowerShell에서 `wsl -d Debian -- bash -lc 'agent login'`으로 로그인할 수 있다. 로그인·과금 설정 변경·실제 AI 호출은 하지 않았으며 실제 위임/절감량은 미검증이다. 일반 테스트는 직접 실행·요약하고, 로그인 후 실패 분석/검토 위임을 작은 범위로 시험한다. 프로젝트 실행 스택과 컨테이너는 바꾸지 않았다.
 - 사용자 요청: 사람인 API 키 없이 할 수 있는 세 작업을 병렬 진행. 실제로 담당 3명을 별도 worktree/브랜치에서 실행했고 통합 담당이 변경을 검토·cherry-pick하여 함께 검증했다. 실제 경로·담당은 [협업 기록](development-workflow.md)에 있다. 담당 작업은 종료됐고 백그라운드에서 계속 실행되지 않는다.
 - 현재 브랜치 `feature/parallel-foundations`, 선행 `feature/saramin-extraction`에서 분기. [초안 PR #3](https://github.com/dongjun1580/apply-track/pull/3)의 base는 `feature/saramin-extraction`이다. 선행 PR #1/#2와 사람인 주소 브랜치가 아직 main 미병합이므로 병합 시 의존 관계·base를 재확인한다. 이번에도 main 병합/배포는 하지 않았다.
