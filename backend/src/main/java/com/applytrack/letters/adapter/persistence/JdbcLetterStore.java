@@ -8,6 +8,7 @@ import com.applytrack.letters.application.LetterStore;
 import com.applytrack.letters.application.LetterSummary;
 import com.applytrack.letters.application.StoredLetter;
 import com.applytrack.letters.application.StoredLetterInput;
+import com.applytrack.letters.domain.LetterCharacterCount;
 import com.applytrack.letters.domain.LetterLimits;
 import com.applytrack.preparationsources.application.SelectedSourceQuery;
 import com.applytrack.preparationsources.application.SourceView;
@@ -52,8 +53,8 @@ public class JdbcLetterStore implements LetterStore {
         );
         long totalElements = total == null ? 0 : total;
         List<LetterSummary> items = jdbc.query("""
-                select v.id, v.application_id, v.origin, v.status, v.revision, v.preparation_revision,
-                       v.created_at, v.updated_at,
+                select v.id, v.application_id, v.origin, v.status, v.confirmed_at, v.parent_letter_id,
+                       v.revision, v.preparation_revision, v.created_at, v.updated_at,
                        (select count(*) from letter_answer a where a.letter_version_id = v.id) as question_count,
                        (select count(*) from letter_input i where i.letter_version_id = v.id) as input_count
                 from letter_version v
@@ -84,7 +85,7 @@ public class JdbcLetterStore implements LetterStore {
             requireVisibleApplication(owner, applicationId);
             var replay = findByRequest(applicationId, requestId);
             if (replay.isPresent()) {
-                return replayExisting(owner, applicationId, replay.get(), preparationRevision);
+                return replayCreate(owner, applicationId, replay.get(), preparationRevision);
             }
             throw error;
         }
@@ -101,6 +102,36 @@ public class JdbcLetterStore implements LetterStore {
         return write.execute(tx -> saveAnswersLocked(owner, applicationId, letterId, revision, answers, now));
     }
 
+    public StoredLetter confirm(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            long revision,
+            Map<UUID, String> answers,
+            OffsetDateTime now
+    ) {
+        return write.execute(tx -> confirmLocked(owner, applicationId, letterId, revision, answers, now));
+    }
+
+    public StoredLetter fork(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            UUID requestId,
+            OffsetDateTime now
+    ) {
+        try {
+            return write.execute(tx -> forkLocked(owner, applicationId, letterId, requestId, now));
+        } catch (DataIntegrityViolationException error) {
+            requireVisibleApplication(owner, applicationId);
+            var replay = findByRequest(applicationId, requestId);
+            if (replay.isPresent()) {
+                return replayFork(owner, applicationId, replay.get(), letterId);
+            }
+            throw error;
+        }
+    }
+
     private StoredLetter createLocked(
             UUID owner,
             UUID applicationId,
@@ -111,7 +142,7 @@ public class JdbcLetterStore implements LetterStore {
         ApplicationLock application = lockVisibleApplication(owner, applicationId);
         var existing = findByRequest(applicationId, requestId);
         if (existing.isPresent()) {
-            return replayExisting(owner, applicationId, existing.get(), preparationRevision);
+            return replayCreate(owner, applicationId, existing.get(), preparationRevision);
         }
         requirePreparing(application);
         requirePreparationRevision(application, preparationRevision);
@@ -189,6 +220,9 @@ public class JdbcLetterStore implements LetterStore {
         if (sameAnswers(current, answers)) {
             return loadLetter(owner, applicationId, letterId);
         }
+        if ("CONFIRMED".equals(letter.status())) {
+            throw new LetterFailure.Confirmed();
+        }
         requirePreparing(application);
         if (!"DRAFT".equals(letter.status())) {
             throw new LetterFailure.Closed();
@@ -196,17 +230,11 @@ public class JdbcLetterStore implements LetterStore {
         if (letter.revision() != revision) {
             throw new LetterFailure.RevisionConflict();
         }
-        for (Map.Entry<UUID, String> answer : answers.entrySet()) {
-            jdbc.update("""
-                    update letter_answer
-                    set text = ?
-                    where letter_version_id = ? and question_id = ? and application_id = ? and owner_id = ?
-                    """, answer.getValue(), letterId, answer.getKey(), applicationId, owner);
-        }
+        writeAnswers(owner, applicationId, letterId, answers);
         int updated = jdbc.update("""
                 update letter_version
                 set revision = revision + 1, updated_at = ?
-                where id = ? and application_id = ? and owner_id = ? and revision = ?
+                where id = ? and application_id = ? and owner_id = ? and revision = ? and status = 'DRAFT'
                 """, now, letterId, applicationId, owner, revision);
         if (updated != 1) {
             throw new LetterFailure.RevisionConflict();
@@ -214,16 +242,165 @@ public class JdbcLetterStore implements LetterStore {
         return loadLetter(owner, applicationId, letterId);
     }
 
-    private StoredLetter replayExisting(
+    private StoredLetter confirmLocked(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            long revision,
+            Map<UUID, String> answers,
+            OffsetDateTime now
+    ) {
+        ApplicationLock application = lockVisibleApplication(owner, applicationId);
+        LetterLock letter = lockOwnedLetter(owner, applicationId, letterId);
+        List<LetterAnswerView> current = loadAnswers(letterId);
+        requireExactQuestionSet(current, answers.keySet());
+        if ("CONFIRMED".equals(letter.status())) {
+            if (sameAnswers(current, answers)) {
+                return loadLetter(owner, applicationId, letterId);
+            }
+            throw new LetterFailure.Confirmed();
+        }
+        requireConfirmableAnswers(current, answers);
+        requirePreparing(application);
+        if (!"DRAFT".equals(letter.status())) {
+            throw new LetterFailure.Closed();
+        }
+        if (letter.revision() != revision) {
+            throw new LetterFailure.RevisionConflict();
+        }
+        writeAnswers(owner, applicationId, letterId, answers);
+        int updated = jdbc.update("""
+                update letter_version
+                set status = 'CONFIRMED', confirmed_at = ?, revision = revision + 1, updated_at = ?
+                where id = ? and application_id = ? and owner_id = ? and revision = ? and status = 'DRAFT'
+                """, now, now, letterId, applicationId, owner, revision);
+        if (updated != 1) {
+            throw new LetterFailure.RevisionConflict();
+        }
+        return loadLetter(owner, applicationId, letterId);
+    }
+
+    private StoredLetter forkLocked(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            UUID requestId,
+            OffsetDateTime now
+    ) {
+        ApplicationLock application = lockVisibleApplication(owner, applicationId);
+        var existing = findByRequest(applicationId, requestId);
+        if (existing.isPresent()) {
+            return replayFork(owner, applicationId, existing.get(), letterId);
+        }
+        requirePreparing(application);
+        LetterLock sourceLock = lockOwnedLetter(owner, applicationId, letterId);
+        if (!"CONFIRMED".equals(sourceLock.status())) {
+            throw new LetterFailure.NotConfirmed();
+        }
+        StoredLetter source = loadLetter(owner, applicationId, letterId);
+        UUID derivedId = UUID.randomUUID();
+        jdbc.update("""
+                insert into letter_version(
+                    id, application_id, owner_id, request_id, preparation_revision, origin, status, revision,
+                    company_name, posting_title, source_url, job_description, qualifications,
+                    created_at, updated_at, confirmed_at, parent_letter_id)
+                values (?, ?, ?, ?, ?, 'MANUAL', 'DRAFT', 0, ?, ?, ?, ?, ?, ?, ?, null, ?)
+                """,
+                derivedId,
+                applicationId,
+                owner,
+                requestId,
+                source.preparationRevision(),
+                source.posting().companyName(),
+                source.posting().postingTitle(),
+                source.posting().sourceUrl(),
+                source.posting().jobDescription(),
+                source.posting().qualifications(),
+                now,
+                now,
+                letterId
+        );
+        for (StoredLetterInput input : source.inputs()) {
+            jdbc.update("""
+                    insert into letter_input(
+                        letter_version_id, owner_id, kind, document_id, document_version_id, document_title)
+                    values (?, ?, ?, ?, ?, ?)
+                    """,
+                    derivedId,
+                    owner,
+                    input.kind(),
+                    input.documentId(),
+                    input.documentVersionId(),
+                    input.documentTitle()
+            );
+        }
+        for (LetterAnswerView answer : source.answers()) {
+            jdbc.update("""
+                    insert into letter_answer(
+                        letter_version_id, application_id, owner_id, question_id, position, prompt,
+                        limit_value, limit_unit, space_policy, text)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    derivedId,
+                    applicationId,
+                    owner,
+                    answer.questionId(),
+                    answer.position(),
+                    answer.prompt(),
+                    answer.limitValue(),
+                    answer.limitUnit(),
+                    answer.spacePolicy(),
+                    answer.text()
+            );
+        }
+        return loadLetter(owner, applicationId, derivedId);
+    }
+
+    private StoredLetter replayCreate(
             UUID owner,
             UUID applicationId,
             RequestReplay existing,
             long preparationRevision
     ) {
-        if (existing.preparationRevision() != preparationRevision) {
+        if (existing.parentLetterId() != null || existing.preparationRevision() != preparationRevision) {
             throw new LetterFailure.RequestConflict();
         }
         return loadLetter(owner, applicationId, existing.id());
+    }
+
+    private StoredLetter replayFork(
+            UUID owner,
+            UUID applicationId,
+            RequestReplay existing,
+            UUID parentLetterId
+    ) {
+        if (existing.parentLetterId() == null || !existing.parentLetterId().equals(parentLetterId)) {
+            throw new LetterFailure.RequestConflict();
+        }
+        return loadLetter(owner, applicationId, existing.id());
+    }
+
+    private void writeAnswers(UUID owner, UUID applicationId, UUID letterId, Map<UUID, String> answers) {
+        for (Map.Entry<UUID, String> answer : answers.entrySet()) {
+            jdbc.update("""
+                    update letter_answer
+                    set text = ?
+                    where letter_version_id = ? and question_id = ? and application_id = ? and owner_id = ?
+                    """, answer.getValue(), letterId, answer.getKey(), applicationId, owner);
+        }
+    }
+
+    private void requireConfirmableAnswers(List<LetterAnswerView> current, Map<UUID, String> incoming) {
+        for (LetterAnswerView answer : current) {
+            String text = incoming.get(answer.questionId());
+            if (LetterCharacterCount.isBlank(text)) {
+                throw new LetterFailure.Invalid();
+            }
+            if (LetterCharacterCount.exceedsKnownCharacterLimit(
+                    text, answer.limitValue(), answer.limitUnit(), answer.spacePolicy())) {
+                throw new LetterFailure.AnswerLimitExceeded();
+            }
+        }
     }
 
     private void requireExactQuestionSet(List<LetterAnswerView> current, Set<UUID> incoming) {
@@ -266,7 +443,8 @@ public class JdbcLetterStore implements LetterStore {
 
     private Optional<StoredLetter> findOwnedLetter(UUID owner, UUID applicationId, UUID letterId) {
         var rows = jdbc.query("""
-                select id, application_id, owner_id, origin, status, revision, preparation_revision,
+                select id, application_id, owner_id, origin, status, confirmed_at, parent_letter_id,
+                       revision, preparation_revision,
                        company_name, posting_title, source_url, job_description, qualifications,
                        created_at, updated_at
                 from letter_version
@@ -282,6 +460,8 @@ public class JdbcLetterStore implements LetterStore {
                 header.ownerId(),
                 header.origin(),
                 header.status(),
+                header.confirmedAt(),
+                header.parentLetterId(),
                 header.revision(),
                 header.preparationRevision(),
                 header.posting(),
@@ -294,12 +474,13 @@ public class JdbcLetterStore implements LetterStore {
 
     private Optional<RequestReplay> findByRequest(UUID applicationId, UUID requestId) {
         var rows = jdbc.query("""
-                select id, preparation_revision
+                select id, preparation_revision, parent_letter_id
                 from letter_version
                 where application_id = ? and request_id = ?
                 """, (row, index) -> new RequestReplay(
                 row.getObject("id", UUID.class),
-                row.getLong("preparation_revision")
+                row.getLong("preparation_revision"),
+                row.getObject("parent_letter_id", UUID.class)
         ), applicationId, requestId);
         return rows.stream().findFirst();
     }
@@ -435,6 +616,8 @@ public class JdbcLetterStore implements LetterStore {
                 row.getObject("owner_id", UUID.class),
                 row.getString("origin"),
                 row.getString("status"),
+                row.getObject("confirmed_at", OffsetDateTime.class),
+                row.getObject("parent_letter_id", UUID.class),
                 row.getLong("revision"),
                 row.getLong("preparation_revision"),
                 new LetterPostingView(
@@ -455,6 +638,8 @@ public class JdbcLetterStore implements LetterStore {
                 row.getObject("application_id", UUID.class),
                 row.getString("origin"),
                 row.getString("status"),
+                row.getObject("confirmed_at", OffsetDateTime.class),
+                row.getObject("parent_letter_id", UUID.class),
                 row.getLong("revision"),
                 row.getLong("preparation_revision"),
                 row.getInt("question_count"),
@@ -479,7 +664,7 @@ public class JdbcLetterStore implements LetterStore {
     private record LetterLock(UUID id, String status, long revision) {
     }
 
-    private record RequestReplay(UUID id, long preparationRevision) {
+    private record RequestReplay(UUID id, long preparationRevision, UUID parentLetterId) {
     }
 
     private record ActiveQuestion(
@@ -499,6 +684,8 @@ public class JdbcLetterStore implements LetterStore {
             UUID ownerId,
             String origin,
             String status,
+            OffsetDateTime confirmedAt,
+            UUID parentLetterId,
             long revision,
             long preparationRevision,
             LetterPostingView posting,

@@ -24,4 +24,13 @@ public final class LetterFailure {
 
     public static class QuestionsNotConfirmed extends RuntimeException {
     }
+
+    public static class Confirmed extends RuntimeException {
+    }
+
+    public static class NotConfirmed extends RuntimeException {
+    }
+
+    public static class AnswerLimitExceeded extends RuntimeException {
+    }
 }
