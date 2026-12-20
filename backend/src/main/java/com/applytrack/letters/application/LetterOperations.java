@@ -10,4 +10,8 @@ public interface LetterOperations {
     LetterView create(UUID owner, UUID applicationId, CreateLetterInput input);
 
     LetterView saveAnswers(UUID owner, UUID applicationId, UUID letterId, SaveAnswersInput input);
+
+    LetterView confirm(UUID owner, UUID applicationId, UUID letterId, ConfirmLetterInput input);
+
+    LetterView fork(UUID owner, UUID applicationId, UUID letterId, ForkLetterInput input);
 }

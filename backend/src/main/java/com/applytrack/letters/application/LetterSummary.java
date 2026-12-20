@@ -8,6 +8,8 @@ public record LetterSummary(
         UUID applicationId,
         String origin,
         String status,
+        OffsetDateTime confirmedAt,
+        UUID parentLetterId,
         long revision,
         long preparationRevision,
         int questionCount,

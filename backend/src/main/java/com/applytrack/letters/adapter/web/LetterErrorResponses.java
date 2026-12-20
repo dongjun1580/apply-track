@@ -38,6 +38,18 @@ final class LetterErrorResponses {
             status = 409;
             code = "QUESTIONS_NOT_CONFIRMED";
             detail = "확인된 문항이 준비된 뒤에 초안을 만들 수 있습니다.";
+        } else if (error instanceof LetterFailure.Confirmed) {
+            status = 409;
+            code = "LETTER_CONFIRMED";
+            detail = "확정된 자기소개서는 변경할 수 없습니다. 새 초안을 만들어 주세요.";
+        } else if (error instanceof LetterFailure.NotConfirmed) {
+            status = 409;
+            code = "LETTER_NOT_CONFIRMED";
+            detail = "확정된 자기소개서에서만 새 초안을 만들 수 있습니다.";
+        } else if (error instanceof LetterFailure.AnswerLimitExceeded) {
+            status = 409;
+            code = "ANSWER_LIMIT_EXCEEDED";
+            detail = "알려진 글자 수 제한을 넘는 답변이 있습니다. 계산 기준을 확인해 주세요.";
         } else if (error instanceof FileFailure fileFailure) {
             return fileFailure(fileFailure);
         } else {

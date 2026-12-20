@@ -1,11 +1,14 @@
 package com.applytrack.letters.adapter;
 
 import com.applytrack.letters.application.AnswerInput;
+import com.applytrack.letters.application.ConfirmLetterInput;
 import com.applytrack.letters.application.CreateLetterInput;
+import com.applytrack.letters.application.ForkLetterInput;
 import com.applytrack.letters.application.LetterFailure;
 import com.applytrack.letters.application.LetterOperations;
 import com.applytrack.letters.application.LetterView;
 import com.applytrack.letters.application.SaveAnswersInput;
+import com.applytrack.letters.domain.LetterCharacterCount;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +41,7 @@ class LetterPersistenceTests {
         for (UUID owner : createdOwners) {
             jdbc.update("delete from letter_answer where owner_id=?", owner);
             jdbc.update("delete from letter_input where owner_id=?", owner);
+            jdbc.update("update letter_version set parent_letter_id=null where owner_id=?", owner);
             jdbc.update("delete from letter_version where owner_id=?", owner);
             jdbc.update("delete from preparation_source where owner_id=?", owner);
             jdbc.update("delete from question where owner_id=?", owner);
@@ -63,6 +67,8 @@ class LetterPersistenceTests {
 
         assertThat(created.origin()).isEqualTo("MANUAL");
         assertThat(created.status()).isEqualTo("DRAFT");
+        assertThat(created.confirmedAt()).isNull();
+        assertThat(created.parentLetterId()).isNull();
         assertThat(created.revision()).isZero();
         assertThat(created.preparationRevision()).isZero();
         assertThat(created.posting().companyName()).isEqualTo("현재회사");
@@ -87,6 +93,9 @@ class LetterPersistenceTests {
             assertThat(summary.id()).isEqualTo(created.id());
             assertThat(summary.questionCount()).isEqualTo(2);
             assertThat(summary.inputCount()).isEqualTo(1);
+            assertThat(summary.status()).isEqualTo("DRAFT");
+            assertThat(summary.confirmedAt()).isNull();
+            assertThat(summary.parentLetterId()).isNull();
         });
     }
 
@@ -340,8 +349,287 @@ class LetterPersistenceTests {
         assertThat(applicationStamp(application).preparationRevision()).isZero();
     }
 
+    @Test
+    void confirmSavesAnswersAtomicallyAndKeepsApplicationUnchanged() {
+        var owner = owner();
+        var application = preparingApplication(owner, "고정회사", "고정공고", null, "업무", "자격");
+        var first = question(owner, application, 1, "첫 문항", 10, "CHARACTERS", "INCLUDED", true);
+        var second = question(owner, application, 2, "둘째 문항", null, "UNKNOWN", "UNKNOWN", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.saveAnswers(owner, application, created.id(), new SaveAnswersInput(0L, List.of(
+                new AnswerInput(first, "초안"),
+                new AnswerInput(second, "둘째")
+        )));
+        var before = applicationStamp(application);
+
+        var confirmed = letters.confirm(owner, application, created.id(), confirmation(1L, first, "확정 답", second, "둘째 확정"));
+
+        assertThat(confirmed.status()).isEqualTo("CONFIRMED");
+        assertThat(confirmed.confirmedAt()).isNotNull();
+        assertThat(confirmed.parentLetterId()).isNull();
+        assertThat(confirmed.revision()).isEqualTo(2);
+        assertThat(confirmed.answers()).extracting(answer -> answer.text()).containsExactly("확정 답", "둘째 확정");
+        assertThat(confirmed.posting().companyName()).isEqualTo("고정회사");
+        assertThat(applicationStamp(application)).isEqualTo(before);
+        assertThat(letters.list(owner, application, 0, 20).items()).singleElement().satisfies(summary -> {
+            assertThat(summary.status()).isEqualTo("CONFIRMED");
+            assertThat(summary.confirmedAt()).isEqualTo(confirmed.confirmedAt());
+            assertThat(summary.parentLetterId()).isNull();
+        });
+    }
+
+    @Test
+    void confirmationFailureRollsBackAnswersAndRejectsBlankOrOverLimit() {
+        var owner = owner();
+        var application = preparingApplication(owner);
+        var first = question(owner, application, 1, "첫 문항", 2, "CHARACTERS", "INCLUDED", true);
+        var second = question(owner, application, 2, "둘째 문항", null, "UNKNOWN", "UNKNOWN", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.saveAnswers(owner, application, created.id(), new SaveAnswersInput(0L, List.of(
+                new AnswerInput(first, "가"),
+                new AnswerInput(second, "유지")
+        )));
+
+        assertThatThrownBy(() -> letters.confirm(owner, application, created.id(), confirmation(
+                1L, first, "가가가", second, "바뀐 둘째")))
+                .isInstanceOf(LetterFailure.AnswerLimitExceeded.class);
+        assertThatThrownBy(() -> letters.confirm(owner, application, created.id(), confirmation(
+                1L, first, "가", second, "\u00A0\u3000")))
+                .isInstanceOf(LetterFailure.Invalid.class);
+        assertThatThrownBy(() -> letters.confirm(owner, application, created.id(), new ConfirmLetterInput(
+                1L,
+                List.of(new AnswerInput(first, "가"), new AnswerInput(second, "유지")),
+                true,
+                false
+        ))).isInstanceOf(LetterFailure.Invalid.class);
+
+        var current = letters.get(owner, application, created.id());
+        assertThat(current.status()).isEqualTo("DRAFT");
+        assertThat(current.revision()).isEqualTo(1);
+        assertThat(current.confirmedAt()).isNull();
+        assertThat(current.answers()).extracting(answer -> answer.text()).containsExactly("가", "유지");
+        assertThat(jdbc.queryForObject(
+                "select status from letter_version where id=?", String.class, created.id())).isEqualTo("DRAFT");
+        assertThat(jdbc.queryForObject(
+                "select text from letter_answer where letter_version_id=? and question_id=?",
+                String.class, created.id(), second)).isEqualTo("유지");
+    }
+
+    @Test
+    void confirmedLetterAllowsSameAnswerReplayAndRejectsChanges() {
+        var owner = owner();
+        var application = preparingApplication(owner);
+        var questionId = question(owner, application, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        var confirmed = letters.confirm(owner, application, created.id(), confirmation(0L, questionId, "확정 본문"));
+        markSubmitted(application);
+
+        var replayed = letters.confirm(owner, application, created.id(), confirmation(0L, questionId, "확정 본문"));
+        assertThat(replayed.status()).isEqualTo("CONFIRMED");
+        assertThat(replayed.revision()).isEqualTo(confirmed.revision());
+        assertThat(replayed.confirmedAt()).isEqualTo(confirmed.confirmedAt());
+        assertThat(replayed.updatedAt()).isEqualTo(confirmed.updatedAt());
+
+        var savedReplay = letters.saveAnswers(owner, application, created.id(), answers(0L, questionId, "확정 본문"));
+        assertThat(savedReplay.revision()).isEqualTo(confirmed.revision());
+        assertThatThrownBy(() -> letters.saveAnswers(
+                owner, application, created.id(), answers(confirmed.revision(), questionId, "다른 답")))
+                .isInstanceOf(LetterFailure.Confirmed.class);
+        assertThatThrownBy(() -> letters.confirm(
+                owner, application, created.id(), confirmation(confirmed.revision(), questionId, "다른 답")))
+                .isInstanceOf(LetterFailure.Confirmed.class);
+        assertThat(letters.get(owner, application, created.id()).answers().getFirst().text()).isEqualTo("확정 본문");
+    }
+
+    @Test
+    void submittedDraftRejectsNewConfirmationAndFork() {
+        var owner = owner();
+        var application = preparingApplication(owner);
+        var questionId = question(owner, application, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.saveAnswers(owner, application, created.id(), answers(0L, questionId, "작성"));
+        markSubmitted(application);
+
+        assertThatThrownBy(() -> letters.confirm(
+                owner, application, created.id(), confirmation(1L, questionId, "작성")))
+                .isInstanceOf(LetterFailure.Closed.class);
+        assertThat(letters.get(owner, application, created.id()).status()).isEqualTo("DRAFT");
+
+        var preparing = preparingApplication(owner);
+        var preparingQuestion = question(owner, preparing, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var draft = letters.create(owner, preparing, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.confirm(owner, preparing, draft.id(), confirmation(0L, preparingQuestion, "확정"));
+        markSubmitted(preparing);
+        assertThatThrownBy(() -> letters.fork(owner, preparing, draft.id(), new ForkLetterInput(UUID.randomUUID())))
+                .isInstanceOf(LetterFailure.Closed.class);
+        assertThat(jdbc.queryForObject("select count(*) from letter_version where application_id=?", Integer.class, preparing))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void characterLimitsUseCodePointsWhileBytesStayUnenforced() {
+        var owner = owner();
+        var application = preparingApplication(owner);
+        var characters = question(owner, application, 1, "글자", 2, "CHARACTERS", "INCLUDED", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.saveAnswers(owner, application, created.id(), answers(0L, characters, "가가가"));
+        assertThat(LetterCharacterCount.codePoints("가가")).isEqualTo(2);
+        assertThat(LetterCharacterCount.utf8Bytes("가가")).isEqualTo(6);
+        assertThatThrownBy(() -> letters.confirm(
+                owner, application, created.id(), confirmation(1L, characters, "가가가")))
+                .isInstanceOf(LetterFailure.AnswerLimitExceeded.class);
+        var confirmed = letters.confirm(owner, application, created.id(), confirmation(1L, characters, "가가"));
+        assertThat(confirmed.status()).isEqualTo("CONFIRMED");
+        assertThat(confirmed.answers().getFirst().text()).isEqualTo("가가");
+
+        var bytesApp = preparingApplication(owner);
+        var bytes = question(owner, bytesApp, 1, "바이트", 2, "BYTES", "INCLUDED", true);
+        var bytesDraft = letters.create(owner, bytesApp, new CreateLetterInput(UUID.randomUUID(), 0L));
+        assertThat(LetterCharacterCount.utf8Bytes("가")).isEqualTo(3);
+        var bytesConfirmed = letters.confirm(owner, bytesApp, bytesDraft.id(), confirmation(0L, bytes, "가"));
+        assertThat(bytesConfirmed.status()).isEqualTo("CONFIRMED");
+        assertThat(bytesConfirmed.answers().getFirst().text()).isEqualTo("가");
+    }
+
+    @Test
+    void forkCopiesExactSnapshotsAndSeparatesCreateRequestKeys() {
+        var owner = owner();
+        var application = preparingApplication(owner, "원래회사", "원래공고", "https://example.test/job", "원래업무", "원래자격");
+        var kept = question(owner, application, 1, "원래 문항", 20, "CHARACTERS", "EXCLUDED", true);
+        var resume = selectedSource(owner, application, "RESUME", "원래 이력서", "resume.pdf");
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+        var confirmed = letters.confirm(owner, application, created.id(), confirmation(0L, kept, "고정 답"));
+
+        jdbc.update("update question set prompt=?, confirmed=false where id=?", "바뀐 문항", kept);
+        jdbc.update("""
+                update job_application
+                set company_name='바뀐회사', posting_title='바뀐공고', job_description='바뀐업무',
+                    qualifications='바뀐자격', preparation_revision=preparation_revision+1
+                where id=?
+                """, application);
+        jdbc.update("update document set title='바뀐 이력서' where id=?", resume.documentId());
+
+        var request = UUID.randomUUID();
+        var forked = letters.fork(owner, application, confirmed.id(), new ForkLetterInput(request));
+        assertThat(forked.id()).isNotEqualTo(confirmed.id());
+        assertThat(forked.status()).isEqualTo("DRAFT");
+        assertThat(forked.revision()).isZero();
+        assertThat(forked.confirmedAt()).isNull();
+        assertThat(forked.parentLetterId()).isEqualTo(confirmed.id());
+        assertThat(forked.preparationRevision()).isEqualTo(confirmed.preparationRevision());
+        assertThat(forked.posting().companyName()).isEqualTo("원래회사");
+        assertThat(forked.posting().jobDescription()).isEqualTo("원래업무");
+        assertThat(forked.answers()).singleElement().satisfies(answer -> {
+            assertThat(answer.questionId()).isEqualTo(kept);
+            assertThat(answer.prompt()).isEqualTo("원래 문항");
+            assertThat(answer.limitValue()).isEqualTo(20);
+            assertThat(answer.spacePolicy()).isEqualTo("EXCLUDED");
+            assertThat(answer.text()).isEqualTo("고정 답");
+        });
+        assertThat(forked.inputs()).singleElement().satisfies(input -> {
+            assertThat(input.documentVersionId()).isEqualTo(resume.versionId());
+            assertThat(input.documentTitle()).isEqualTo("원래 이력서");
+        });
+
+        var replayed = letters.fork(owner, application, confirmed.id(), new ForkLetterInput(request));
+        assertThat(replayed.id()).isEqualTo(forked.id());
+        assertThatThrownBy(() -> letters.create(owner, application, new CreateLetterInput(request, 1L)))
+                .isInstanceOf(LetterFailure.RequestConflict.class);
+
+        jdbc.update("update question set confirmed=true where id=?", kept);
+        var createKey = UUID.randomUUID();
+        letters.create(owner, application, new CreateLetterInput(createKey, 1L));
+        assertThatThrownBy(() -> letters.fork(owner, application, confirmed.id(), new ForkLetterInput(createKey)))
+                .isInstanceOf(LetterFailure.RequestConflict.class);
+        assertThatThrownBy(() -> letters.fork(owner, application, forked.id(), new ForkLetterInput(UUID.randomUUID())))
+                .isInstanceOf(LetterFailure.NotConfirmed.class);
+
+        var sibling = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 1L));
+        var siblingConfirmed = letters.confirm(
+                owner, application, sibling.id(), confirmation(0L, kept, "다른 확정"));
+        assertThatThrownBy(() -> letters.fork(owner, application, siblingConfirmed.id(), new ForkLetterInput(request)))
+                .isInstanceOf(LetterFailure.RequestConflict.class);
+    }
+
+    @Test
+    void concurrentConfirmationAndForkReplayKeepOneWinner() throws Exception {
+        var owner = owner();
+        var application = preparingApplication(owner);
+        var questionId = question(owner, application, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var created = letters.create(owner, application, new CreateLetterInput(UUID.randomUUID(), 0L));
+
+        var same = runConcurrently(
+                () -> letters.confirm(owner, application, created.id(), confirmation(0L, questionId, "같은 답")),
+                () -> letters.confirm(owner, application, created.id(), confirmation(0L, questionId, "같은 답"))
+        );
+        assertThat(same.errors()).isEmpty();
+        assertThat(same.values()).hasSize(2);
+        assertThat(same.values().get(0).status()).isEqualTo("CONFIRMED");
+        assertThat(same.values().get(0).revision()).isEqualTo(same.values().get(1).revision());
+        assertThat(same.values().get(0).confirmedAt()).isEqualTo(same.values().get(1).confirmedAt());
+
+        var otherApp = preparingApplication(owner);
+        var otherQuestion = question(owner, otherApp, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var other = letters.create(owner, otherApp, new CreateLetterInput(UUID.randomUUID(), 0L));
+        var different = runConcurrently(
+                () -> letters.confirm(owner, otherApp, other.id(), confirmation(0L, otherQuestion, "왼쪽")),
+                () -> letters.confirm(owner, otherApp, other.id(), confirmation(0L, otherQuestion, "오른쪽"))
+        );
+        assertThat(different.values()).hasSize(1);
+        assertThat(different.errors()).hasSize(1);
+        assertThat(different.errors().getFirst()).isInstanceOf(LetterFailure.Confirmed.class);
+        var winner = letters.get(owner, otherApp, other.id());
+        assertThat(winner.status()).isEqualTo("CONFIRMED");
+        assertThat(winner.answers().getFirst().text()).isIn("왼쪽", "오른쪽");
+
+        var forkKey = UUID.randomUUID();
+        var forks = runConcurrently(
+                () -> letters.fork(owner, application, created.id(), new ForkLetterInput(forkKey)),
+                () -> letters.fork(owner, application, created.id(), new ForkLetterInput(forkKey))
+        );
+        assertThat(forks.errors()).isEmpty();
+        assertThat(forks.values()).hasSize(2);
+        assertThat(forks.values().get(0).id()).isEqualTo(forks.values().get(1).id());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from letter_version where application_id=? and request_id=?",
+                Integer.class, application, forkKey)).isEqualTo(1);
+
+        var collisionApp = preparingApplication(owner);
+        var collisionQuestion = question(owner, collisionApp, 1, "문항", null, "UNKNOWN", "UNKNOWN", true);
+        var collisionDraft = letters.create(owner, collisionApp, new CreateLetterInput(UUID.randomUUID(), 0L));
+        letters.confirm(owner, collisionApp, collisionDraft.id(), confirmation(0L, collisionQuestion, "확정"));
+        var sharedKey = UUID.randomUUID();
+        var collision = runConcurrently(
+                () -> letters.create(owner, collisionApp, new CreateLetterInput(sharedKey, 0L)),
+                () -> letters.fork(owner, collisionApp, collisionDraft.id(), new ForkLetterInput(sharedKey))
+        );
+        assertThat(collision.values()).hasSize(1);
+        assertThat(collision.errors()).hasSize(1);
+        assertThat(collision.errors().getFirst()).isInstanceOf(LetterFailure.RequestConflict.class);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from letter_version where application_id=? and request_id=?",
+                Integer.class, collisionApp, sharedKey)).isEqualTo(1);
+    }
+
     private SaveAnswersInput answers(long revision, UUID questionId, String text) {
         return new SaveAnswersInput(revision, List.of(new AnswerInput(questionId, text)));
+    }
+
+    private ConfirmLetterInput confirmation(long revision, UUID questionId, String text) {
+        return new ConfirmLetterInput(revision, List.of(new AnswerInput(questionId, text)), true, true);
+    }
+
+    private ConfirmLetterInput confirmation(
+            long revision,
+            UUID first,
+            String firstText,
+            UUID second,
+            String secondText
+    ) {
+        return new ConfirmLetterInput(revision, List.of(
+                new AnswerInput(first, firstText),
+                new AnswerInput(second, secondText)
+        ), true, true);
     }
 
     private UUID owner() {

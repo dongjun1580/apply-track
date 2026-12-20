@@ -19,4 +19,21 @@ public interface LetterStore {
             Map<UUID, String> answers,
             OffsetDateTime now
     );
+
+    StoredLetter confirm(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            long revision,
+            Map<UUID, String> answers,
+            OffsetDateTime now
+    );
+
+    StoredLetter fork(
+            UUID owner,
+            UUID applicationId,
+            UUID letterId,
+            UUID requestId,
+            OffsetDateTime now
+    );
 }

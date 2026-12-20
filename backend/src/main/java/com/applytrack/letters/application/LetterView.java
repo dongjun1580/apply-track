@@ -9,6 +9,8 @@ public record LetterView(
         UUID applicationId,
         String origin,
         String status,
+        OffsetDateTime confirmedAt,
+        UUID parentLetterId,
         long revision,
         long preparationRevision,
         LetterPostingView posting,
