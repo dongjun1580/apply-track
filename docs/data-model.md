@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다.
 
 ## 1. 중심 구조
 
@@ -128,7 +128,7 @@ erDiagram
 
 구현안: 휴지통의 지원 건은 일반 목록·일정·새 감지 연결/승인 대상에서 제외하고 복원 시 기존 제출 상태를 유지한다. 영구 삭제는 지원에 종속된 참조를 정리하되, 다른 지원에서도 쓰는 기본 문서·파일을 함께 삭제하지 않는다. 물리 파일은 모든 참조 해제를 확인한 뒤 정리한다. 파일 저장소 정리는 DB 트랜잭션과 구분하여 실패 시 재시도한다.
 
-영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다.
+영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다. 이번 F02 수정·휴지통·복구는 기존 `trashed_at`으로 행을 유지한 채 일반 목록에서 제외하고 복구하며, 영구 삭제·자동 비우기는 포함하지 않는다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다.
 
 ## 6. 작업 연결과 검증 범위
 
@@ -189,13 +189,13 @@ erDiagram
 |---|---|
 | `app_user` | UUID PK, 생성 시각. 서비스 내부 소유자 |
 | `external_identity` | `(provider, subject)` PK, `user_id` FK. 현재 Google만 허용, subject 비어 있으면 거부. 이메일/토큰 저장 안 함 |
-| `job_application` | 서버 UUID PK, `owner_id` FK, `(owner_id, request_id)` 유일. 회사/모집명 필수 및 길이 제한, 마감 값 조합 CHECK, 준비 중/제출 상태와 지원일 조합 CHECK, revision 0 이상. URL 유일성 없음 |
+| `job_application` | 서버 UUID PK, `owner_id` FK, `(owner_id, request_id)` 유일. 회사/모집명 필수 및 길이 제한, 마감 값 조합 CHECK, 준비 중/제출 상태와 지원일 조합 CHECK, revision 0 이상, nullable `trashed_at`. URL 유일성 없음. 수정·휴지통·복구는 14절에서 이 컬럼을 재사용한다 |
 
 - `V1`은 계정/외부 식별자, `V2`는 지원 건과 소유자별 목록 인덱스, `V3`는 불변 등록 fingerprint를 추가한다. [마이그레이션](../backend/src/main/resources/db/migration/V1__create_user_identity.sql)과 `applications/adapter/persistence/ApplicationEntity.java`가 실제 타입/매핑 기준이다. Flyway가 적용하고 Hibernate는 `ddl-auto=validate`로 대조한다. 기존 적용본을 수정하지 않는다.
 - 등록 fingerprint는 길이를 구분한 UTF-8 정규화 입력의 표준 SHA-256 결과다. 다른 내용에 같은 요청 키가 재사용되는지 비교하기 위한 메타데이터이며 사용자 원문을 대체하는 저장소가 아니다. 이후 현재 공고 값이 바뀌어도 원래 등록 요청 비교 기준은 바뀌지 않는다. V3 이전 개발 행은 원본 입력을 복원할 수 없어 NULL을 유지하고 해당 키의 자동 재시도는409로 거부한다. 새 등록은 항상 값을 기록한다.
 - 정확한 마감 시각은 UTC·마이크로초로 정규화해 PostgreSQL 시각 정밀도와 요청 비교를 일치시킨다. 원래 입력 offset은 보존하지 않으며 화면 날짜 계산은 Asia/Seoul을 사용한다. 날짜만 있는 값에는 임의 시간을 추가하지 않는다.
 - 계정 연결은 READ COMMITTED의 별도 트랜잭션에서 후보 사용자 생성/외부 식별자 유일 삽입을 수행한다. 경합에서 진 후보만 삭제하고 승자를 새 statement로 읽어 고아 사용자를 남기지 않는다. 등록 경합은 별도 삽입 트랜잭션과 DB 유일키로 제어하고 실패한 트랜잭션 밖에서 성공 건을 재조회한다.
-- 일반 목록/상세는 소유자와 `trashed_at IS NULL`을 함께 검사한다. revision0·PREPARING으로 생성하며 실제 제출 API는 아래9절에 구현했다. 일반 수정/휴지통 API는 후속이다. 계정과 지원의 FK 삭제는 기본 RESTRICT이며 삭제 UI/수명 정책 구현 시 명시적으로 확장한다.
+- 일반 목록/상세는 소유자와 `trashed_at IS NULL`을 함께 검사한다. revision0·PREPARING으로 생성하며 실제 제출 API는 아래9절에 구현했다. 현재 공고 수정과 휴지통 이동/복구는 기존 `revision`/`trashed_at`을 재사용하며 상세는 14절을 따른다. 백엔드·프론트 구현과 실행 검증은 대기 중이다. 계정과 지원의 FK 삭제는 기본 RESTRICT이며 영구 삭제 UI/수명 정책은 이번 범위 밖이다.
 - 실제 PostgreSQL에서 V1~V3 적용 성공과 업무 테이블3개를 확인했다. 계정/등록 동시성·재시도·소유권·휴지통 조회 제외를 검증했으며 테스트가 만든 기본 DB 행은 각 테스트가 정리했다. 이는 문서/메일/전형 전체 스키마 검증을 뜻하지 않는다.
 
 ## 9. 실제 제출 확인과 당시 공고 보존 (F02)
@@ -206,7 +206,7 @@ erDiagram
 - 준비 중 행은 snapshot이 모두NULL이어야 한다. 새 최초 확인은 SUBMITTED·지원일·snapshot을 같은 트랜잭션으로 기록한다. 같은 날짜 재시도는 이 값을 다시 생성하지 않고, 다른 날짜는 별도 정정 없이 거부한다.
 - 기존 revision 컬럼에 JPA `@Version`을 적용했다. 신규 엔티티는 nullable `Long` version으로 persist를 구별하고 DB 삽입 후0이 된다. 실제 첫 제출 전환만1회 증가하며 CAS 실패는 실패한 트랜잭션 밖에서 재조회한다. 같은 날짜의 동시 확인은 같은 결과, 다른 날짜의 동시 확인은 하나만 성공한다.
 - 지원일은 필수 날짜이며 Asia/Seoul의 오늘 이후는 거부한다. 소유자·휴지통 조건과 예상 revision을 검사한다. 파일 보관 유무로 실제 제출 사실 기록을 막지 않는다.
-- 목록은 nullable `submittedOn`만 추가하고 당시 본문은 상세의 nullable `submittedPosting`으로 반환한다. 제출일 정정·일반 수정·휴지통 API·실제 제출 서류 연결은 후속이다.
+- 목록은 nullable `submittedOn`만 추가하고 당시 본문은 상세의 nullable `submittedPosting`으로 반환한다. 실제 제출 서류 연결은 이후 구현했다. 현재 공고 수정은 `submitted_*` 스냅샷을 다시 쓰지 않으며, 제출일 정정은 후속이다. 휴지통 이동/복구도 제출 상태·제출일·당시 공고를 유지한다.
 
 JPA 신규 판정 근거: [Spring Data JPA entity persistence](https://docs.spring.io/spring-data/jpa/reference/jpa/entity-persistence.html). 실제 동작은 PostgreSQL과 HTTP 테스트로 함께 검증한다.
 
@@ -299,3 +299,17 @@ erDiagram
 | `submitted_document.letter_version_id` | 같은 지원/소유자 복합 FK. 확정본 출처일 때만 사용하며 `kind=COVER_LETTER` |
 
 제출본은 파일 버전(`document_id`와 `document_version_id` 모두 있음, `letter_version_id` NULL) 또는 확정 자기소개서(`letter_version_id`만 있음, 문서 컬럼 NULL, `kind=COVER_LETTER`) 중 정확히 하나를 CHECK로 강제한다. 기존 파일 행은 그대로 유효하다. 확정 여부는 애플리케이션 트랜잭션에서 확인하고, 확정 후 변경 API는 허용하지 않는다. 확정은 답변 저장과 상태 고정을 한 트랜잭션으로 처리하고, fork는 원본의 고정 입력·문항·답변을 새 DRAFT로 복사한다. 제출본 연결은 지원 상태를 바꾸지 않는다. 참조 중 물리 삭제 API는 추가하지 않았고 FK는 기본 RESTRICT다.
+
+## 14. 지원 내용 수정·휴지통·복구의 물리 재사용 (F02, 2026-12-21)
+
+[지원 내용 수정·휴지통·복구 계약](application-management-contract.md)에 현재 공고 수정과 휴지통 이동/목록/복구 규칙을 연결했다. V2부터 있는 `job_application.revision`과 `trashed_at`을 재사용하며 새 테이블·컬럼·인덱스·마이그레이션은 추가하지 않는다. 백엔드·프론트 구현과 실행 검증은 대기 중이다.
+
+| 기존 컬럼 | 이번 사용 |
+|---|---|
+| `revision` | 수정·휴지통·복구의 충돌 검사. 실제 변경 시 1회 증가. 준비 revision·초안 revision과 수명을 나눈다 |
+| `trashed_at` | NULL이면 활성, 값이 있으면 휴지통. 행과 자식 참조는 유지한다 |
+| 현재 공고·메모 컬럼 | 수정 시 현재 관리값만 교체. 회사/모집명 필수, 나머지 텍스트/URL은 NULL로 지울 수 있다 |
+| `submitted_*`·제출 상태·지원일 | 수정·휴지통·복구에서 유지. 제출일/상태 정정은 이번 범위 밖 |
+| `request_id`·등록 fingerprint·`created_at` | 수정 후에도 원래 등록 입력 비교 기준으로 유지 |
+
+수정은 현재 공고·메모와 `revision`/`updated_at`만 바꾸고, 준비 revision·문서/문항/초안/확정본 입력·제출본 참조·파일 바이트는 그대로 둔다. 휴지통 이동은 행을 삭제하지 않고 `trashed_at`/`updated_at`/`revision`만 갱신한다. 복구는 `trashed_at`을 NULL로 되돌리고 기존 제출 상태와 참조를 유지한다. 휴지통 목록은 소유자의 `trashed_at IS NOT NULL`만 요약 projection한다. 일반 목록/상세/자식 API는 계속 `trashed_at IS NULL`을 검사한다. 영구 삭제·휴지통 자동 비우기·공유 파일 연쇄 삭제는 추가하지 않으며 FK는 기본 RESTRICT를 유지한다.
