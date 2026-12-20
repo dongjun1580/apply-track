@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T02:25:38Z
+- Updated (UTC): 2026-12-20T03:24:48Z
 - Work item: F02
 - Branch: feature/submission-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 1693158
+- Existing commit before this checkpoint: 40ec9d6
 
 ## Progress
 
-실제제출확인 API/UI·낙관적잠금·당시공고고정 구현완료. 초안PR6. 계정외부설정과문서파일은후속.
+사용자요청대로 방금완료한 제출확인구현·검증·저장/종료상태·다음작업을 기존인수인계에기록. 문서구조변경/보관분리는하지않음.
 
 ## Validation
 
-backend72건/실패오류0+bootJar,frontend18건+lint/typecheck/build. runtimeHTTP27조건+health/HTML. V1~V4success,기본DB3테이블테스트행0. 3컨테이너중지.
+기존 backend72/frontend18/HTTP27 및 빌드성공 기록. 이번은문서만수정하여앱검사반복안함. 3컨테이너exited/PR6OPEN DRAFT/브랜치확인.
 
 ## Running commands / sessions
 
@@ -20,14 +20,12 @@ None
 
 ## Blockers
 
-Google실로그인/사람인키/브라우저조작미검증. 실제제출파일보관미구현.
+실제Google/사람인/브라우저검증미실행. 실제제출파일보관은다음작업.
 
 ## Next action
 
-F07/F08 파일형식·크기·보관정책좁힌후기본파일/제출본보관병렬진행. Google설정준비시실로그인검증.
+F07/F08 파일형식·크기·보관정책정리후 저장/API·화면병렬진행
 
 ## Changes before this checkpoint write
 
--  M docs/api-contract.md
--  M docs/implementation-map.md
 -  M docs/project-context.md

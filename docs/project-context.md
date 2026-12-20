@@ -6,6 +6,13 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### 이번 작업 종료 메모
+
+- 방금 완료한 작업: 실제 제출 확인 API와 상세 화면을 연결했다. 제출일과 실제 제출 체크 후 지원 완료로 기록하고, 당시 공고를 고정한다. 같은 날짜 중복 확인·다른 날짜 충돌·동시 요청·소유권/CSRF를 검증했다. 실제 제출 서류 파일 보관은 아직 구현하지 않았다.
+- 최종 검증: 백엔드72건·프론트18건·실제 HTTP27조건 통과, bootJar와 프론트 lint/typecheck/build 성공. 실제 Google 로그인·사람인 호출·브라우저 조작은 미검증이다.
+- 저장/종료 상태: `feature/submission-confirmation`, 원격 저장된 기존 마지막 커밋 `40ec9d6`, 초안 PR #6은 OPEN/DRAFT이며 base는 `chore/google-login-readiness`다. backend/frontend/db 모두 exited이고 실행 중 테스트 명령은 없다. main 병합·배포는 하지 않았다.
+- 이어서 할 일: F07/F08 기본 이력서·자기소개서 파일 등록/재사용과 지원별 실제 제출본 보관. 파일 형식·크기·보관 정책을 먼저 정한 뒤 저장/API와 화면을 병렬 분담한다. Google 설정이 준비되면 실제 로그인 검증도 병행한다. Cursor/Grok 활용과 중간 저장 지침은 유지한다.
+
 - 최신 작업 브랜치는 `feature/submission-confirmation`, base는 `chore/google-login-readiness`다. [초안 PR #6](https://github.com/dongjun1580/apply-track/pull/6)에 실제 제출 확인 API/화면·당시 공고 보존을 저장했다. main 병합·배포는 하지 않았다.
 - F02 구현: 상세에서 제출일(Asia/Seoul 오늘 이하)과 실제 제출 체크를 확인한 뒤 POST `/api/applications/{id}/submission`으로 지원 완료를 기록한다. 실제 채용 사이트 전송이나 서류 파일 보관은 수행하지 않는다. 서버 성공 응답 검증 전에는 화면 상태를 바꾸지 않는다. 실패하면 날짜/체크를 유지하고409는 명시적 최신 정보 재조회로 처리한다.
 - 최초 제출은 현재 revision과 같아야 하고 상태·지원일·`submitted_*`5개 컬럼을 한 트랜잭션으로 기록한다. `@Version Long revision`이 신규0/첫 확인1을 관리한다. 같은 날짜 재시도는 오래된 revision이어도 변경 없이 현재 결과를 반환하고, 다른 날짜409/오래된 준비 중 revision409/잘못된 입력400을 구별한다. 미래 제출일은 거부한다. 실패한 잠금 트랜잭션 밖 재조회로 같은/다른 날짜 경합을 처리한다.
