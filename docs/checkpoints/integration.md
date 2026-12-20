@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T14:19:59Z
+- Updated (UTC): 2026-12-20T14:28:46Z
 - Work item: F07/F08
 - Branch: feature/document-library
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: b892d79
+- Existing commit before this checkpoint: 6c5b192
 
 ## Progress
 
-공통계약/스키마 원격저장, 실제DB+파일+보안필터 통합테스트3개 작성(b892d79). Cursor3담당 구현중. Docker 기존엔진 시작 및 DB기동. V4기존지원 보존 검사용 합성fixture1건 저장(식별자는 .local/migration-fixture.json).
+파일/통합HTTP 재검증 성공. 프론트38건/lint/typecheck/build 성공. V1~V6 적용success 및 V4기존지원합성fixture의 값/상태/revision 보존 확인. 동시최초파일업로드 디렉터리생성 경합 보완과 검증1건 추가.
 
 ## Validation
 
-Compose설정검사 통과. Next설치문서의 route-handler 규약 확인. 새기능 테스트 실행 전.
+최근선택 backend files+integration 성공, 최종 전체백엔드는 다음실행. 실제Google/브라우저 미검증.
 
 ## Running commands / sessions
 
-Cursor13361/75310/79137
+None
 
 ## Blockers
 
@@ -24,8 +24,27 @@ None
 
 ## Next action
 
-담당 코드 검토/통합 후 전체검증, migration fixture 보존 확인 및 해당fixture만 정리
+전체백엔드 test bootJar, 서비스기동+실제HTTP, 테스트fixture정리, PR/인수인계 갱신
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+-  M backend/src/main/java/com/applytrack/documents/adapter/web/DocumentController.java
+-  M backend/src/main/java/com/applytrack/documents/adapter/web/SubmittedDocumentController.java
+-  M backend/src/main/java/com/applytrack/files/adapter/storage/LocalFileStorage.java
+-  M backend/src/main/java/com/applytrack/files/adapter/web/FileController.java
+-  M backend/src/main/java/com/applytrack/files/application/FileService.java
+-  M backend/src/test/java/com/applytrack/files/adapter/FileHttpTests.java
+-  M backend/src/test/java/com/applytrack/files/adapter/LocalFileStorageTests.java
+-  M backend/src/test/java/com/applytrack/files/application/FileServiceTests.java
+-  M backend/src/test/java/com/applytrack/files/domain/FileContentInspectorTests.java
+-  M docs/checkpoints/integration.md
+-  M docs/data-model.md
+-  M frontend/src/lib/document-request.ts
+-  M frontend/src/lib/document-response.ts
+-  M frontend/src/lib/file-proxy.ts
+-  M frontend/src/lib/file-selection.ts
+-  M frontend/src/lib/upload-file.ts
+-  M frontend/tests/backend-proxy.test.mjs
+-  M frontend/tests/file-proxy.test.mjs
+-  M frontend/tsconfig.json
+- ?? frontend/tests/upload-file.test.mjs

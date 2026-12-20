@@ -131,6 +131,10 @@ function countedDownloadStream(stream: ReadableStream<Uint8Array> | null, max: n
       }
       const { done, value } = await reader.read();
       if (done) {
+        if (size !== max) {
+          controller.error(new Error("incomplete download"));
+          return;
+        }
         controller.close();
         return;
       }
@@ -164,7 +168,7 @@ export async function proxyFileUpload(request: Request) {
     return Response.json({ code: "FILE_TOO_LARGE", detail: "파일은 10MB까지 올릴 수 있습니다." }, { status: 413, headers: { "Cache-Control": "no-store" } });
   }
 
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const timeout = AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]);
   let overflow = false;
   try {
     const headers = copyAuthHeaders(request, ["content-type"]);
@@ -194,7 +198,7 @@ export async function proxyFileUpload(request: Request) {
       "Content-Type": upstream.headers.get("content-type")?.includes("problem+json") ? "application/problem+json" : "application/json",
     });
     appendCookies(upstream.headers, headersOut);
-    return new Response(bytes, { status: upstream.status, headers: headersOut });
+    return new Response(new Uint8Array(bytes), { status: upstream.status, headers: headersOut });
   } catch {
     await cancelBody(request.body);
     if (overflow) {
@@ -206,7 +210,7 @@ export async function proxyFileUpload(request: Request) {
 
 export async function proxyFileDownload(request: Request, id: string) {
   if (request.method !== "GET" || !uuid.test(id)) return new Response(null, { status: 404 });
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const timeout = AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]);
   let upstream: Response | undefined;
   try {
     const headers = copyAuthHeaders(request);
@@ -232,7 +236,8 @@ export async function proxyFileDownload(request: Request, id: string) {
     const disposition = upstream.headers.get("content-disposition") ?? "";
     const lengthHeader = upstream.headers.get("content-length");
     const length = lengthHeader && /^\d+$/.test(lengthHeader) ? Number(lengthHeader) : null;
-    if (!ALLOWED_MIME.has(mediaType) || !/attachment/i.test(disposition) || (length !== null && (length < 1 || length > MAX_DOWNLOAD_BYTES))) {
+    if (!ALLOWED_MIME.has(mediaType) || !/^attachment(?:;|$)/i.test(disposition)
+      || length === null || length < 1 || length > MAX_DOWNLOAD_BYTES) {
       await cancelBody(upstream.body);
       throw new Error("invalid download");
     }
@@ -244,8 +249,7 @@ export async function proxyFileDownload(request: Request, id: string) {
     });
     if (length !== null) headersOut.set("Content-Length", String(length));
     appendCookies(upstream.headers, headersOut);
-    const maxBytes = length !== null ? Math.min(length, MAX_DOWNLOAD_BYTES) : MAX_DOWNLOAD_BYTES;
-    return new Response(countedDownloadStream(upstream.body, maxBytes), { status: 200, headers: headersOut });
+    return new Response(countedDownloadStream(upstream.body, length), { status: 200, headers: headersOut });
   } catch {
     await cancelBody(upstream?.body);
     return unavailable();

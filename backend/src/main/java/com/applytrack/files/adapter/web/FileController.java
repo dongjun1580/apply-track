@@ -40,7 +40,8 @@ public class FileController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<FileInfo> upload(HttpServletRequest request) {
         UUID ownerId = user.requireUserId();
-        if (!(request instanceof MultipartHttpServletRequest multipart)) {
+        var multipart = org.springframework.web.util.WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
+        if (multipart == null) {
             throw FileFailure.invalidFile();
         }
         UUID requestId = singleRequestId(multipart);

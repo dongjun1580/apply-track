@@ -151,12 +151,9 @@ public final class LocalFileStorage implements FileStorage {
     }
 
     private void ensurePrivateDirectory(Path directory) throws IOException {
-        if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
-            if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-                throw FileFailure.storageUnavailable();
-            }
-        } else {
-            Files.createDirectory(directory);
+        Files.createDirectories(directory);
+        if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw FileFailure.storageUnavailable();
         }
         requireContained(directory.toRealPath());
     }

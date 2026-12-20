@@ -1,4 +1,4 @@
-import { isUuid } from "./application-response";
+import { isUuid } from "./application-response.ts";
 
 export const MAX_FILE_BYTES = 10485760;
 export const PDF_MIME = "application/pdf";

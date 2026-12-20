@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import process from "node:process";
+import { TextDecoder } from "node:util";
 import { proxyFileDownload, proxyFileUpload } from "../src/lib/file-proxy.ts";
 
 const fileId = "12345678-1234-1234-1234-123456789012";
@@ -152,4 +153,25 @@ test("rejects unsafe download responses and does not follow redirects", async ()
     assert.equal(response.status, 404);
     assert.equal((await response.json()).code, "FILE_NOT_FOUND");
   });
+});
+
+test("requires an attachment and explicit bounded length, and rejects truncated or oversized streams", async () => {
+  const request = new globalThis.Request(`http://localhost:3000/api/files/${fileId}`);
+  for (const headers of [
+    { "content-disposition": "inline; filename=attachment.pdf", "content-length": "3" },
+    { "content-disposition": "attachment; filename=x.pdf" },
+  ]) {
+    await withUpstream(async () => new globalThis.Response("pdf", { headers: { "content-type": "application/pdf", ...headers } }), async () => {
+      assert.equal((await proxyFileDownload(request, fileId)).status, 502);
+    });
+  }
+  for (const length of ["2", "4"]) {
+    await withUpstream(async () => new globalThis.Response("pdf", { headers: {
+      "content-type": "application/pdf", "content-disposition": "attachment; filename=x.pdf", "content-length": length,
+    } }), async () => {
+      const response = await proxyFileDownload(request, fileId);
+      assert.equal(response.status, 200);
+      await assert.rejects(response.arrayBuffer());
+    });
+  }
 });

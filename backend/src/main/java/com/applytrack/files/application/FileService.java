@@ -48,13 +48,28 @@ public final class FileService implements FileOperations, ReadyFileQuery {
         }
 
         IncomingFile incoming = null;
+        boolean moved = false;
         try {
             incoming = storage.receive(upload.content());
             VerifiedFileContent verified = verify(expected, incoming);
             storage.commit(incoming, reserved.storageKey());
+            moved = true;
             incoming = null;
             return store.markReady(ownerId, reserved.id(), verified.mediaType(), verified.size(), verified.sha256());
         } catch (RuntimeException error) {
+            if (moved) {
+                // Do not delete published bytes when the commit acknowledgement was lost.
+                StoredFile observed;
+                try {
+                    observed = store.findOwned(ownerId, reserved.id()).orElse(null);
+                } catch (RuntimeException unavailable) {
+                    // Leave the object for reconciliation when database state is unknown.
+                    throw FileFailure.storageUnavailable();
+                }
+                if (observed != null && observed.status() == FileStatus.READY) {
+                    return observed.toInfo();
+                }
+            }
             compensate(ownerId, reserved, incoming, reserved.storageKey());
             throw mapFailure(error);
         }

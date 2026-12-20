@@ -1,6 +1,6 @@
-import { isFileInfo, type FileInfo } from "./document-response";
-import { keepUploadForRetry, markUploadFailed, rememberUploadedFile, validateSelectedFile, type UploadAttempt } from "./file-selection";
-import { koreanError, problemOf, readCsrf, readJson, type Csrf } from "./browser-api";
+import { isFileInfo, type FileInfo } from "./document-response.ts";
+import { keepUploadForRetry, markUploadFailed, rememberUploadedFile, validateSelectedFile, type UploadAttempt } from "./file-selection.ts";
+import { koreanError, problemOf, readCsrf, readJson, type Csrf } from "./browser-api.ts";
 
 export type UploadResult =
   | { ok: true; file: FileInfo; attempt: UploadAttempt }

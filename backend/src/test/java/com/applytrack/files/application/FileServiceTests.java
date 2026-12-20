@@ -111,8 +111,45 @@ class FileServiceTests {
                 .isEqualTo(FileFailure.Code.FILE_NOT_FOUND);
     }
 
+    @Test
+    void failedReadyTransactionCompensatesButLostAcknowledgementKeepsPublishedBytes() throws Exception {
+        store.failBeforeReady = true;
+        UUID failedRequest = UUID.randomUUID();
+        assertThatThrownBy(() -> service.upload(owner, new FileUpload(failedRequest, "resume.pdf",
+                new ByteArrayInputStream(FileFixtures.pdf())))).isInstanceOf(FileFailure.class);
+        assertThat(store.findByOwnerAndRequest(owner, failedRequest).orElseThrow().status()).isEqualTo(FileStatus.FAILED);
+        assertThat(storage.objects).isEmpty();
+        store.failBeforeReady = false;
+        store.loseReadyAcknowledgement = true;
+        var saved = service.upload(owner, new FileUpload(UUID.randomUUID(), "resume.pdf",
+                new ByteArrayInputStream(FileFixtures.pdf())));
+        assertThat(service.requireReady(owner, saved.id()).id()).isEqualTo(saved.id());
+        try (var downloaded = service.download(owner, saved.id()).content()) {
+            assertThat(downloaded.readAllBytes()).isEqualTo(FileFixtures.pdf());
+        }
+    }
+
+    @Test
+    void unknownCommitOutcomePreservesBytesUntilDatabaseCanBeReadAgain() {
+        store.loseReadyAcknowledgement = true;
+        store.failReadAfterReady = true;
+        UUID request = UUID.randomUUID();
+        assertThatThrownBy(() -> service.upload(owner, new FileUpload(request, "resume.pdf",
+                new ByteArrayInputStream(FileFixtures.pdf())))).isInstanceOf(FileFailure.class);
+        assertThat(storage.objects).hasSize(1);
+        store.readUnavailable = false;
+        var recovered = service.upload(owner, new FileUpload(request, "resume.pdf",
+                new ByteArrayInputStream(FileFixtures.pdf())));
+        assertThat(service.requireReady(owner, recovered.id()).id()).isEqualTo(recovered.id());
+        assertThat(storage.objects).hasSize(1);
+    }
+
     private static final class MemoryStore implements FileStore {
         private final Map<UUID, StoredFile> rows = new ConcurrentHashMap<>();
+        private boolean failBeforeReady;
+        private boolean loseReadyAcknowledgement;
+        private boolean failReadAfterReady;
+        private boolean readUnavailable;
 
         public Optional<StoredFile> findByOwnerAndRequest(UUID ownerId, UUID requestId) {
             return rows.values().stream()
@@ -121,6 +158,7 @@ class FileServiceTests {
         }
 
         public Optional<StoredFile> findOwned(UUID ownerId, UUID fileId) {
+            if (readUnavailable) throw FileFailure.storageUnavailable();
             return Optional.ofNullable(rows.get(fileId)).filter(row -> row.ownerId().equals(ownerId));
         }
 
@@ -135,10 +173,15 @@ class FileServiceTests {
         }
 
         public FileInfo markReady(UUID ownerId, UUID fileId, String mediaType, long size, String sha256) {
+            if (failBeforeReady) throw FileFailure.storageUnavailable();
             StoredFile current = findOwned(ownerId, fileId).orElseThrow();
             StoredFile ready = new StoredFile(current.id(), ownerId, current.requestId(), current.originalName(),
                     current.storageKey(), FileStatus.READY, size, mediaType, sha256, current.createdAt());
             rows.put(fileId, ready);
+            if (loseReadyAcknowledgement) {
+                readUnavailable = failReadAfterReady;
+                throw FileFailure.storageUnavailable();
+            }
             return ready.toInfo();
         }
 

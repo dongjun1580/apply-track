@@ -53,6 +53,28 @@ class LocalFileStorageTests {
     }
 
     @Test
+    void concurrentFirstUploadsCanPrepareTheSamePrivateDirectories() throws Exception {
+        var shared = new LocalFileStorage(root.resolve("parallel"));
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<String> upload = () -> {
+                start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                var incoming = shared.receive(new ByteArrayInputStream(FileFixtures.pdf()));
+                var key = java.util.UUID.randomUUID().toString();
+                shared.commit(incoming, key);
+                return key;
+            };
+            var first = workers.submit(upload);
+            var second = workers.submit(upload);
+            for (var result : java.util.List.of(first, second)) {
+                try (var content = shared.openStored(result.get(10, java.util.concurrent.TimeUnit.SECONDS))) {
+                    assertThat(content.readAllBytes()).isEqualTo(FileFixtures.pdf());
+                }
+            }
+        }
+    }
+
+    @Test
     void rejectsSymlinkEscapeAndUnusableRoot() throws Exception {
         Path outside = Files.createTempDirectory("applytrack-outside-");
         Path linkedRoot = root.resolve("linked");

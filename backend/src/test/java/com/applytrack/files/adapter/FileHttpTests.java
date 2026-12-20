@@ -89,14 +89,19 @@ class FileHttpTests {
         String id = JsonMapper.builder().build().readTree(uploaded.getContentAsString()).path("id").asText();
         assertThat(uploaded.getHeader("Location")).isEqualTo("/api/files/" + id);
 
-        var downloaded = mvc.perform(get("/api/files/" + id).with(user))
+        var download = mvc.perform(get("/api/files/" + id).with(user))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(header().string("Content-Type", "application/pdf"))
                 .andExpect(header().longValue("Content-Length", pdf.length))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("filename*=UTF-8''")))
-                .andReturn().getResponse();
+                .andReturn();
+        if (download.getRequest().isAsyncStarted()) {
+            download = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(download))
+                    .andExpect(status().isOk()).andReturn();
+        }
+        var downloaded = download.getResponse();
         assertThat(downloaded.getContentAsByteArray()).isEqualTo(pdf);
         assertThat(downloaded.getContentAsString()).doesNotContain("/var/lib/apply-track/files");
         assertThat(readyFiles.requireReady(testUsers.getLast(), UUID.fromString(id)).id()).isEqualTo(UUID.fromString(id));

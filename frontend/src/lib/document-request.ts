@@ -1,5 +1,5 @@
-import { isUuid } from "./application-response";
-import { isDocumentKind, type DocumentKind } from "./document-response";
+import { isUuid } from "./application-response.ts";
+import { isDocumentKind, type DocumentKind } from "./document-response.ts";
 
 export type CreateDocumentRequest = {
   requestId: string;

@@ -148,7 +148,7 @@ test("rejects invalid document paths, file JSON proxying, and oversized document
     for (const path of invalid) {
       assert.equal((await proxyBackend(jsonRequest(path, "POST", "http://localhost:3000", "{}"), path)).status, 404);
     }
-    assert.equal((await proxyBackend(jsonRequest("/api/documents", "POST", "http://localhost:3000", "x".repeat(8193)), "/api/documents")).status, 413);
+    assert.equal((await proxyBackend(jsonRequest("/api/documents", "POST", "http://localhost:3000", "x".repeat(262145)), "/api/documents")).status, 413);
   });
 });
 

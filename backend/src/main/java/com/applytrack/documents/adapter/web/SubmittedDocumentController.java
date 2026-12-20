@@ -49,7 +49,8 @@ public class SubmittedDocumentController {
                 "/api/applications/" + applicationId + "/submitted-documents")).body(view);
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ExceptionHandler({HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ProblemDetail> invalidJson() {
         return DocumentErrorResponses.from(new DocumentFailure.Invalid());
     }

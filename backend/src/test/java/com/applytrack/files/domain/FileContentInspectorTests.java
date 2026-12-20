@@ -21,7 +21,7 @@ class FileContentInspectorTests {
     }
 
     @Test
-    void acceptsBoundedDocxStructureWithout trustingDeclaredType() throws Exception {
+    void acceptsBoundedDocxStructureWithoutTrustingDeclaredType() throws Exception {
         byte[] docx = FileFixtures.docx();
         var hashed = FileContentInspector.readAndHash(new ByteArrayInputStream(docx));
         assertThat(FileContentInspector.verifyType(FileKind.DOCX, new ByteArrayInputStream(docx), hashed))

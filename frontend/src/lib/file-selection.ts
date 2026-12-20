@@ -1,5 +1,5 @@
-import { isUuid } from "./application-response";
-import { DOCX_MIME, MAX_FILE_BYTES, PDF_MIME, type FileInfo } from "./document-response";
+import { isUuid } from "./application-response.ts";
+import { DOCX_MIME, MAX_FILE_BYTES, PDF_MIME, type FileInfo } from "./document-response.ts";
 
 export const FILE_ACCEPT = `.pdf,.docx,${PDF_MIME},${DOCX_MIME}`;
 
