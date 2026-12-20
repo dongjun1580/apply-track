@@ -6,7 +6,14 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
-- 프론트 UX 작업 선호: 사용자는 이후 화면 흐름·문구·배치·접근성 개선에 Cursor의 Grok 활용을 허용했다. `agent models`에서 Grok 4.7 등 선택 가능 목록을 실제 확인했다. 해당 모델의 실제 추론 호출은 아직 하지 않았다. UX 개선 시 별도 작업 폴더에서 Grok에게 개선안/구현을 맡기고 통합 담당이 요구사항·API·접근성·기능 회귀를 검토한다. Cursor 사용 가능 예상 기간은 2027-01-08~09경까지이며 이후 이용 가능 여부는 다시 확인한다.
+- 최신 후속 브랜치는 `chore/google-login-readiness`, base는 `feature/application-storage`다. [초안 PR #5](https://github.com/dongjun1580/apply-track/pull/5)에 OAuth 로컬 설정 가이드·준비 검사와 로그인 UX 보완을 저장했다. main 병합·배포는 하지 않았다.
+- 실제 연결의 차단 요인: 로컬 `.env`에는 Google Client ID/Secret이 없다. 사용자에게 웹 클라이언트 발급 여부를 질문했으며 아직 답변/설정을 받지 않았다. Google Cloud 로그인 계정 접근이나 실제 OAuth client 생성은 하지 않았다. 사용자가 [로컬 연결 가이드](google-login-local.md)에 따라 본인 계정에서 발급한 값을 `.env`로 공급해야 한다. 비밀값은 채팅/공개 저장소로 받지 않는다.
+- `scripts/check-google-login.ps1` 추가: 프론트의 설정 상태, 백엔드의 Google authorization redirect, 예상 callback·code flow·openid/email/profile·state 존재를 검사한다. 비밀값/state/전체 인증 주소를 출력하거나 redirect를 따라가지 않는다. 미설정 exit2, 가상 client 설정의 임시 서버 정상 redirect exit0·잘못된 callback exit1을 확인했다. 실제 Google 로그인 성공을 뜻하지 않는다. 임시 서버는 종료·제거했다.
+- UX 보완: 로그인 확인 중/확인 실패/로그아웃을 구별하고 확인 재시도·미인증 저장 차단·로그인 이동 전 입력 소실 확인·브라우저 전체 이탈 경고·저장 진행 live 안내·직접 입력 포커스·모바일 줄바꿈을 추가했다. 기본 데이터는 메모리에만 둔다. 로그인 이동 후 자동 복원은 없고 내부 SPA 이동 전체를 차단하는 라우터 가드도 아니다. 마지막 추출 출처/경고는 기존 입력과 함께 유지해 새 주소와 혼동하지 않게 했다.
+- 이번 검증: 프론트12건/오류0·lint/typecheck/build 성공, PowerShell 문법·위 preflight3분기와 기존 readiness/HTML 검사 통과. 백엔드 코드는 변경하지 않아 기존58건을 다시 실행하지 않았다. 실제 브라우저 조작/Google consent/callback은 여전히 미검증이다. 검증 후 기본3컨테이너는 중지하고 볼륨을 유지한다.
+- 다음은 사용자의 OAuth 로컬 설정→Compose 재기동→준비 검사→실제 브라우저 로그인/저장/재조회/로그아웃이다. 외부 설정이 없는 상태에서 이를 완료했다고 표시하지 않는다. 별도 문서/제출 확인 API 작업을 시작하려면 기존 계약에 맞춰 병렬 분담할 수 있다.
+
+- 프론트 UX 작업 선호: 사용자는 화면 흐름·문구·배치·접근성 개선에 Cursor의 Grok 활용을 허용했다. `H:/apply-track-ux-review`에서 `grok-4.7-high`의 읽기 UX 검토를 실제 수행했고 통합 담당이 호환되는 항목을 선택해 위 보완을 구현·검증했다. Grok이 파일을 수정하거나 브라우저로 검증한 것은 아니다. 원시 검토 결과는 무시된 `.local`에만 보관했다. Cursor 사용 가능 예상 기간은 2027-01-08~09경까지이며 이후 이용 가능 여부는 다시 확인한다.
 
 - 현재 브랜치 `feature/application-storage`. Google 검증 결과→내부 UUID 연결, 준비 중 저장·요청 재시도, 소유자별 목록/상세, 입력/메모·화면을 구현했다. 계정/지원 V1~V3 Flyway가 적용되며 Hibernate는 validate다. 수정·실제 제출 확인·휴지통 API, 문서·Gmail은 후속이다.
 - 목록 과다 응답 보완 완료: `ApplicationStore.Results`는 `List<ApplicationSummary>`를 반환한다. 요약은 id/회사/모집명/마감/상태/revision/시각만 포함하고 sourceUrl/업무/요건/메모는 상세·저장 응답에만 있다. 프론트도 요약과 상세를 구별한다. 목록 JPA 쿼리의 전체 엔티티 읽기는 남아 있어 projection 최적화는 후속이다.

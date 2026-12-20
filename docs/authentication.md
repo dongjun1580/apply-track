@@ -34,6 +34,8 @@
 
 ## 4. 설정·검증 전제
 
+로컬 발급·환경변수·실제 브라우저 확인 순서는 [Google 로그인 로컬 연결](google-login-local.md)을 따른다. `scripts/check-google-login.ps1`은 준비 검사용이며 실제 OAuth 성공 검증을 대신하지 않는다.
+
 실제 Google 로그인에는 OAuth 웹 클라이언트와 정확한 redirect URI 등록이 필요하다. Client ID·Client Secret은 로컬 비밀 설정에 공급하고 비밀번호·원문 토큰·비밀값을 채팅이나 Git에 넣지 않는다. 이 문서 작성으로 Google Cloud 프로젝트·클라이언트·과금 자원을 생성하지 않았다.
 
 미인증·CSRF·로그아웃·동일 계정 재연결·동시 계정 생성·다른 이용자의 지원 접근을 테스트했다. 테스트용 신뢰된 principal 주입은 실제 Google 브라우저 로그인 성공과 다르다. Google 설정 후 실제 인증 성공/취소/실패와 세션 연결을 추가 검증한다.
