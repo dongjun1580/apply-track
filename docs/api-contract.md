@@ -112,3 +112,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·AI 자기소개서·Gmail은 후속 연결한다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 파일 보관 확장 후 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 최신 런타임 HTTP 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
+
+## F07 문항 준비 확장 (2026-12-21)
+
+`GET /api/applications/{id}/preparation`, `POST .../captures`, `DELETE .../captures/{captureId}?revision=N`, `PUT .../questions`를 연결했다. 상세 DTO/상한/준비 중·읽기 전용/재시도·소유권 규칙은 [문항 준비 계약](preparation-contract.md)을 기준으로 한다. 준비 JSON 요청/응답은1MiB이며 기존 다른 JSON 제한은 유지한다. 준비 편집은 지원 제출 revision·상태·당시 공고를 바꾸지 않는다. 기본 문서 등록/실제 제출 파일은 PDF/DOCX만, 캡처는 PNG/JPEG 구현 기본값을 사용한다. 실제 이미지 판독·AI 응답 생성 API는 아직 없다. 최신 검증 결과는 인수인계에 기록한다.

@@ -60,7 +60,9 @@ docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 ./scripts/check-foundation.ps1
 ```
 
-빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서 저장/조회를 포함한다. V1~V6는 Flyway로 적용하고 `ddl-auto=validate`를 사용한다.
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비 저장/조회를 포함한다. V1~V8은 Flyway로 적용하고 `ddl-auto=validate`를 사용한다.
+
+백엔드는 기동 시 빌드한 JAR을 컨테이너 내부 `/tmp/apply-track-runtime.jar`로 복사해 실행한다. 검증의 bootJar가 공유 workspace 산출물을 다시 써도 실행 중인 Boot loader가 읽는 파일은 바뀌지 않는다. 소스 변경 반영은 백엔드를 재기동한다. 임시 JAR은 제품 업로드 파일/DB 볼륨과 별개다.
 
 지원 도메인 규칙만 검사하려면 DB 없이 다음 명령을 사용할 수 있다. 이 검사는 위 Spring/DB 통합 테스트를 포함하지 않는다.
 
@@ -114,13 +116,13 @@ PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후
 
 프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
 
-현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 파일과 문서 버전/제출본 보관 코드를 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 캡처·AI 초안·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
+현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 문서 버전/제출본·PNG/JPEG 캡처·문항 직접 입력/확인을 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 자동 판독·AI 초안·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
 
 ## 5. 비공개 파일 보관
 
 `document-files` 볼륨을 백엔드의 `/var/lib/apply-track/files`에 연결한다. 원본 파일명 대신 서버 UUID를 저장 경로에 사용하며 웹 공개 정적 경로로 제공하지 않는다. 다운로드는 로그인한 소유자의 READY 파일만 attachment로 반환한다. DB에는 메타데이터와 버전/제출 참조만 보관한다. PostgreSQL과 파일 볼륨을 함께 유지해야 제출 서류를 복원할 수 있다.
 
-PDF·DOCX 파일당10MiB를 허용한다. 기본 서류 목록에서 제거하면 숨김으로 처리하고 과거 제출본과 파일은 유지한다. 자동 만료/영구 삭제·백업·강제 종료 후 UPLOADING/미참조 파일 자동 정리는 아직 없다. 저장/DB 커밋 응답이 불명확하면 파일을 보존하고 확인 가능한 재시도로 처리한다. 파일 검증은 PDF 헤더/DOCX ZIP 구조·크기 검사이며 문서 전체 내용 해석이나 악성코드 검사를 의미하지 않는다.
+PDF·DOCX 기본 문서와 PNG·JPG/JPEG 캡처를 파일당10MiB까지 허용한다. 기본 서류/캡처 목록에서 제거하면 숨김으로 처리하고 기존 파일과 제출본은 유지한다. 이미지는 헤더·종료 표식·디코딩 전 해상도/화소 제한·실제 디코딩을 검사한다. 자동 만료/영구 삭제·백업·강제 종료 후 UPLOADING/미참조 파일 자동 정리는 아직 없다. 저장/DB 커밋 응답이 불명확하면 파일을 보존하고 확인 가능한 재시도로 처리한다. 파일 검증은 문서 전체 내용 해석·문항 판독·악성코드 검사를 의미하지 않는다.
 
 실행 중인 로컬 서비스의 미인증/CSRF/경로·업로드 중계 검사는 Python 표준 라이브러리만 사용한다. 합성 multipart는 미인증 상태로 보내므로 파일을 저장하지 않는다.
 
@@ -129,3 +131,5 @@ py -3 scripts/check-document-http.py
 ```
 
 로그인한 파일 업로드→문서 등록→제출본 연결→원본 교체/숨김 후 옛 파일 다운로드는 `DocumentWorkflowHttpTests`에서 실제 PostgreSQL·전용 임시 파일 저장소와 테스트용 검증 principal로 확인한다. 실제 Google 브라우저 로그인 검증을 대신하지 않는다.
+
+문항 준비의 경로/PUT/Origin/CSRF 검사는 `py -3 scripts/check-preparation-http.py`로 실행한다. 기본 접속 주소는 Windows localhost의 IPv6 재시도 지연을 피하는 `http://127.0.0.1:3000`이며 Origin은 신뢰된 `http://localhost:3000`을 사용한다. 변경한 경우 `--frontend-url`, `--origin`을 지정한다. 실제 이미지 업로드→캡처 연결→문항 저장→숨김 후 원본 보존은 `PreparationWorkflowHttpTests`로 확인한다.

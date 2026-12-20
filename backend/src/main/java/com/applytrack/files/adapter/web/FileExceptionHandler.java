@@ -51,7 +51,7 @@ public class FileExceptionHandler {
             }
             case UNSUPPORTED_FILE -> {
                 status = 415;
-                detail = "PDF 또는 DOCX 파일만 올릴 수 있습니다.";
+                detail = "PDF, DOCX, PNG 또는 JPEG 파일만 올릴 수 있습니다.";
             }
             case FILE_NOT_FOUND -> {
                 status = 404;

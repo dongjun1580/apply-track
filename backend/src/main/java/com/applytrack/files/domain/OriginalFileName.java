@@ -3,6 +3,8 @@ package com.applytrack.files.domain;
 import java.util.Locale;
 
 public final class OriginalFileName {
+    private static final String JPEG_ALT_EXTENSION = ".jpeg";
+
     private OriginalFileName() {
     }
 
@@ -39,12 +41,23 @@ public final class OriginalFileName {
     public static FileKind requireSupportedExtension(String originalName) {
         String safe = requireSafe(originalName);
         String lower = safe.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(FileKind.PDF.extension()) && safe.length() > FileKind.PDF.extension().length()) {
+        if (hasExtension(safe, lower, FileKind.PDF.extension())) {
             return FileKind.PDF;
         }
-        if (lower.endsWith(FileKind.DOCX.extension()) && safe.length() > FileKind.DOCX.extension().length()) {
+        if (hasExtension(safe, lower, FileKind.DOCX.extension())) {
             return FileKind.DOCX;
         }
+        if (hasExtension(safe, lower, FileKind.PNG.extension())) {
+            return FileKind.PNG;
+        }
+        if (hasExtension(safe, lower, FileKind.JPEG.extension())
+                || hasExtension(safe, lower, JPEG_ALT_EXTENSION)) {
+            return FileKind.JPEG;
+        }
         throw new IllegalArgumentException("UNSUPPORTED_FILE");
+    }
+
+    private static boolean hasExtension(String safe, String lower, String extension) {
+        return lower.endsWith(extension) && safe.length() > extension.length();
     }
 }

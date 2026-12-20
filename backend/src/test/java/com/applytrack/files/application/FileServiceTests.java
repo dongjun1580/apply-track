@@ -49,6 +49,33 @@ class FileServiceTests {
     }
 
     @Test
+    void uploadKeepsOriginalPngAndJpegBytesAndDeterministicMediaType() throws Exception {
+        byte[] png = FileFixtures.png();
+        FileInfo pngSaved = service.upload(owner, new FileUpload(UUID.randomUUID(), "capture.png",
+                new ByteArrayInputStream(png)));
+        assertThat(pngSaved.mediaType()).isEqualTo("image/png");
+        assertThat(pngSaved.size()).isEqualTo(png.length);
+        try (InputStream content = service.download(owner, pngSaved.id()).content()) {
+            assertThat(content.readAllBytes()).isEqualTo(png);
+        }
+
+        byte[] jpeg = FileFixtures.jpeg();
+        FileInfo jpegSaved = service.upload(owner, new FileUpload(UUID.randomUUID(), "capture.jpeg",
+                new ByteArrayInputStream(jpeg)));
+        assertThat(jpegSaved.originalName()).isEqualTo("capture.jpeg");
+        assertThat(jpegSaved.mediaType()).isEqualTo("image/jpeg");
+        try (InputStream content = service.download(owner, jpegSaved.id()).content()) {
+            assertThat(content.readAllBytes()).isEqualTo(jpeg);
+        }
+
+        assertThatThrownBy(() -> service.upload(owner, new FileUpload(UUID.randomUUID(), "capture.jpg",
+                new ByteArrayInputStream(png))))
+                .isInstanceOf(FileFailure.class)
+                .extracting(error -> ((FileFailure) error).code())
+                .isEqualTo(FileFailure.Code.UNSUPPORTED_FILE);
+    }
+
+    @Test
     void readyReplayRequiresTheSameValidatedBytes() throws Exception {
         byte[] pdf = FileFixtures.pdf("same-length-a");
         UUID request = UUID.randomUUID();

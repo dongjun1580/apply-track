@@ -2,6 +2,8 @@
 
 2026-12-20. 사용자 확정: PDF·DOCX, 파일당10MB(10MiB, 10,485,760바이트). 로컬 비공개 Docker 볼륨에 보관한다. 기본 목록 제거는 숨김이며 과거 버전/제출본을 삭제하지 않는다. 자동 만료·영구 삭제·백업·문서 내용 파싱·AI 분석은 이번 범위가 아니다.
 
+2026-12-21 후속 확장: 공통 파일 업로드/다운로드는 [문항 캡처](preparation-contract.md)의 PNG/JPEG도 처리한다. 기본 이력서·자기소개서와 실제 제출 문서의 연결은 계속 PDF/DOCX만 허용한다. 캡처를 문서 버전으로 잘못 등록하지 않는다.
+
 ## 파일
 
 - POST `/api/files`: multipart `file`1개, `requestId` UUID. 로그인·CSRF 필수. 성공201 `FileInfo={id,originalName,mediaType,size,createdAt}`. 파일명/declared MIME만 신뢰하지 않고 서버에서 PDF header/DOCX 구조·실제 바이트 수를 검사한다. 파일마다 서버 storageKey, READY 이전 다운로드 금지.
