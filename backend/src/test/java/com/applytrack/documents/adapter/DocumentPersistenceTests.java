@@ -37,6 +37,7 @@ class DocumentPersistenceTests {
     void cleanup() {
         for (UUID owner : createdOwners) {
             jdbc.update("delete from submitted_document where owner_id=?", owner);
+            jdbc.update("delete from letter_version where owner_id=?", owner);
             jdbc.update("delete from document_version where owner_id=?", owner);
             jdbc.update("delete from document where owner_id=?", owner);
             jdbc.update("delete from file_asset where owner_id=?", owner);
@@ -350,6 +351,121 @@ class DocumentPersistenceTests {
                 .isEqualTo(1);
     }
 
+    @Test
+    void confirmedLetterSubmitKeepsNullableFileFieldsAndReplaysSameRequest() {
+        var owner = owner();
+        var application = submittedApplication(owner);
+        var letter = letter(owner, application, "CONFIRMED");
+        var request = UUID.randomUUID();
+        var submitted = documents.submit(owner, application, new SubmitDocumentInput(
+                request, "COVER_LETTER", null, null, letter));
+
+        assertThat(submitted.kind()).isEqualTo("COVER_LETTER");
+        assertThat(submitted.letterVersionId()).isEqualTo(letter);
+        assertThat(submitted.documentId()).isNull();
+        assertThat(submitted.documentVersionId()).isNull();
+        assertThat(submitted.versionNo()).isNull();
+        assertThat(submitted.documentTitle()).isNull();
+        assertThat(submitted.file()).isNull();
+        assertThat(jdbc.queryForObject(
+                "select letter_version_id from submitted_document where id=?", UUID.class, submitted.id()))
+                .isEqualTo(letter);
+        assertThat(jdbc.queryForObject(
+                "select document_id from submitted_document where id=?", UUID.class, submitted.id()))
+                .isNull();
+
+        var replayed = documents.submit(owner, application, new SubmitDocumentInput(
+                request, "COVER_LETTER", null, null, letter));
+        assertThat(replayed.id()).isEqualTo(submitted.id());
+        assertThat(documents.listSubmitted(owner, application).items()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(submitted.id());
+            assertThat(item.letterVersionId()).isEqualTo(letter);
+            assertThat(item.file()).isNull();
+        });
+        assertThat(jdbc.queryForObject("select submission_status from job_application where id=?", String.class, application))
+                .isEqualTo("SUBMITTED");
+        assertThat(jdbc.queryForObject("select revision from job_application where id=?", Long.class, application)).isZero();
+    }
+
+    @Test
+    void draftForeignLetterAndPreparingApplicationAreRejected() {
+        var owner = owner();
+        var other = owner();
+        var submitted = submittedApplication(owner);
+        var preparing = preparingApplication(owner);
+        var otherApplication = submittedApplication(owner);
+        var confirmed = letter(owner, submitted, "CONFIRMED");
+        var draft = letter(owner, submitted, "DRAFT");
+        var otherLetter = letter(owner, otherApplication, "CONFIRMED");
+        var foreignLetter = letter(other, submittedApplication(other), "CONFIRMED");
+
+        assertThatThrownBy(() -> documents.submit(owner, submitted, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, draft)))
+                .isInstanceOf(DocumentFailure.LetterNotConfirmed.class);
+        assertThatThrownBy(() -> documents.submit(owner, preparing, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, letter(owner, preparing, "CONFIRMED"))))
+                .isInstanceOf(DocumentFailure.ApplicationNotSubmitted.class);
+        assertThatThrownBy(() -> documents.submit(owner, submitted, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, otherLetter)))
+                .isInstanceOf(DocumentFailure.MissingLetter.class);
+        assertThatThrownBy(() -> documents.submit(owner, submitted, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, foreignLetter)))
+                .isInstanceOf(DocumentFailure.MissingLetter.class);
+        assertThatThrownBy(() -> documents.submit(other, submitted, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, confirmed)))
+                .isInstanceOf(DocumentFailure.MissingApplication.class);
+        assertThat(jdbc.queryForObject("select count(*) from submitted_document where owner_id=?", Integer.class, owner))
+                .isZero();
+    }
+
+    @Test
+    void letterReplayConflictsWithDifferentSourceAndExistingFileCoverLetter() {
+        var owner = owner();
+        var application = submittedApplication(owner);
+        var letter = letter(owner, application, "CONFIRMED");
+        var otherLetter = letter(owner, application, "CONFIRMED");
+        var file = readyFile(owner, "cover.pdf", AcceptedDocumentMedia.PDF);
+        var request = UUID.randomUUID();
+        documents.submit(owner, application, new SubmitDocumentInput(
+                request, "COVER_LETTER", null, null, letter));
+
+        assertThatThrownBy(() -> documents.submit(owner, application, new SubmitDocumentInput(
+                request, "COVER_LETTER", null, file, null)))
+                .isInstanceOf(DocumentFailure.RequestConflict.class);
+        assertThatThrownBy(() -> documents.submit(owner, application, new SubmitDocumentInput(
+                request, "COVER_LETTER", null, null, otherLetter)))
+                .isInstanceOf(DocumentFailure.RequestConflict.class);
+        assertThatThrownBy(() -> documents.submit(owner, application, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, file)))
+                .isInstanceOf(DocumentFailure.SubmittedDocumentExists.class);
+
+        var fileApplication = submittedApplication(owner);
+        documents.submit(owner, fileApplication, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, file));
+        assertThatThrownBy(() -> documents.submit(owner, fileApplication, new SubmitDocumentInput(
+                UUID.randomUUID(), "COVER_LETTER", null, null, letter(owner, fileApplication, "CONFIRMED"))))
+                .isInstanceOf(DocumentFailure.SubmittedDocumentExists.class);
+        assertThat(documents.listSubmitted(owner, fileApplication).items()).singleElement()
+                .satisfies(item -> assertThat(item.file().id()).isEqualTo(file));
+    }
+
+    @Test
+    void fileSubmittedRowsStillReplayAndKeepLetterVersionNull() {
+        var owner = owner();
+        var application = submittedApplication(owner);
+        var file = readyFile(owner, "resume.pdf", AcceptedDocumentMedia.PDF);
+        var document = documents.create(owner, new CreateDocumentInput(UUID.randomUUID(), "RESUME", "이력서", file));
+        var request = UUID.randomUUID();
+        var submitted = documents.submit(owner, application, new SubmitDocumentInput(
+                request, "RESUME", document.latestVersion().id(), null));
+        assertThat(submitted.letterVersionId()).isNull();
+        assertThat(submitted.file().id()).isEqualTo(file);
+        assertThat(documents.submit(owner, application, new SubmitDocumentInput(
+                request, "RESUME", document.latestVersion().id(), null)).id()).isEqualTo(submitted.id());
+        assertThat(documents.listSubmitted(owner, application).items()).singleElement()
+                .satisfies(item -> assertThat(item.letterVersionId()).isNull());
+    }
+
     private UUID owner() {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into app_user(id) values(?)", id);
@@ -382,6 +498,26 @@ class DocumentPersistenceTests {
                 insert into job_application(id, owner_id, request_id, company_name, posting_title, deadline_kind, submission_status)
                 values (?, ?, ?, 'Example', 'Backend', 'UNKNOWN', 'PREPARING')
                 """, id, owner, UUID.randomUUID());
+        return id;
+    }
+
+    private UUID letter(UUID owner, UUID application, String status) {
+        UUID id = UUID.randomUUID();
+        if ("CONFIRMED".equals(status)) {
+            jdbc.update("""
+                    insert into letter_version(
+                        id, application_id, owner_id, request_id, preparation_revision, origin, status, revision,
+                        company_name, posting_title, confirmed_at)
+                    values (?, ?, ?, ?, 0, 'MANUAL', 'CONFIRMED', 1, 'Example', 'Backend', current_timestamp)
+                    """, id, application, owner, UUID.randomUUID());
+        } else {
+            jdbc.update("""
+                    insert into letter_version(
+                        id, application_id, owner_id, request_id, preparation_revision, origin, status, revision,
+                        company_name, posting_title)
+                    values (?, ?, ?, ?, 0, 'MANUAL', 'DRAFT', 0, 'Example', 'Backend')
+                    """, id, application, owner, UUID.randomUUID());
+        }
         return id;
     }
 

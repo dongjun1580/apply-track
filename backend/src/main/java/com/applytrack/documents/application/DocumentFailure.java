@@ -27,4 +27,10 @@ public final class DocumentFailure {
 
     public static class SubmittedDocumentExists extends RuntimeException {
     }
+
+    public static class MissingLetter extends RuntimeException {
+    }
+
+    public static class LetterNotConfirmed extends RuntimeException {
+    }
 }

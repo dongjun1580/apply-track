@@ -44,7 +44,7 @@ public class SubmittedDocumentController {
             throw new DocumentFailure.Invalid();
         }
         var view = documents.submit(user.requireUserId(), applicationId, new SubmitDocumentInput(
-                body.requestId(), body.kind(), body.documentVersionId(), body.fileId()));
+                body.requestId(), body.kind(), body.documentVersionId(), body.fileId(), body.letterVersionId()));
         return ResponseEntity.created(URI.create(
                 "/api/applications/" + applicationId + "/submitted-documents")).body(view);
     }
@@ -62,7 +62,9 @@ public class SubmittedDocumentController {
             DocumentFailure.MissingApplication.class,
             DocumentFailure.RequestConflict.class,
             DocumentFailure.ApplicationNotSubmitted.class,
-            DocumentFailure.SubmittedDocumentExists.class
+            DocumentFailure.SubmittedDocumentExists.class,
+            DocumentFailure.MissingLetter.class,
+            DocumentFailure.LetterNotConfirmed.class
     })
     public ResponseEntity<ProblemDetail> error(RuntimeException error) {
         return DocumentErrorResponses.from(error);
