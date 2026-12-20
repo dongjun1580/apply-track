@@ -8,6 +8,8 @@ import com.applytrack.applications.application.ApplicationView;
 import com.applytrack.auth.application.port.in.CurrentUser;
 import java.net.URI;
 import java.util.UUID;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -57,6 +59,12 @@ public class ApplicationController {
             throw new ApplicationFailure.InvalidSubmission();
         }
         return store.confirmSubmission(user.requireUserId(), id, body.submittedOn(), body.revision());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> invalidJson(HttpMessageNotReadableException cause, HttpServletRequest request) {
+        return error(request.getRequestURI().endsWith("/submission")
+                ? new ApplicationFailure.InvalidSubmission() : new IllegalArgumentException("Invalid request"));
     }
 
     @ExceptionHandler({

@@ -153,6 +153,9 @@ class ApplicationHttpOwnershipTests {
         mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
                 .content("{\"submittedOn\":\"" + today + "\"}")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_SUBMISSION"));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content("{\"submittedOn\":\"not-a-date\",\"revision\":0}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SUBMISSION"));
         mvc.perform(get("/api/applications/" + id).with(user)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.submissionStatus").value("PREPARING"))
                 .andExpect(jsonPath("$.revision").value(0));

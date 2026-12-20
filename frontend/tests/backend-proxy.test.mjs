@@ -6,13 +6,17 @@ import { proxyBackend } from "../src/lib/backend-proxy.ts";
 async function withUpstream(fetchResponse, check) {
   const previousFetch = globalThis.fetch;
   const previousOrigin = process.env.FRONTEND_URL;
+  const previousBackend = process.env.BACKEND_URL;
   process.env.FRONTEND_URL = "http://localhost:3000";
+  process.env.BACKEND_URL = "http://localhost:8080";
   globalThis.fetch = fetchResponse;
   try { await check(); }
   finally {
     globalThis.fetch = previousFetch;
     if (previousOrigin === undefined) delete process.env.FRONTEND_URL;
     else process.env.FRONTEND_URL = previousOrigin;
+    if (previousBackend === undefined) delete process.env.BACKEND_URL;
+    else process.env.BACKEND_URL = previousBackend;
   }
 }
 
@@ -90,5 +94,18 @@ test("rejects invalid submission paths before calling the backend", async () => 
     }
     const getRequest = new globalThis.Request(`http://0.0.0.0:3000/api/applications/${applicationId}/submission`, { method: "GET" });
     assert.equal((await proxyBackend(getRequest, `/api/applications/${applicationId}/submission`)).status, 404);
+  });
+});
+
+test("keeps a large confirmed detail and retained posting within the application response limit", async () => {
+  const longField = "가".repeat(19990);
+  const detail = { id: applicationId, jobDescription: longField, qualifications: longField,
+    memo: "나".repeat(9990), submittedPosting: { jobDescription: longField, qualifications: longField } };
+  assert.ok(new globalThis.TextEncoder().encode(JSON.stringify(detail)).length > 262144);
+  await withUpstream(async () => globalThis.Response.json(detail), async () => {
+    const path = `/api/applications/${applicationId}/submission`;
+    const response = await proxyBackend(submissionPost(path), path);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).submittedPosting.jobDescription, longField);
   });
 });

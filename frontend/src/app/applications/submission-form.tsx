@@ -90,7 +90,8 @@ export default function SubmissionForm({
         return;
       }
       if (!response.ok) throw new Error(problemMessage(response.status, problem));
-      if (!isApplication(data) || data.id !== applicationId || data.submissionStatus !== "SUBMITTED") {
+      if (response.status !== 200 || !isApplication(data) || data.id !== applicationId
+        || data.submissionStatus !== "SUBMITTED" || data.submittedOn !== next.submittedOn) {
         throw new Error("저장 응답을 확인하지 못했습니다. 같은 내용으로 다시 시도해 주세요.");
       }
       retry.current = null;
