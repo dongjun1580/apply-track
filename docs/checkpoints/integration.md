@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T19:27:42Z
-- Work item: F07
+- Updated (UTC): 2026-12-20T19:34:37Z
+- Work item: F07 기본 문서 선택·직접 작성 초안 통합
 - Branch: feature/preparation-sources
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d513809
+- Existing commit before this checkpoint: 87b5e70
 
 ## Progress
 
-재개가능상태확인: d513809 원격저장/작업트리정상. 사용자Cursor적극활용선호AGENTS반영. 원래3담당구현통합완료. backend160중159통과/숨긴기존선택해제 테스트1건실패. Cursor수정39406/UI재검토71634,문서초안추가위임.
+중단 지점에서 재개. Cursor의 소스 선택 테스트 수정·화면 입력 보존/생성 재시도 개선·문서 초안을 검토하고 통합했다. 구현과 수정은 원격 기능 브랜치에 저장했다.
 
 ## Validation
 
-frontend75/lint/typecheck/build통과,마이그레이션임시V8→V10보존검사성공. backend아직실패1건,최종런타임미실행.
+백엔드160건 실패/오류/스킵0 및 bootJar 통과. 프론트75건/lint/typecheck 통과, 프로덕션 build 실행 중. 기존 신규 HTTP24조건 및 V8→V10 보존 검증 통과, 최종 화면 수정 뒤 HTTP 재검증 예정.
 
 ## Running commands / sessions
 
-None
+frontend 검사 session28560; compose backend/frontend/db 실행 중
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-Cursor수정/검토/문서결과수집·통합검증·PR 및 인수인계
+프론트 build 결과 수집, frontend 재시작 후 HTTP90조건/health 검증, 인수인계와 초안 PR 갱신.
 
 ## Changes before this checkpoint write
 
--  M AGENTS.md
+- No uncommitted changes at the time of capture.
