@@ -9,6 +9,7 @@
 - 파일 상태 UPLOADING→READY 또는FAILED. READY는 불변. 동일 owner/requestId의 READY 재시도는 입력 파일의 이름·검증 형식·길이·checksum이 같을 때 같은ID, 다르면409 REQUEST_CONFLICT. UPLOADING은409 UPLOAD_IN_PROGRESS, FAILED는409 UPLOAD_FAILED이며 새 업로드 시도로 재시작한다. 파일 저장/DB 사이 실패는 보상 처리하고 실패 행을 유지한다. 프로세스 강제 종료의 stale UPLOADING/미참조 객체 정리는 후속 운영 기능이다.
 - 오류400 INVALID_FILE,413 FILE_TOO_LARGE,415 UNSUPPORTED_FILE,404 FILE_NOT_FOUND,503 FILE_STORAGE_UNAVAILABLE. 표준 ProblemDetail `status,code,detail`, 내부 경로/원문/비밀값 노출 금지.
 - 내부 공유 입력 포트 `files.application.ReadyFileQuery.requireReady(ownerId,fileId)`는 READY `FileInfo`만 반환한다. 파일을 열거나 DB entity를 다른 애플리케이션에 전달하지 않는다.
+- READY 기록의 DB 커밋 응답만 유실되면 재조회해 저장된 결과를 반환하며 원본을 삭제하지 않는다. DB 상태조차 확인할 수 없으면503과 함께 파일을 보존하고 후속 재시도/운영 조정에 맡긴다. DB·파일시스템의 분산 원자성을 보장하는 설계는 아니다.
 
 ## 기본 문서
 

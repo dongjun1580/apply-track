@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T14:33:25Z
+- Updated (UTC): 2026-12-20T14:35:47Z
 - Work item: F07/F08
 - Branch: feature/document-library
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: da08fae
+- Existing commit before this checkpoint: 167c5ee
 
 ## Progress
 
-최종 backend108건/실패오류0 및 bootJar 성공, frontend38건/lint/typecheck/build 성공. 세서비스healthy 확인. scripts/check-document-http.py와 기존런타임/health검사 실행중. 기본서류 로그인설정/세션상태표시 추가.
+파일/문서/지원별실제제출본 통합 및 원격저장. PR#7 OPEN/DRAFT,base feature/submission-confirmation. 인수인계에 이번결과추가. 세Cursor담당종료/각담당체크포인트push완료.
 
 ## Validation
 
-로그인한 파일→문서→지원제출→버전보관→교체/숨김→옛바이트다운로드 성공. 실제Google/브라우저미검증. 런타임결과는 실행중이라 확정전.
+backend108실패오류스킵0+bootJar,frontend38+lint/typecheck/build,문서HTTP23+기존HTTP27와health/HTML 성공. V1~V6success/V4데이터보존,테스트fixture정리후7개업무테이블count0. 실제Google/사람인/브라우저미검증. 3컨테이너중지/볼륨유지.
 
 ## Running commands / sessions
 
-HTTP/health session18602
+None
 
 ## Blockers
 
@@ -24,16 +24,11 @@ None
 
 ## Next action
 
-런타임결과확인 후 합성fixture만 정리, 컨테이너중지, 인수인계와 초안PR 저장
+F07/F08문항캡처 등록·문항확인화면. 계약결정후저장/API와화면병렬가능. 실제OAuth준비시브라우저검증별도
 
 ## Changes before this checkpoint write
 
--  M .gitignore
--  M docs/api-contract.md
--  M docs/architecture.md
--  M docs/development.md
--  M docs/implementation-map.md
--  M frontend/src/app/documents/document-library.tsx
--  M frontend/src/lib/file-selection.ts
--  M frontend/tests/file-selection.test.mjs
-- ?? scripts/check-document-http.py
+-  M README.md
+-  M docs/checkpoints/documents.md
+-  M docs/document-contract.md
+-  M docs/project-context.md
