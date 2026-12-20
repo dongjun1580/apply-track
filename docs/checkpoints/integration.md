@@ -1,31 +1,33 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T21:12:01Z
+- Updated (UTC): 2026-12-20T01:33:46Z
 - Work item: F01/auth
 - Branch: feature/application-storage
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: ea4b3ac
+- Existing commit before this checkpoint: b413cfc
 
 ## Progress
 
-계정연결·지원등록재전송·소유권API·화면통합. Cursor검토보완 반영. 마이그레이션V1~V3 실제적용확인.
+구현/검증은 완료된 부분과 목록요약 보완을 구분해 최신 인수인계 기록. 추가 담당은 Codex 한도로 실행못함.
 
 ## Validation
 
-백엔드전체57건/오류0+bootJar. Flyway3건success,기본DBsyntheticfixture정리후3업무테이블0행. 프론트9건및lint/typecheck통과,build마무리중. API안내한국어수정후HTTP3건재검증중.
+기존 백엔드57건·프론트9건·build·HTTP12조건 통과. 이번은 상태조회/문서만. 목록요약변경은미구현.
 
 ## Running commands / sessions
 
-backendHTTP재검증8477,frontendbuild45935. DB기동중.
+테스트명령없음. 기본3서비스healthy.
 
 ## Blockers
 
-Google실제OAuth/브라우저로그인·사람인실호출미검증. 사용자키미설정.
+Codex담당사용한도. Google실제OAuth/사람인설정없음. 큰목록본문응답크기보완남음.
 
 ## Next action
 
-실제서비스HTTP검사후컨테이너중지,문서·초안PR·인수인계저장
+목록요약DTO/API와프론트검증병렬보완(Cursor활용가능),관련검증후문서/PR마무리
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/applications/adapter/web/ApplicationController.java
+-  M docs/api-contract.md
+-  M docs/data-model.md
+-  M docs/project-context.md
