@@ -6,6 +6,8 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+- 프론트 UX 작업 선호: 사용자는 이후 화면 흐름·문구·배치·접근성 개선에 Cursor의 Grok 활용을 허용했다. `agent models`에서 Grok 4.7 등 선택 가능 목록을 실제 확인했다. 해당 모델의 실제 추론 호출은 아직 하지 않았다. UX 개선 시 별도 작업 폴더에서 Grok에게 개선안/구현을 맡기고 통합 담당이 요구사항·API·접근성·기능 회귀를 검토한다. Cursor 사용 가능 예상 기간은 2027-01-08~09경까지이며 이후 이용 가능 여부는 다시 확인한다.
+
 - 현재 브랜치 `feature/application-storage`. Google 검증 결과→내부 UUID 연결, 준비 중 저장·요청 재시도, 소유자별 목록/상세, 입력/메모·화면을 구현했다. 계정/지원 V1~V3 Flyway가 적용되며 Hibernate는 validate다. 수정·실제 제출 확인·휴지통 API, 문서·Gmail은 후속이다.
 - 목록 과다 응답 보완 완료: `ApplicationStore.Results`는 `List<ApplicationSummary>`를 반환한다. 요약은 id/회사/모집명/마감/상태/revision/시각만 포함하고 sourceUrl/업무/요건/메모는 상세·저장 응답에만 있다. 프론트도 요약과 상세를 구별한다. 목록 JPA 쿼리의 전체 엔티티 읽기는 남아 있어 projection 최적화는 후속이다.
 - 병렬 실행: 별도 worktree `H:/apply-track-list-summary`/`feature/list-summary-api`에서 Cursor CLI가 백엔드를 수정했고 통합 담당이 프론트·HTTP 검증을 병행했다. Cursor 결과를 검토한 뒤 `caf73ae`를 통합 브랜치에 cherry-pick했다. 테스트는 통합 담당이 실행했다. Codex 담당 추가 실행 없이 진행했고 실제 토큰 절감률은 측정하지 않았다. 원시 CLI 로그·실행 스크립트는 무시된 `.local`에만 있다. 비밀 설정/개인 참고 키트는 작업 입력으로 제공하지 않았다.
