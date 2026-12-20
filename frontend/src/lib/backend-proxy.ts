@@ -1,7 +1,14 @@
 import "server-only";
+import { isCanonicalApiListPath } from "./application-list-query.ts";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
+function applicationPathAllowed(path: string, method: string): boolean {
+  if (path === "/api/applications") return method === "POST";
+  if (isCanonicalApiListPath(path)) return method === "GET";
+  return method === "GET" && new RegExp(`^/api/applications/${uuid}$`).test(path);
+}
 
 function documentPathAllowed(path: string, method: string): boolean {
   if (path === "/api/documents" || /^\/api\/documents\?page=\d+&size=\d+$/.test(path)) {
@@ -48,7 +55,7 @@ function letterPathAllowed(path: string, method: string): boolean {
 }
 
 export async function proxyBackend(request: Request, path: string) {
-  const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
+  const applicationPath = applicationPathAllowed(path, request.method);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
   const submittedDocumentsPath = new RegExp(`^/api/applications/${uuid}/submitted-documents$`).test(path);
   const documentPath = documentPathAllowed(path, request.method);

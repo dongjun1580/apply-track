@@ -1,7 +1,9 @@
 package com.applytrack.applications.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +30,15 @@ public final class ApplicationService implements ApplicationOperations {
             throw new IllegalArgumentException("Invalid page or status");
         }
         return store.list(owner, page, size, status);
+    }
+
+    public ApplicationStore.Results list(UUID owner, ApplicationListQuery query) {
+        if (query == null) {
+            throw new IllegalArgumentException("Invalid list query");
+        }
+        Instant now = clock.instant();
+        LocalDate todayKst = LocalDate.ofInstant(now, ZoneId.of("Asia/Seoul"));
+        return store.list(owner, query, now, todayKst);
     }
 
     public ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, Long revision) {

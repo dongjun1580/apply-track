@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -18,12 +18,12 @@
 |---|---|---|---|
 | `POST /api/job-extractions` | `sourceUrl` | 200, 추출 후보·출처·누락 항목·사용자 확인 필요 여부 | 주소 형식 오류, 미지원 사이트, 외부 접근/분석 실패 |
 | `POST /api/applications` | 아래 등록 정보 | 201, `Location: /api/applications/{id}`, 저장한 상세 | 필수 입력/마감 형식 오류, 미인증, 저장 실패 |
-| `GET /api/applications` | 제출 상태·페이지·크기 | 200, 본인 지원 요약과 페이지 정보 | 잘못된 필터/페이지, 미인증 |
+| `GET /api/applications` | 제출 상태·정렬·마감 필터·페이지·크기. 상세는 [지원 목록 계약](application-list-contract.md) | 200, 본인 지원 요약과 페이지 정보 | 잘못된 필터/정렬/페이지, 미인증 |
 | `GET /api/applications/{id}` | 서버 발급 지원 ID | 200, 본인 지원 상세·수정 버전 | 미인증, 미존재/타인/휴지통 대상 |
 
 ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내부 소유자는 UUID이며 외부 로그인 식별자를 직접 소유자로 쓰지 않는다. 물리 PK/FK와 신뢰된 계정 매핑을 구현했고 목록·상세의 소유 범위와 휴지통 제외를 서버에서 검사한다.
 
-목록의 `items`는 `id`, `companyName`, `postingTitle`, `deadline`, `submissionStatus`, nullable `submittedOn`, `revision`, `createdAt`, `updatedAt` 요약이다. `sourceUrl`, `jobDescription`, `qualifications`, `memo`, nullable `submittedPosting`은 상세 조회와 저장/제출 확인 응답에서 제공한다. 목록에 본문을 반복 전송해 프록시 응답 제한을 초과하지 않도록 분리했다. 현재 JPA 목록 쿼리는 전체 엔티티를 읽으며 DB projection 최적화는 후속이다.
+목록의 `items`는 `id`, `companyName`, `postingTitle`, `deadline`, `submissionStatus`, nullable `submittedOn`, `revision`, `createdAt`, `updatedAt` 요약이다. `sourceUrl`, `jobDescription`, `qualifications`, `memo`, nullable `submittedPosting`은 상세 조회와 저장/제출 확인 응답에서 제공한다. 목록에 본문을 반복 전송해 프록시 응답 제한을 초과하지 않도록 분리했다. 목록은 영속성 어댑터에서 JDBC 요약 projection을 사용하며 본문 컬럼을 읽지 않는다. 상세·저장은 기존 JPA를 유지한다.
 
 ## 사람인 최초 지원 범위 (2026-12-19)
 
@@ -88,7 +88,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 ## 4. 조회·오류·재시도
 
-- 현재 목록은 `page=0`, `size=20`, 최대100이며 생성 시각 내림차순·ID 오름차순의 안정적 순서다. 응답은 `{items,page,size,totalElements,totalPages}`다. 백엔드는 선택적 `submissionStatus=PREPARING|SUBMITTED`를 지원한다. 마감 가까운 순·상시/미확인/이미 마감의 우선순위와 필터 UI는 후속으로 남긴다.
+- 목록은 `page=0`, `size=20`, 최대100이며 응답은 `{items,page,size,totalElements,totalPages}`다. 기존 API 호환을 위해 쿼리 생략 기본값은 `submissionStatus=ALL`, `sort=NEWEST`, `deadline=ALL`이고, NEWEST는 생성 시각 내림차순·ID 오름차순이다. `/applications` 화면 기본값은 `PREPARING`·`DEADLINE`·`ALL`·`page=0`이다. API와 화면 기본값이 다른 이유는 기존 호출을 유지하면서 준비 중 공고를 마감 가까운 순으로 보여 주기 위해서다. 마감 정렬·필터·한국 시간 그룹은 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다.
 - 미인증은 401, 입력 오류는 400, 미존재/타인/휴지통의 일반 상세 조회는 404를 제안한다. 조회 실패를 빈 목록이나 성공 응답으로 바꾸지 않는다.
 - 오류 응답은 상태·안정적인 오류 코드·안내 문구·필드 오류를 공유하고 내부 예외·SQL·자격 증명을 노출하지 않는다. 구체적인 Problem Details 사용/추가 필드 형식은 공통 오류 계약에서 고정한다.
 - 저장 응답 유실은 미저장을 뜻하지 않는다. UI는 연속 클릭을 막고 같은 입력의 재시도에 requestId를 유지한다. `(owner_id,request_id)`와 불변 fingerprint로 재시도를 판별한다. 동일 입력은 같은 지원 ID와 현재 상세를201로 반환하고 다른 입력은409 `REQUEST_CONFLICT`다. 변경 후 현재 값을 반환하며 과거 응답 전체를 복제한 저장소는 두지 않는다. 별도 URL 유일성은 없다. 키는 지원 행에 보존하고 자동 TTL은 없으며 영구 삭제 후 재전송 정책은 삭제 기능 구현 시 정한다.
@@ -108,7 +108,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
-3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API, 마감 정렬·필터는 후속이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
+3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API는 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
 4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
@@ -159,3 +159,13 @@ fork 본문은 `{requestId}`다. 같은 지원의 CONFIRMED 원본에서 고정 
 복사는 확정본의 저장된 답변만 대상으로 한다. 문항별 복사와 전체 복사를 제공하며, 전체 텍스트는 순서대로 `문항 문구\n답변`이고 문항 사이는 빈 줄이다. 클립보드는 클릭 시에만 쓰고 성공 후에 완료를 표시한다. 실패하면 읽기 전용 텍스트를 선택해 직접 복사할 수 있게 한다. 작성 중 답변과 미저장 값은 복사 대상에서 제외한다. 확정본 수정은 fork로 새 초안을 만든다.
 
 제출본 POST는 `documentVersionId`/`fileId`/`letterVersionId` 중 정확히 하나를 받는다. `letterVersionId`는 `kind=COVER_LETTER`이며 같은 소유자/지원의 CONFIRMED 버전만 허용한다. 기존 SUBMITTED 조건·역할별 1개·요청 키/지문·재시도·기존 참조 교체 거부는 유지한다. 응답 `SubmittedDocumentView`에 `letterVersionId`를 추가한다. 확정본이면 `documentId`/`documentVersionId`/`versionNo`/`documentTitle`/`file`은 모두 null이고 `letterVersionId`는 UUID다. 파일형은 기존 필드를 유지하고 `letterVersionId`는 null이다. GET 목록은 두 형식을 모두 반환한다. 제출 확인 이후 확정본을 명시적으로 선택하고 실제 사용 확인을 체크한 경우에만 연결한다. 제출본 보관은 지원 상태와 당시 공고를 유지한다. 제출본 documents 백엔드는 이 출처 확장을 반영했고, 화면/BFF도 연결하고 실제 PG/보안 필터 결합 검증을 통과했다. 실제 브라우저 조작은 미검증이다.
+
+## F01/F02 지원 목록 정렬·필터 (2026-12-21)
+
+상세 규칙은 [지원 목록 계약](application-list-contract.md)을 따른다. 기존 V1~V11을 재사용하며 새 테이블·컬럼·의존성은 없다. 목록 응답은 기존 요약만 유지하고 본문을 추가하지 않는다. 백엔드와 프론트를 구현·통합하고 실행 검증했다. 상세 결과는 인수인계를 따른다. 검증 범위는 인수인계에 구분한다.
+
+`GET /api/applications`는 기존 `page`/`size`에 `submissionStatus` ALL|PREPARING|SUBMITTED, `sort` NEWEST|DEADLINE, `deadline` ALL|TODAY|SOON|CLOSED|OPEN|UNKNOWN을 추가한다. 생략 시 API 기본값은 ALL/NEWEST/ALL이다. 기존 `PREPARING`/`SUBMITTED` 호출도 유지한다. 각 쿼리는 한 번만 허용하고, 빈 값·잘못된 값·알 수 없는 키·중복 키는 400이다. BFF와 백엔드가 모두 검증하며 사용자 입력을 SQL 문자열에 결합하지 않는다.
+
+시각은 서버 Clock에서 요청마다 한 번 캡처하고 Asia/Seoul로 계산한다. DATE는 해당 날짜 전체를 유효하게 보고 다음 날 00:00부터 마감됨이다. DATE_TIME은 `closesAt` instant에 도달하면 마감됨이며 다른 offset도 같은 순간으로 처리한다. TODAY는 아직 마감되지 않은 한국 날짜 오늘의 DATE/DATE_TIME, SOON은 아직 마감되지 않은 한국 날짜 D-1~D-3, CLOSED는 날짜/시각이 지난 DATE/DATE_TIME, OPEN과 UNKNOWN은 각각 kind가 같은 행이다. 상태 필터와 마감 필터는 AND다. 필터·정렬·페이지·총개수는 DB에서 계산한다.
+
+DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인 UNKNOWN, 이미 마감된 날짜/시각이다. 유효한 마감은 실제 종료 기준 오름차순이며 DATE의 정렬 기준은 다음 날 00:00 한국 시각이다. 이미 마감된 그룹은 최근 마감 우선이다. 동률은 `createdAt` DESC/`id` ASC다. 마감 경과만으로 PREPARING/SUBMITTED를 바꾸지 않는다. `/applications` 기본 화면은 PREPARING/DEADLINE/ALL/page=0이며, 조건은 URL에 보존한다.

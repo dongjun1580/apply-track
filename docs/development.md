@@ -60,7 +60,7 @@ docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 ./scripts/check-foundation.ps1
 ```
 
-빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비·기본 문서 선택·직접 작성 초안 저장/조회를 포함한다. V1~V11은 Flyway로 적용하고 `ddl-auto=validate`를 사용한다. 확정·fork·제출본 확정본 연결도 실제 PG/보안 필터 통합 테스트에서 검증한다.
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비·기본 문서 선택·직접 작성 초안 저장/조회를 포함한다. V1~V11은 Flyway로 적용하고 `ddl-auto=validate`를 사용한다. 확정·fork·제출본 확정본 연결도 실제 PG/보안 필터 통합 테스트에서 검증한다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며 기존 V1~V11을 재사용한다. 전역 정렬 뒤 페이지·개수 일치, 한국 시간 마감 경계, 화면 URL/쿼리·프록시 허용 목록 검증은 통합 담당이 수행하며 아직 대기 중이다.
 
 백엔드는 기동 시 빌드한 JAR을 컨테이너 내부 `/tmp/apply-track-runtime.jar`로 복사해 실행한다. 검증의 bootJar가 공유 workspace 산출물을 다시 써도 실행 중인 Boot loader가 읽는 파일은 바뀌지 않는다. 소스 변경 반영은 백엔드를 재기동한다. 임시 JAR은 제품 업로드 파일/DB 볼륨과 별개다.
 
@@ -116,9 +116,11 @@ PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후
 
 프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
 
-현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 문서 버전/제출본·PNG/JPEG 캡처·문항 직접 입력/확인·기본 문서 특정 버전 선택·직접 작성 초안 중간 저장을 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 자동 판독·문서 내용 추출·AI 생성·Gmail·운영 배포는 후속이다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정 계약](letter-confirmation-contract.md)과 V11을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 선택 JSON 중계는1MiB, 초안 JSON 중계는8MiB이며 다른 경로의 기존 제한은 유지한다. 백엔드는 기동 JAR을 `/tmp/apply-track-runtime.jar`로 복사해 실행하는 기존 격리를 유지한다. 이전 선택·초안 확장은 백엔드160건/bootJar, 프론트75건/lint/typecheck/build, HTTP90조건과 health/HTML 검사를 통과했다. 이 수치는 당시 결과이며 확정 확장의 최신 검증을 대신하지 않는다. 실제 Google·브라우저 검증은 미실행이며 자세한 결과는 [인수인계](project-context.md)에 기록한다. 이전 문항 준비 단계의 백엔드129건·프론트55건은 당시 결과다.
+현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 문서 버전/제출본·PNG/JPEG 캡처·문항 직접 입력/확인·기본 문서 특정 버전 선택·직접 작성 초안 중간 저장을 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 자동 판독·문서 내용 추출·AI 생성·Gmail·운영 배포는 후속이다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정 계약](letter-confirmation-contract.md)과 V11을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따른다. `/applications` 기본 화면은 준비 중·마감 가까운 순이고, API 생략 기본값은 기존 호환을 위해 전체·최신순이다. 마감 판정은 한국 시간이며 지난 날짜/시각·상시 채용·마감일 미확인을 구분한다. 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 선택 JSON 중계는1MiB, 초안 JSON 중계는8MiB이며 다른 경로의 기존 제한은 유지한다. 백엔드는 기동 JAR을 `/tmp/apply-track-runtime.jar`로 복사해 실행하는 기존 격리를 유지한다. 이전 선택·초안 확장은 백엔드160건/bootJar, 프론트75건/lint/typecheck/build, HTTP90조건과 health/HTML 검사를 통과했다. 이 수치는 당시 결과이며 확정 확장의 최신 검증을 대신하지 않는다. 실제 Google·브라우저 검증은 미실행이며 자세한 결과는 [인수인계](project-context.md)에 기록한다. 이전 문항 준비 단계의 백엔드129건·프론트55건은 당시 결과다.
 
 ## 5. 비공개 파일 보관
+
+지원 목록의 조건/경로 검사는 `py -3 scripts/check-application-list-http.py`로 실행한다. 잘못된 URL 안내·중복/빈/잘못된 쿼리·허용 목록과 미인증 처리를26조건으로 확인하며 로그인하거나 업무 데이터를 쓰지 않는다. 실제 PG의 상태/마감 필터·전역 정렬·페이지·개수는 ApplicationListPersistenceTests/ApplicationListHttpTests가 검증한다. 목록 확장 전체 결과는 백엔드197건/bootJar, 프론트96건/lint/typecheck/build, HTTP127조건/health/HTML 통과이며 실제 로그인 브라우저 조작은 미검증이다.
 
 `document-files` 볼륨을 백엔드의 `/var/lib/apply-track/files`에 연결한다. 원본 파일명 대신 서버 UUID를 저장 경로에 사용하며 웹 공개 정적 경로로 제공하지 않는다. 다운로드는 로그인한 소유자의 READY 파일만 attachment로 반환한다. DB에는 메타데이터와 버전/제출 참조만 보관한다. PostgreSQL과 파일 볼륨을 함께 유지해야 제출 서류를 복원할 수 있다.
 

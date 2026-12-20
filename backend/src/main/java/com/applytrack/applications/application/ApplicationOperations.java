@@ -10,5 +10,7 @@ public interface ApplicationOperations {
 
     ApplicationStore.Results list(UUID owner, int page, int size, String status);
 
+    ApplicationStore.Results list(UUID owner, ApplicationListQuery query);
+
     ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, Long revision);
 }

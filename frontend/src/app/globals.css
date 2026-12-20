@@ -19,6 +19,11 @@ h2 { margin-top: 0; font-size: 18px; }
 input, textarea, select, button { max-width: 100%; font: inherit; }
 button, input, select { min-height: 44px; }
 .nav-links, .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.list-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+.list-filters label { display: flex; flex-direction: column; gap: 4px; }
+.deadline-today { color: #b42318; font-weight: 700; }
+.deadline-soon { color: #b54708; }
+.deadline-closed, .deadline-unknown { color: #5b6662; }
 .nav-links a, .actions button { min-height: 44px; }
 label { display: inline-block; margin-bottom: 4px; }
 :focus-visible { outline: 3px solid #21604d; outline-offset: 3px; }

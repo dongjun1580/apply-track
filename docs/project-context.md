@@ -6,6 +6,16 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F01/F02 지원 목록 마감 정렬·필터 완료 (2026-12-21)
+
+- 통합 브랜치 `feature/application-list-filters`, base=`feature/letter-confirmation`. [목록 계약](application-list-contract.md)에 기존 ‘준비 중 마감 가까운 순/지원 완료 별도 조회’를 구현했다. 화면 기본값은 PREPARING/DEADLINE/ALL/page0, API 생략 기본값은 기존 호환을 위해 ALL/NEWEST/ALL이다. 전체·준비 중·지원 완료, 오늘/내일~D-3/마감됨/상시/미확인 필터, 최근 등록/마감 순을 제공한다. URL에 필터·정렬·페이지를 보존하고 조건 변경 시 page0으로 돌아간다.
+- 서버 Clock 시각을 요청마다 한 번 캡처해 Asia/Seoul로 판정한다. DATE는 해당 날짜 전체 유효/다음 날부터 마감됨, DATE_TIME은 해당 instant에 마감됨이다. DEADLINE은 유효 마감→상시→미확인→이미 마감 순이고, 동률은 생성 시각 DESC/id ASC로 고정한다. 소유자/휴지통·상태/마감 필터와 정렬·페이지·개수는 DB에서 처리한다. 목록은 요약 컬럼만 JDBC projection하며 생성·상세·제출 확인의 JPA는 유지한다. V1~V11을 그대로 사용하며 새 스키마/의존성은 없다.
+- 오늘 마감은 빨강·굵게, D-1~D-3은 주황과 문구, 지난 날짜/시각은 마감됨으로 표시한다. 목록·상세가 같은 표시 함수를 사용하며 날짜만 있는 공고에 임의 시각을 넣지 않는다.60초/focus·visible 복귀 시 목록을 갱신하고 이전 조건의 응답은 abort/세대로 무시한다. 잘못된 URL은 안내/초기화, 조회 실패는 오류/재시도로 구분한다. 지원 상태·공고/초안/제출본을 변경하지 않는다.
+- Cursor3담당: `H:/apply-track-list-api`/`feature/list-filter-api`(API/DB/테스트), `H:/apply-track-list-ui`/`feature/list-filter-ui`(Grok 화면/BFF/테스트), `H:/apply-track-list-docs`/`docs/list-filters`(문서 초안). UI 담당에 긴 선행0 정수 쿼리 호환과 URL/새로고침 흐름 후속 리뷰를 맡겼다. 루트는 계약·diff 검토·빈 테스트 클래스 제거·통합·HTTP 검사·최종 기록과 Git을 담당했다. 모든 Cursor CLI는 종료됐다. 최종 수정은 통합 브랜치를 기준으로 한다.
+- 검증: 백엔드197건(실패/오류/스킵0)/bootJar, 프론트96건/lint/typecheck/프로덕션 build 통과. 실제 PostgreSQL에서 시간 동일 경계·offset 일치·KST 자정·모든 마감 종류·소유자/휴지통·상태 AND 필터·전역 페이지/개수·동률·요약 본문 제외를 검증했다. HTTP 목록26+초안/확정35+준비16+문서23+기존27=127조건과 health/HTML 통과. 초기 lint의 테스트 URLSearchParams import 누락은 node:url import로 보완했다.
+- 테스트는 자체 fixture만 정리했으며 기본 DB 관련13개 테이블 모두0, Flyway V1~V11 success다. backend/frontend/db 모두 중단하고 볼륨/worktree를 보존했다. 실행 중 검사/CLI 없음. main 병합·배포는 하지 않았다. 실제 Google·사람인·로그인 브라우저의 필터 이동/자동 갱신/클립보드 조작은 미검증이며 문항 판독·문서 추출·AI 생성도 미연결이다.
+- 다음 키 없는 작업 후보는 지원 내용 일반 수정·휴지통/복구 계약과 구현이다. 당시 초안/확정본/실제 제출 스냅샷 보존을 먼저 연결해야 한다. 키 준비 시 Google 실제 로그인 브라우저 흐름과 사람인 실호출, 추출·판독·맞춤 생성 어댑터를 별도로 진행한다. Gmail, 고급 편집기·자동 제출(B01/B02)은 후속으로 유지한다.
+
 ### F07/F08 자기소개서 확정·복사·실제 제출본 연결 완료 (2026-12-21)
 
 - 통합 브랜치 `feature/letter-confirmation`, base=`feature/preparation-sources`, [초안 PR #10](https://github.com/dongjun1580/apply-track/pull/10). [확정·복사·제출본 계약](letter-confirmation-contract.md)과 V11을 추가했다. 답변 전체 저장과 CONFIRMED/확정 시각/revision 증가를 원자 처리하며, 확정본은 직접 변경하지 않는다. 수정은 당시 공고/문항/입력/답변을 모두 복사한 새 DRAFT(fork, parentLetterId)로 이어진다. 확정·복사·제출본 연결은 지원 상태/준비 revision을 바꾸지 않는다.

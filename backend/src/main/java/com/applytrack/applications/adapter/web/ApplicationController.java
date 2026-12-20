@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,12 +44,8 @@ public class ApplicationController {
     }
 
     @GetMapping
-    public ApplicationStore.Results list(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String submissionStatus
-    ) {
-        return store.list(user.requireUserId(), page, size, submissionStatus);
+    public ApplicationStore.Results list(HttpServletRequest request) {
+        return store.list(user.requireUserId(), ApplicationListQueryParser.parse(request));
     }
 
     @PostMapping("/{id}/submission")
