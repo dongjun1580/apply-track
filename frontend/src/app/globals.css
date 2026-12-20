@@ -7,7 +7,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-.shell { max-width: 960px; margin: 0 auto; padding: 80px 24px; }
+.shell { max-width: 960px; margin: 0 auto; padding: 80px 24px; overflow-wrap: anywhere; }
 .brand { color: #21604d; font-size: 14px; font-weight: 700; letter-spacing: .14em; }
 h1 { margin: 24px 0; font-size: clamp(36px, 6vw, 64px); line-height: 1.2; letter-spacing: -.04em; }
 .intro { color: #52615e; line-height: 1.8; }
@@ -16,3 +16,9 @@ h2 { margin-top: 0; font-size: 18px; }
 .ready { color: #21604d; font-weight: 700; }
 .unavailable { color: #a42b2b; font-weight: 700; }
 .note { color: #5b6662; font-size: 14px; line-height: 1.7; }
+input, textarea, select, button { max-width: 100%; font: inherit; }
+button, input, select { min-height: 44px; }
+:focus-visible { outline: 3px solid #21604d; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .shell { padding: 32px 16px; }
+}

@@ -1,34 +1,37 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T01:47:00Z
-- Work item: F01/auth
-- Branch: feature/application-storage
+- Updated (UTC): 2026-12-20T02:04:21Z
+- Work item: auth/UX
+- Branch: chore/google-login-readiness
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: b6d5f8e
+- Existing commit before this checkpoint: 9e71bfc
 
 ## Progress
 
-지원저장/계정연결기능마무리. Cursor별도worktree backend요약구현+직접frontend병렬통합. 초안PR4 생성,목록본문응답문제해결.
+Google로그인설정가이드·준비검사구현. Grok4.7UX검토후로그인상태확인/실패표시/로그인이탈경고/저장안내/모바일보완.
 
 ## Validation
 
-백엔드58건/실패오류0+bootJar,긴본문20건목록256KiB미만및상세보존. 프론트10건+lint/typecheck/build. 실제HTTP20조건+health통과. 기본DB테스트행0,3컨테이너exited.
+프론트12건+lint/typecheck/build통과. preflight누락exit2·가상설정redirect성공exit0·불일치exit1확인. 실제Google로그인미검증.
 
 ## Running commands / sessions
 
-None
+테스트명령없음.기본3서비스기동,임시OAuth검사컨테이너종료제거.
 
 ## Blockers
 
-실제Google/사람인설정없음. 실제브라우저조작미검증. DB목록projection/수정제출휴지통API/문서Gmail후속.
+로컬GoogleClientID/Secret없음.사용자발급여부답변대기.
 
 ## Next action
 
-최신인수인계와PR4참조. GoogleOAuth설정후실제로그인/저장흐름검증. 독립후속기능은계약정리후병렬분담.
+사용자가Google웹OAuth발급후.env설정. 준비검사→실제브라우저로그인/저장흐름검증
 
 ## Changes before this checkpoint write
 
--  M docs/api-contract.md
--  M docs/development-workflow.md
--  M docs/development.md
--  M docs/project-context.md
+-  M docs/checkpoints/integration.md
+-  M frontend/src/app/applications/new/posting-review.tsx
+-  M frontend/src/app/globals.css
+- ?? docs/google-login-local.md
+- ?? frontend/src/lib/login-readiness.ts
+- ?? frontend/tests/login-readiness.test.mjs
+- ?? scripts/check-google-login.ps1
