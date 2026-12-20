@@ -1,18 +1,18 @@
 # Checkpoint: applications
 
-- Updated (UTC): 2026-12-20T20:18:16Z
-- Work item: F01/F02 목록 조회 필터·정렬
-- Branch: feature/application-list-filters
-- Worktree: H:/apply-track
-- Existing commit before this checkpoint: ebbc531
+- Updated (UTC): 2026-12-20T20:45:50Z
+- Work item: F02 화면·BFF 중간 스냅샷
+- Branch: feature/application-management-ui
+- Worktree: H:/apply-track-management-ui
+- Existing commit before this checkpoint: 57de3b4
 
 ## Progress
 
-지원 내용/상태는 변경하지 않는 목록 읽기 확장. API기본ALL/NEWEST, UI기본PREPARING/DEADLINE. Clock단일시각·KST 필터와 DB정렬/개수/페이지, 요약 projection. 프론트 URL조건과 재시도/갱신·마감 표시 연결. 최종은 feature/application-list-filters 기준.
+화면 편집/휴지통/복구와 후속 정규화·시각·요청 scope 리뷰를 저장했다. 통합 검증과 이후 수정의 기준은 H:/apply-track의 feature/application-edit-trash이다.
 
 ## Validation
 
-통합 backend197/frontend96/build/HTTP127조건 통과. 실제 PG의 마감 경계/offset/휴지통/소유자/전역페이지를 확인. 기본 DB13테이블0, 서비스중단. 실제 브라우저 조작 미검증.
+담당 worktree에서 검사 미실행. 통합 담당이 backend/frontend/HTTP 검사를 수행 중이며 최종 결과는 통합 브랜치 인수인계를 따른다.
 
 ## Running commands / sessions
 
@@ -24,13 +24,8 @@ None
 
 ## Next action
 
-일반 수정·휴지통/복구와 기존 공고/초안/확정본/제출본 보존 계약부터 정리.
+후속 개발은 통합 브랜치 기준. 원본 브랜치는 중간 스냅샷이다.
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/api-contract.md
--  M docs/checkpoints/integration.md
--  M docs/development.md
--  M docs/implementation-map.md
--  M docs/project-context.md
+-  M docs/checkpoints/applications.md
