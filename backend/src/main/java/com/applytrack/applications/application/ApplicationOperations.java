@@ -13,4 +13,12 @@ public interface ApplicationOperations {
     ApplicationStore.Results list(UUID owner, ApplicationListQuery query);
 
     ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, Long revision);
+
+    ApplicationView edit(UUID owner, UUID id, ApplicationEditInput input);
+
+    void trash(UUID owner, UUID id, long revision);
+
+    ApplicationView restore(UUID owner, UUID id, long revision);
+
+    ApplicationStore.TrashResults listTrash(UUID owner, ApplicationTrashQuery query);
 }
