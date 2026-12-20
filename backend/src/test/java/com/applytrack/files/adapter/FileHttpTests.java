@@ -202,6 +202,75 @@ class FileHttpTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mediaType")
                         .value("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+        mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "capture.png", "image/png", FileFixtures.pngSignatureOnly()))
+                        .param("requestId", UUID.randomUUID().toString())
+                        .with(owner).with(csrf()))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE"))
+                .andExpect(jsonPath("$.detail").value("PDF, DOCX, PNG 또는 JPEG 파일만 올릴 수 있습니다."));
+        mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "capture.jpg", "image/jpeg", FileFixtures.png()))
+                        .param("requestId", UUID.randomUUID().toString())
+                        .with(owner).with(csrf()))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE"));
+    }
+
+    @Test
+    void uploadAndDownloadPngAndJpegExactBytes() throws Exception {
+        var owner = linkedUser();
+        var other = linkedUser();
+        byte[] png = FileFixtures.png();
+        var uploaded = mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "문항.png", "application/octet-stream", png))
+                        .param("requestId", UUID.randomUUID().toString())
+                        .with(owner).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.originalName").value("문항.png"))
+                .andExpect(jsonPath("$.mediaType").value("image/png"))
+                .andExpect(jsonPath("$.size").value(png.length))
+                .andExpect(jsonPath("$.storageKey").doesNotExist())
+                .andReturn().getResponse();
+        String pngId = JsonMapper.builder().build().readTree(uploaded.getContentAsString()).path("id").asText();
+        assertDownloadedExact(owner, pngId, png, "image/png");
+        mvc.perform(get("/api/files/" + pngId).with(other)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
+        mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "문항.png", "image/png", png))
+                        .param("requestId", UUID.randomUUID().toString())
+                        .with(owner))
+                .andExpect(status().isForbidden());
+
+        byte[] jpeg = FileFixtures.jpeg();
+        var jpegUploaded = mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "문항.jpeg", "text/plain", jpeg))
+                        .param("requestId", UUID.randomUUID().toString())
+                        .with(owner).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.originalName").value("문항.jpeg"))
+                .andExpect(jsonPath("$.mediaType").value("image/jpeg"))
+                .andExpect(jsonPath("$.size").value(jpeg.length))
+                .andReturn().getResponse();
+        String jpegId = JsonMapper.builder().build().readTree(jpegUploaded.getContentAsString()).path("id").asText();
+        assertDownloadedExact(owner, jpegId, jpeg, "image/jpeg");
+    }
+
+    private void assertDownloadedExact(
+            RequestPostProcessor user, String id, byte[] expected, String mediaType) throws Exception {
+        var download = mvc.perform(get("/api/files/" + id).with(user))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("Content-Type", mediaType))
+                .andExpect(header().longValue("Content-Length", expected.length))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("filename*=UTF-8''")))
+                .andReturn();
+        if (download.getRequest().isAsyncStarted()) {
+            download = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(download))
+                    .andExpect(status().isOk()).andReturn();
+        }
+        assertThat(download.getResponse().getContentAsByteArray()).isEqualTo(expected);
     }
 
     private RequestPostProcessor linkedUser() {

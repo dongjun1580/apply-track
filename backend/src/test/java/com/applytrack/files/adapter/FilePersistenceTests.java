@@ -73,6 +73,21 @@ class FilePersistenceTests {
                 .isInstanceOf(FileFailure.class);
     }
 
+    @Test
+    void readyImageMediaTypesCanBeStoredWhenSchemaAllowsThem() {
+        UUID owner = owner();
+        StoredFile png = store.reserve(owner, UUID.randomUUID(), "capture.png", UUID.randomUUID().toString());
+        var readyPng = store.markReady(owner, png.id(), "image/png", 24,
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        assertThat(readyPng.mediaType()).isEqualTo("image/png");
+
+        StoredFile jpeg = store.reserve(owner, UUID.randomUUID(), "capture.jpeg", UUID.randomUUID().toString());
+        var readyJpeg = store.markReady(owner, jpeg.id(), "image/jpeg", 32,
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        assertThat(readyJpeg.mediaType()).isEqualTo("image/jpeg");
+        assertThat(readyJpeg.originalName()).isEqualTo("capture.jpeg");
+    }
+
     private UUID owner() {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into app_user(id) values(?)", id);
