@@ -24,6 +24,8 @@ export function validateSelectedFile(file: LocalFile | null | undefined): string
   const pdf = name.endsWith(".pdf");
   const docx = name.endsWith(".docx");
   if (!pdf && !docx) return "PDF 또는 DOCX 파일만 올릴 수 있습니다.";
+  // Some browsers report Word files as generic binary/ZIP; the server inspects actual bytes.
+  if (!file.type || file.type === "application/octet-stream" || (docx && file.type === "application/zip")) return null;
   if (file.type && file.type !== PDF_MIME && file.type !== DOCX_MIME) {
     return "PDF 또는 DOCX 파일만 올릴 수 있습니다.";
   }

@@ -10,6 +10,7 @@ import {
 import { addVersionPayload, createDocumentPayload, normalizeTitle } from "@/lib/document-request";
 import { FILE_ACCEPT, nextUploadAttempt, validateSelectedFile, type UploadAttempt } from "@/lib/file-selection";
 import { uploadBrowserFile } from "@/lib/upload-file";
+import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 
 function FileFacts({ file, versionNo }: { file: FileInfo; versionNo?: number }) {
   const href = fileDownloadPath(file.id);
@@ -21,6 +22,9 @@ function FileFacts({ file, versionNo }: { file: FileInfo; versionNo?: number }) 
 }
 
 export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
+  const [login, setLogin] = useState<LoginReadiness | null>(null);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [authReload, setAuthReload] = useState(0);
   const [items, setItems] = useState<DocumentView[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -39,6 +43,26 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
   const createAttempt = useRef<{ body: string; id: string } | null>(null);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setLogin(null); setAuthFailed(false);
+    async function check() {
+      try {
+        const [config, session] = await Promise.all([
+          fetch("/api/auth/status", { signal: abort.signal, cache: "no-store" }),
+          fetch("/api/auth/session", { signal: abort.signal, cache: "no-store" }),
+        ]);
+        if (!config.ok) throw new Error("로그인 상태 확인 실패");
+        const state = loginReadiness(await config.json(), session.status, session.ok ? await session.json() : null);
+        if (!abort.signal.aborted) setLogin(state);
+      } catch {
+        if (!abort.signal.aborted) setAuthFailed(true);
+      }
+    }
+    void check();
+    return () => abort.abort();
+  }, [authReload]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -85,6 +109,10 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
   async function createDocument(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (login?.kind !== "signed-in") {
+      setFailed(true); setMessage("로그인 상태를 확인한 뒤 서류를 저장해 주세요. 선택한 내용은 유지됩니다.");
+      return;
+    }
     const invalidFile = validateSelectedFile(file);
     const normalized = normalizeTitle(title);
     if (invalidFile || !file) {
@@ -152,7 +180,17 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
   }
 
   return <>
-    <p><a href={loginUrl}>Google 계정으로 로그인</a></p>
+    <section aria-label="로그인 상태">
+      <p role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
+        : !login ? "로그인 상태를 확인하는 중입니다."
+        : login.kind === "signed-in" ? `${login.displayName}님으로 로그인했습니다.`
+        : login.googleConfigured ? "기본 서류를 저장하려면 먼저 로그인해 주세요."
+        : "Google 로그인이 아직 준비 중입니다. 준비 후 서류를 저장할 수 있습니다."}</p>
+      {authFailed && <button type="button" onClick={() => setAuthReload(value => value + 1)}>로그인 상태 다시 확인</button>}
+      {login?.kind === "signed-out" && login.googleConfigured && <p><a href={loginUrl} onClick={event => {
+        if ((file || title.trim()) && !window.confirm("로그인 페이지로 이동하면 선택한 파일과 작성 내용이 사라집니다. 이동할까요?")) event.preventDefault();
+      }}>Google 계정으로 로그인</a></p>}
+    </section>
     <form onSubmit={createDocument} className="status-card" aria-labelledby="new-document-heading">
       <h2 id="new-document-heading">기본 서류 등록</h2>
       <p>PDF 또는 DOCX, 파일당 10MB까지 올릴 수 있습니다. 파일을 올린 뒤 이력서 또는 자기소개서와 표시 이름을 저장합니다.</p>
@@ -178,7 +216,7 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
         <input id="document-title" value={title} maxLength={200} disabled={busy} style={{ width: "100%" }}
           onChange={event => { setTitle(event.target.value); createAttempt.current = null; setFailed(false); setMessage(""); }} />
       </p>
-      <button type="submit" disabled={busy}>{busy ? "저장 중" : "기본 서류 저장"}</button>
+      <button type="submit" disabled={busy || login?.kind !== "signed-in"}>{busy ? "저장 중" : "기본 서류 저장"}</button>
       <p role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
     </form>
 

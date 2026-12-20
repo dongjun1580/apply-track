@@ -17,6 +17,8 @@ const uploaded = {
 test("accepts PDF and DOCX within 10MiB and exposes matching accept attributes", () => {
   assert.equal(validateSelectedFile(pdf), null);
   assert.equal(validateSelectedFile(docx), null);
+  assert.equal(validateSelectedFile({ ...docx, type: "application/octet-stream" }), null);
+  assert.equal(validateSelectedFile({ ...docx, type: "application/zip" }), null);
   assert.match(FILE_ACCEPT, /\.pdf/);
   assert.match(FILE_ACCEPT, /\.docx/);
   assert.match(FILE_ACCEPT, /application\/pdf/);
