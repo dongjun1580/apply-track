@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.*;
         var items=mapper.readTree(json).path("items");
         assertThat(items.size()).isEqualTo(20);
         for(var item:items){
-            assertThat(item.properties().stream().map(Map.Entry::getKey).toList()).containsExactlyInAnyOrder("id","companyName","postingTitle","deadline","submissionStatus","revision","createdAt","updatedAt");
+            assertThat(item.properties().stream().map(Map.Entry::getKey).toList()).containsExactlyInAnyOrder("id","companyName","postingTitle","deadline","submissionStatus","submittedOn","revision","createdAt","updatedAt");
         }
         for(var entry:saved.entrySet()){
             var detail=store.detail(owner,entry.getKey());

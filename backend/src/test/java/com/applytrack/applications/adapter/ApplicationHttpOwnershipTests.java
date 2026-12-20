@@ -3,6 +3,8 @@ package com.applytrack.applications.adapter;
 import com.applytrack.auth.adapter.web.LinkedOidcUser;
 import com.applytrack.auth.application.port.in.LinkExternalIdentity;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +77,90 @@ class ApplicationHttpOwnershipTests {
                 """.formatted(request, title);
     }
 
+    private String register(RequestPostProcessor user) throws Exception {
+        String saved = mvc.perform(post("/api/applications").with(user).with(csrf())
+                .contentType("application/json").content(input(UUID.randomUUID(), "Engineer")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonMapper.builder().build().readTree(saved).path("id").asText();
+    }
+
+    private String submission(LocalDate date, long revision) {
+        return "{\"submittedOn\":\"" + date + "\",\"revision\":" + revision + "}";
+    }
+
+    @Test
+    void actualSubmissionIsExplicitAndIdempotentAndRetainsItsPosting() throws Exception {
+        var user = linkedUser();
+        String id = register(user);
+        String path = "/api/applications/" + id + "/submission";
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        var response = mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today, 0))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.submittedOn").value(today.toString()))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.submittedPosting.postingTitle").value("Engineer"))
+                .andReturn().getResponse().getContentAsString();
+        String updatedAt = JsonMapper.builder().build().readTree(response).path("updatedAt").asText();
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today, 0))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.updatedAt").value(updatedAt));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today.minusDays(1), 1))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SUBMISSION_CONFLICT"));
+        jdbc.update("update job_application set posting_title=?, revision=revision+1 where id=?", "Current edit", UUID.fromString(id));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today, 0))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.postingTitle").value("Current edit"))
+                .andExpect(jsonPath("$.submittedPosting.postingTitle").value("Engineer"));
+        mvc.perform(get("/api/applications").with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].submittedOn").value(today.toString()))
+                .andExpect(jsonPath("$.items[0].submittedPosting").doesNotExist());
+    }
+
+    @Test
+    void confirmingSubmissionChecksAuthenticationOwnershipCsrfAndTrash() throws Exception {
+        var user = linkedUser();
+        var other = linkedUser();
+        String id = register(user);
+        String path = "/api/applications/" + id + "/submission";
+        String body = submission(LocalDate.now(ZoneId.of("Asia/Seoul")), 0);
+        mvc.perform(post(path).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(path).with(user).contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).with(other).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isNotFound());
+        jdbc.update("update job_application set trashed_at=current_timestamp where id=?", UUID.fromString(id));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void invalidOrStaleConfirmationDoesNotChangeTheDraft() throws Exception {
+        var user = linkedUser();
+        String id = register(user);
+        String path = "/api/applications/" + id + "/submission";
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today, 5))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REVISION_CONFLICT"));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(submission(today.plusDays(1), 0))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SUBMISSION"));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content("{\"submittedOn\":\"" + today + "\"}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SUBMISSION"));
+        mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content("{\"submittedOn\":\"not-a-date\",\"revision\":0}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SUBMISSION"));
+        mvc.perform(get("/api/applications/" + id).with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionStatus").value("PREPARING"))
+                .andExpect(jsonPath("$.revision").value(0));
+    }
+
     @Test
     void anonymousRequestsCannotReadOrSavePrivateApplications() throws Exception {
         mvc.perform(get("/api/applications")).andExpect(status().isUnauthorized());
@@ -95,13 +181,17 @@ class ApplicationHttpOwnershipTests {
         assertThat(first.getHeader("Location")).isEqualTo("/api/applications/" + id);
         mvc.perform(get("/api/applications/" + id).with(firstUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.postingTitle").value("Engineer"))
-                .andExpect(jsonPath("$.jobDescription").value("Test job description"));
+                .andExpect(jsonPath("$.jobDescription").value("Test job description"))
+                .andExpect(jsonPath("$.submittedOn").value((Object) null))
+                .andExpect(jsonPath("$.submittedPosting").value((Object) null));
         mvc.perform(get("/api/applications").with(firstUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].jobDescription").doesNotExist())
                 .andExpect(jsonPath("$.items[0].qualifications").doesNotExist())
                 .andExpect(jsonPath("$.items[0].memo").doesNotExist())
-                .andExpect(jsonPath("$.items[0].sourceUrl").doesNotExist());
+                .andExpect(jsonPath("$.items[0].sourceUrl").doesNotExist())
+                .andExpect(jsonPath("$.items[0].submittedPosting").doesNotExist())
+                .andExpect(jsonPath("$.items[0].submittedOn").value((Object) null));
         mvc.perform(get("/api/applications/" + id).with(otherUser)).andExpect(status().isNotFound());
         mvc.perform(get("/api/applications").with(otherUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));

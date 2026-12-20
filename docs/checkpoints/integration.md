@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T02:05:52Z
-- Work item: auth/UX
-- Branch: chore/google-login-readiness
+- Updated (UTC): 2026-12-20T02:25:38Z
+- Work item: F02
+- Branch: feature/submission-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 164e411
+- Existing commit before this checkpoint: 1693158
 
 ## Progress
 
-Google로그인준비·GrokUX검토와적용완료. 초안PR5. 실제연결은사용자OAuth발급/로컬설정대기.
+실제제출확인 API/UI·낙관적잠금·당시공고고정 구현완료. 초안PR6. 계정외부설정과문서파일은후속.
 
 ## Validation
 
-프론트12건+lint/typecheck/build,PS문법/preflight3분기,기존health/HTML통과. 실제Google·브라우저조작미검증.
+backend72건/실패오류0+bootJar,frontend18건+lint/typecheck/build. runtimeHTTP27조건+health/HTML. V1~V4success,기본DB3테이블테스트행0. 3컨테이너중지.
 
 ## Running commands / sessions
 
@@ -20,14 +20,14 @@ None
 
 ## Blockers
 
-GOOGLE_CLIENT_ID/SECRET없음. 발급여부사용자응답대기. 비밀값은로컬.env만.
+Google실로그인/사람인키/브라우저조작미검증. 실제제출파일보관미구현.
 
 ## Next action
 
-docs/google-login-local.md에따라설정후준비검사와실제로그인/저장/로그아웃검증
+F07/F08 파일형식·크기·보관정책좁힌후기본파일/제출본보관병렬진행. Google설정준비시실로그인검증.
 
 ## Changes before this checkpoint write
 
--  M docs/authentication.md
--  M docs/development.md
+-  M docs/api-contract.md
+-  M docs/implementation-map.md
 -  M docs/project-context.md

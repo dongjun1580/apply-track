@@ -29,6 +29,32 @@ public final class JobApplication {
         return new JobApplication(id, ownerId, companyName, postingTitle, deadline);
     }
 
+    public static JobApplication restore(
+            UUID id,
+            UUID ownerId,
+            String companyName,
+            String postingTitle,
+            Deadline deadline,
+            SubmissionStatus submissionStatus,
+            LocalDate submittedOn,
+            Instant trashedAt
+    ) {
+        var application = new JobApplication(id, ownerId, companyName, postingTitle, deadline);
+        Objects.requireNonNull(submissionStatus, "Submission status is required");
+        if (submissionStatus == SubmissionStatus.PREPARING) {
+            if (submittedOn != null) {
+                throw new IllegalArgumentException("A preparing application cannot have a submission date");
+            }
+        } else if (submittedOn == null) {
+            throw new IllegalArgumentException("A submitted application requires a submission date");
+        } else {
+            application.submissionStatus = SubmissionStatus.SUBMITTED;
+            application.submittedOn = submittedOn;
+        }
+        application.trashedAt = trashedAt;
+        return application;
+    }
+
     public void confirmSubmission(LocalDate submittedOn) {
         Objects.requireNonNull(submittedOn, "Submission date is required");
         if (isTrashed()) {

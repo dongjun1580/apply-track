@@ -6,6 +6,17 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+- 최신 작업 브랜치는 `feature/submission-confirmation`, base는 `chore/google-login-readiness`다. [초안 PR #6](https://github.com/dongjun1580/apply-track/pull/6)에 실제 제출 확인 API/화면·당시 공고 보존을 저장했다. main 병합·배포는 하지 않았다.
+- F02 구현: 상세에서 제출일(Asia/Seoul 오늘 이하)과 실제 제출 체크를 확인한 뒤 POST `/api/applications/{id}/submission`으로 지원 완료를 기록한다. 실제 채용 사이트 전송이나 서류 파일 보관은 수행하지 않는다. 서버 성공 응답 검증 전에는 화면 상태를 바꾸지 않는다. 실패하면 날짜/체크를 유지하고409는 명시적 최신 정보 재조회로 처리한다.
+- 최초 제출은 현재 revision과 같아야 하고 상태·지원일·`submitted_*`5개 컬럼을 한 트랜잭션으로 기록한다. `@Version Long revision`이 신규0/첫 확인1을 관리한다. 같은 날짜 재시도는 오래된 revision이어도 변경 없이 현재 결과를 반환하고, 다른 날짜409/오래된 준비 중 revision409/잘못된 입력400을 구별한다. 미래 제출일은 거부한다. 실패한 잠금 트랜잭션 밖 재조회로 같은/다른 날짜 경합을 처리한다.
+- V4는 기존 `job_application`에 당시 공고 컬럼과 일관성 CHECK만 추가했다. 새 테이블은 없고 기존 snapshot 없는 SUBMITTED 행은 현재 값으로 채우지 않는다. 목록은 `submittedOn`만 추가하고 당시 본문은 상세 `submittedPosting`으로만 보낸다. 실제 제출 파일 연결·제출일 정정·일반 수정/휴지통 API는 후속이다.
+- 병렬 실행: `H:/apply-track-submission-api`/`feature/submission-api`의 Cursor 기본 모델과 `H:/apply-track-submission-ui`/`feature/submission-ui`의 Grok4.7이 각 코드를 작성했다. 루트가 계약/V4/HTTP 검증을 맡고 코드 검토·commit/push·cherry-pick·실행 검증을 수행했다. 불필요한 폼 re-export를 제거하고 입력 오류 응답 코드/클라이언트 성공 확인/큰 응답 회귀 검사를 보완했다. 원시 CLI 결과는 무시된 `.local`에만 있다.
+- 검증 완료: 백엔드72건/실패·오류0 및 bootJar 성공. PG 제출 확인10건에 같은/다른 날짜 동시 요청·고정 공고·legacy·revision·미래 날짜를 포함하고, 웹 필터/컨트롤러에서는 인증·CSRF·타인/휴지통404·중복/충돌·잘못된 JSON을 검사했다. 프론트18건과 lint/typecheck/프로덕션build 성공. 최초 테스트1건의 Docker BACKEND_URL 기대값 차이는 테스트 환경을 격리해 보완했다.
+- 최신 서비스3개healthy 후 실제 HTTP27조건과 기존 health/HTML 검사를 통과했다. runtime 검사는 미인증/CSRF/경로 제한을 포함하며 로그인한 전환은 테스트 principal+실제 DB로 검증했다. 실제 Google 로그인·브라우저 조작·사람인 실호출은 미검증이다. V1~V4 모두 success이고 기본 DB의 테스트 행은 모두 정리됐다. 검증 후3컨테이너를 중지하고 볼륨/worktree를 유지한다.
+- 다음 독립 구현 후보는 기본 이력서/자기소개서 파일 등록·재사용과 지원별 실제 제출 서류 보관(F07/F08)이다. 파일 형식·크기·보관 정책을 먼저 좁힌 뒤 저장/검증·API·화면을 병렬 분담한다. Google ID/Secret은 여전히 없어 [로컬 연결 가이드](google-login-local.md)에 따른 사용자 설정이 준비되면 실제 로그인/저장/제출 확인/로그아웃 검증도 병행한다. 제안인 고급 편집기·자동 제출은 B01/B02로 유지한다.
+
+### 이전 완료 단계 (참고)
+
 - 최신 후속 브랜치는 `chore/google-login-readiness`, base는 `feature/application-storage`다. [초안 PR #5](https://github.com/dongjun1580/apply-track/pull/5)에 OAuth 로컬 설정 가이드·준비 검사와 로그인 UX 보완을 저장했다. main 병합·배포는 하지 않았다.
 - 실제 연결의 차단 요인: 로컬 `.env`에는 Google Client ID/Secret이 없다. 사용자에게 웹 클라이언트 발급 여부를 질문했으며 아직 답변/설정을 받지 않았다. Google Cloud 로그인 계정 접근이나 실제 OAuth client 생성은 하지 않았다. 사용자가 [로컬 연결 가이드](google-login-local.md)에 따라 본인 계정에서 발급한 값을 `.env`로 공급해야 한다. 비밀값은 채팅/공개 저장소로 받지 않는다.
 - `scripts/check-google-login.ps1` 추가: 프론트의 설정 상태, 백엔드의 Google authorization redirect, 예상 callback·code flow·openid/email/profile·state 존재를 검사한다. 비밀값/state/전체 인증 주소를 출력하거나 redirect를 따라가지 않는다. 미설정 exit2, 가상 client 설정의 임시 서버 정상 redirect exit0·잘못된 callback exit1을 확인했다. 실제 Google 로그인 성공을 뜻하지 않는다. 임시 서버는 종료·제거했다.
