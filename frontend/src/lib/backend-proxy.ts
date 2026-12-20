@@ -3,13 +3,28 @@ import "server-only";
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
+function documentPathAllowed(path: string, method: string): boolean {
+  if (path === "/api/documents" || /^\/api\/documents\?page=\d+&size=\d+$/.test(path)) {
+    return method === "GET" || (method === "POST" && path === "/api/documents");
+  }
+  if (new RegExp(`^/api/documents/${uuid}$`).test(path)) return method === "GET" || method === "DELETE";
+  if (new RegExp(`^/api/documents/${uuid}/versions$`).test(path)) return method === "GET" || method === "POST";
+  if (new RegExp(`^/api/documents/${uuid}/versions\\?page=\\d+&size=\\d+$`).test(path)) return method === "GET";
+  return false;
+}
+
 export async function proxyBackend(request: Request, path: string) {
   const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
+  const submittedDocumentsPath = new RegExp(`^/api/applications/${uuid}/submitted-documents$`).test(path);
+  const documentPath = documentPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
-  if (!paths.has(path) && !applicationPath && !submissionPath) return new Response(null, { status: 404 });
+  if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
+  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath) {
+    return new Response(null, { status: 404 });
+  }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
-  if (request.method === "POST" && request.headers.get("origin") !== expectedOrigin) {
+  if ((request.method === "POST" || request.method === "DELETE") && request.headers.get("origin") !== expectedOrigin) {
     return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
   }
   try {
@@ -19,7 +34,7 @@ export async function proxyBackend(request: Request, path: string) {
       if (value) headers.set(name, value);
     }
     let body: string | undefined;
-    const largePayload = applicationPath || submissionPath;
+    const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath;
     if (request.method === "POST") {
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();
