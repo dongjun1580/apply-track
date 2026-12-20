@@ -41,6 +41,14 @@ final class DocumentErrorResponses {
             status = 409;
             code = "SUBMITTED_DOCUMENT_EXISTS";
             detail = "이 지원에는 같은 종류의 제출 서류가 이미 보관되어 있습니다.";
+        } else if (error instanceof DocumentFailure.MissingLetter) {
+            status = 404;
+            code = "LETTER_NOT_FOUND";
+            detail = "자기소개서를 찾지 못했습니다.";
+        } else if (error instanceof DocumentFailure.LetterNotConfirmed) {
+            status = 409;
+            code = "LETTER_NOT_CONFIRMED";
+            detail = "확정된 자기소개서만 제출 서류로 보관할 수 있습니다.";
         } else {
             status = 400;
             code = "INVALID_DOCUMENT";

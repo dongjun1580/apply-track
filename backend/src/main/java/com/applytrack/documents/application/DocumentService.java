@@ -79,6 +79,9 @@ public final class DocumentService implements DocumentOperations {
             throw new DocumentFailure.Invalid();
         }
         store.listSubmitted(owner, applicationId);
+        if (input.usesLetterVersion()) {
+            return submittedView(store.submitLetterVersion(owner, applicationId, input));
+        }
         if (input.usesExistingVersion()) {
             var version = store.ownedVersion(owner, input.documentVersionId());
             if (!version.documentKind().equals(input.kind())) {
@@ -131,6 +134,20 @@ public final class DocumentService implements DocumentOperations {
     }
 
     private SubmittedDocumentView submittedView(StoredSubmitted submitted) {
+        if (submitted.letterVersionId() != null) {
+            return new SubmittedDocumentView(
+                    submitted.id(),
+                    submitted.applicationId(),
+                    submitted.kind(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    submitted.createdAt(),
+                    submitted.letterVersionId()
+            );
+        }
         return new SubmittedDocumentView(
                 submitted.id(),
                 submitted.applicationId(),
@@ -140,7 +157,8 @@ public final class DocumentService implements DocumentOperations {
                 submitted.versionNo(),
                 submitted.documentTitle(),
                 files.requireReady(submitted.ownerId(), submitted.fileId()),
-                submitted.createdAt()
+                submitted.createdAt(),
+                null
         );
     }
 

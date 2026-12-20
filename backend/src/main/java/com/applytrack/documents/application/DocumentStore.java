@@ -27,5 +27,7 @@ public interface DocumentStore {
 
     StoredSubmitted submitDirectFile(UUID owner, UUID applicationId, SubmitDocumentInput input, String hiddenTitle);
 
+    StoredSubmitted submitLetterVersion(UUID owner, UUID applicationId, SubmitDocumentInput input);
+
     Optional<StoredSubmitted> findSubmittedByRequest(UUID owner, UUID requestId);
 }

@@ -159,11 +159,11 @@ public class JdbcDocumentStore implements DocumentStore {
         requireOwnedActiveApplication(owner, applicationId, false);
         return jdbc.query("""
                 select s.id, s.application_id, s.owner_id, s.kind, s.document_id, s.document_version_id,
-                       s.request_id, s.request_fingerprint, s.created_at,
+                       s.letter_version_id, s.request_id, s.request_fingerprint, s.created_at,
                        v.version_no, v.file_asset_id, d.title
                 from submitted_document s
-                join document_version v on v.id = s.document_version_id
-                join document d on d.id = s.document_id
+                left join document_version v on v.id = s.document_version_id
+                left join document d on d.id = s.document_id
                 where s.application_id = ? and s.owner_id = ?
                 order by s.kind, s.created_at, s.id
                 """, this::mapSubmitted, applicationId, owner);
@@ -177,14 +177,18 @@ public class JdbcDocumentStore implements DocumentStore {
         return submit(owner, applicationId, input, hiddenTitle);
     }
 
+    public StoredSubmitted submitLetterVersion(UUID owner, UUID applicationId, SubmitDocumentInput input) {
+        return submit(owner, applicationId, input, null);
+    }
+
     public Optional<StoredSubmitted> findSubmittedByRequest(UUID owner, UUID requestId) {
         var rows = jdbc.query("""
                 select s.id, s.application_id, s.owner_id, s.kind, s.document_id, s.document_version_id,
-                       s.request_id, s.request_fingerprint, s.created_at,
+                       s.letter_version_id, s.request_id, s.request_fingerprint, s.created_at,
                        v.version_no, v.file_asset_id, d.title
                 from submitted_document s
-                join document_version v on v.id = s.document_version_id
-                join document d on d.id = s.document_id
+                left join document_version v on v.id = s.document_version_id
+                left join document d on d.id = s.document_id
                 where s.owner_id = ? and s.request_id = ?
                 """, this::mapSubmitted, owner, requestId);
         return rows.stream().findFirst();
@@ -294,9 +298,13 @@ public class JdbcDocumentStore implements DocumentStore {
         if (submittedKindExists(owner, applicationId, input.kind())) {
             throw new DocumentFailure.SubmittedDocumentExists();
         }
-        UUID documentId;
-        UUID versionId;
-        if (input.usesExistingVersion()) {
+        UUID documentId = null;
+        UUID versionId = null;
+        UUID letterVersionId = null;
+        if (input.usesLetterVersion()) {
+            requireConfirmedCoverLetter(owner, applicationId, input.letterVersionId());
+            letterVersionId = input.letterVersionId();
+        } else if (input.usesExistingVersion()) {
             var version = ownedVersion(owner, input.documentVersionId());
             if (!version.documentKind().equals(input.kind())) {
                 throw new DocumentFailure.Invalid();
@@ -326,11 +334,26 @@ public class JdbcDocumentStore implements DocumentStore {
         var createdAt = nowMicros();
         jdbc.update("""
                 insert into submitted_document(
-                    id, application_id, owner_id, kind, document_id, document_version_id, request_id, request_fingerprint, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, submittedId, applicationId, owner, input.kind(), documentId, versionId,
+                    id, application_id, owner_id, kind, document_id, document_version_id, letter_version_id,
+                    request_id, request_fingerprint, created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, submittedId, applicationId, owner, input.kind(), documentId, versionId, letterVersionId,
                 input.requestId(), input.fingerprint(applicationId), createdAt);
         return findSubmittedByRequest(owner, input.requestId()).orElseThrow();
+    }
+
+    private void requireConfirmedCoverLetter(UUID owner, UUID applicationId, UUID letterVersionId) {
+        var rows = jdbc.query("""
+                select status
+                from letter_version
+                where id = ? and owner_id = ? and application_id = ?
+                """, (row, index) -> row.getString("status"), letterVersionId, owner, applicationId);
+        if (rows.isEmpty()) {
+            throw new DocumentFailure.MissingLetter();
+        }
+        if (!"CONFIRMED".equals(rows.getFirst())) {
+            throw new DocumentFailure.LetterNotConfirmed();
+        }
     }
 
     private StoredSubmitted replaySubmitted(StoredSubmitted existing, UUID applicationId, SubmitDocumentInput input) {
@@ -468,12 +491,13 @@ public class JdbcDocumentStore implements DocumentStore {
                 row.getString("kind"),
                 row.getObject("document_id", UUID.class),
                 row.getObject("document_version_id", UUID.class),
-                row.getInt("version_no"),
+                row.getObject("version_no", Integer.class),
                 row.getString("title"),
                 row.getObject("file_asset_id", UUID.class),
                 row.getObject("request_id", UUID.class),
                 row.getString("request_fingerprint"),
-                row.getObject("created_at", OffsetDateTime.class)
+                row.getObject("created_at", OffsetDateTime.class),
+                row.getObject("letter_version_id", UUID.class)
         );
     }
 
