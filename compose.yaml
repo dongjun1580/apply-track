@@ -30,11 +30,13 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/login/oauth2/code/google}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      FILE_STORAGE_ROOT: /var/lib/apply-track/files
     ports:
       - '127.0.0.1:${BACKEND_PORT:-8080}:8080'
     volumes:
       - ./backend:/workspace
       - gradle-cache:/root/.gradle
+      - document-files:/var/lib/apply-track/files
     depends_on:
       db:
         condition: service_healthy
@@ -78,3 +80,4 @@ volumes:
   gradle-cache:
   frontend-dependencies:
   npm-cache:
+  document-files:
