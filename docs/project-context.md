@@ -8,7 +8,7 @@
 
 ### F07/F08 자기소개서 확정·복사·실제 제출본 연결 완료 (2026-12-21)
 
-- 통합 브랜치 `feature/letter-confirmation`, base=`feature/preparation-sources`. [확정·복사·제출본 계약](letter-confirmation-contract.md)과 V11을 추가했다. 답변 전체 저장과 CONFIRMED/확정 시각/revision 증가를 원자 처리하며, 확정본은 직접 변경하지 않는다. 수정은 당시 공고/문항/입력/답변을 모두 복사한 새 DRAFT(fork, parentLetterId)로 이어진다. 확정·복사·제출본 연결은 지원 상태/준비 revision을 바꾸지 않는다.
+- 통합 브랜치 `feature/letter-confirmation`, base=`feature/preparation-sources`, [초안 PR #10](https://github.com/dongjun1580/apply-track/pull/10). [확정·복사·제출본 계약](letter-confirmation-contract.md)과 V11을 추가했다. 답변 전체 저장과 CONFIRMED/확정 시각/revision 증가를 원자 처리하며, 확정본은 직접 변경하지 않는다. 수정은 당시 공고/문항/입력/답변을 모두 복사한 새 DRAFT(fork, parentLetterId)로 이어진다. 확정·복사·제출본 연결은 지원 상태/준비 revision을 바꾸지 않는다.
 - 확정 전 답변 검토와 실제 사이트 제한 확인을 각각 받는다. 앱 문자 수는 Unicode code point, 공백 제외는 계약의 White_Space 집합이다. 알려진 CHARACTERS/공백 기준에서 초과하면 확정을 거부하고, 중간 저장은 허용한다. 사이트 바이트 인코딩은 미확정이므로 UTF-8은 참고값만 표시하며 BYTES/UNKNOWN을 자동 통과로 표시하지 않는다. 해당 사이트의 실제 계산 기준은 사용자가 확인해야 한다.
 - 확정된 저장 답변만 문항별/전체 클립보드 복사하고, 클립보드 실패 시 읽기 전용 텍스트를 제공한다. 실제 브라우저 클립보드 동작은 미검증이다. 지원 완료 기록 뒤 실제 사용한 확정본을 별도로 선택/확인해 보관한다. 기존 submitted_document를 확장해 파일 버전/직접 파일/같은 지원의 확정 자기소개서 중 정확히 하나를 받으며, 역할별1개·교체 금지·재시도·소유권을 유지한다. 파일형 응답은 letterVersionId=null, 확정본형은 파일 관련 필드=null이다.
 - Cursor3담당: `H:/apply-track-confirm-api`/`feature/confirm-letter-api`(letters API/테스트), `H:/apply-track-submit-letter`/`feature/submitted-letter-api`(제출 출처/테스트), `H:/apply-track-confirm-ui`/`feature/confirm-letter-ui`(Grok 화면/BFF/테스트). 이후 같은 UI 담당에 생성/fork 재시도 리뷰를 추가 위임하고 `H:/apply-track-confirm-docs`/`docs/letter-confirmation`에6개 문서 초안을 맡겼다. 루트는 공통 계약/DDL·결합 테스트·diff 검토·통합·실행 검증과 최종 기록을 담당했다. 결과는 통합 브랜치를 기준으로 하며 모든 CLI는 종료됐다.
