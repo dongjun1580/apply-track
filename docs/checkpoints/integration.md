@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T20:08:13Z
-- Work item: F01/F02 지원 목록 마감 정렬·필터
+- Updated (UTC): 2026-12-20T20:13:07Z
+- Work item: F01/F02 목록 정렬·필터 통합
 - Branch: feature/application-list-filters
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 0378086
+- Existing commit before this checkpoint: 7880635
 
 ## Progress
 
-기존 합의(준비 중 마감 가까운 순/지원 완료 별도 조회)를 확인하고 feature/application-list-filters 분기. 공통 쿼리/URL/마감 계산 계약 저장 후 Cursor3담당 API·Grok UI·문서 초안 병렬 위임. 스키마/의존성 변경 없음.
+Cursor API와 문서 초안을 검토·통합했다. DB 요약 컬럼 projection, 동일 요청 시각/KST 필터, 전역 정렬·개수·페이지 구현. 프론트는 검토 후 정수 쿼리의 긴 선행0 호환 차이 보완을 Cursor에 재위임했다.
 
 ## Validation
 
-새 구현 미검증. 이전 기준 backend179/frontend82/HTTP101. 기본 화면 PREPARING/DEADLINE과 기존 API ALL/NEWEST 호환을 구분했다.
+새 백엔드 전체 test/bootJar 실행 중(40312). 화면/HTTP는 아직 미검증. 빈 테스트 클래스1개를 제거하고 API 정렬/필터 조건을 계약과 대조했다. 스키마/의존성 변경 없음.
 
 ## Running commands / sessions
 
-Cursor56521(API),16767(UI),31888(문서)
+backend40312, Cursor UI검토42261; DB healthy
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-결과 diff 검토·통합, 실제 PG 시간경계/전역페이지 및 Node/BFF 검사, HTTP/인수인계/PR 저장.
+UI 후속 결과 통합 후 frontend 검사와 HTTP 재검증, 문서 실제 결과 갱신.
 
 ## Changes before this checkpoint write
 
