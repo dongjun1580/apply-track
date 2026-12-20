@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T19:55:07Z
-- Work item: F07/F08 확정·복사·제출본 연결 통합 검증
+- Updated (UTC): 2026-12-20T19:57:28Z
+- Work item: F07/F08 확정·복사·제출본 연결 완료
 - Branch: feature/letter-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: f4c2cbf
+- Existing commit before this checkpoint: de709ef
 
 ## Progress
 
-Cursor letters/documents/frontend 구현과 UI 재시도 추가 검토·문서 초안을 리뷰해 통합했다. 원본/파생 생성 응답이 이후 CONFIRMED여도 같은 요청 결과로 처리하도록 보완했다.
+Cursor 병렬 구현·Grok UI 재시도 리뷰·문서 초안을 검토하고 통합했다. 확정본 불변/새 초안·원자 확정·클립보드 fallback·실제 제출 확정본 참조를 연결했다. 공통 계약/DDL·실DB 결합 검증과 최종 문서를 저장한다.
 
 ## Validation
 
-backend179 실패/오류/스킵0 및 bootJar; frontend82/lint/typecheck/build 통과. V10→V11 기존 초안/파일 보존/제약 검증 통과. 기본 DB V1~V11 success 및 관련13테이블0. HTTP 실행 검증 대기, 브라우저 클립보드/실제 Google/사람인 미검증.
+backend179 실패/오류/스킵0 및 bootJar; frontend82/lint/typecheck/build; HTTP101조건/health/HTML 통과. V10→V11 기존 초안/파일 보존/제약 확인 후 독립 스키마 롤백. 기본 DB V1~V11 success, 관련13테이블0. 실제 Google/사람인/브라우저 클립보드/AI는 미검증. 모든 CLI/검사 종료, compose3서비스 중단·볼륨 보존.
 
 ## Running commands / sessions
 
-compose up --wait session57551; Cursor/테스트는 모두 종료
+None
 
 ## Blockers
 
@@ -24,8 +24,16 @@ None
 
 ## Next action
 
-서비스 healthy 후 HTTP101조건/health 실행, 문서 최종 상태·PR·인수인계 저장.
+초안 PR 검토. 키 준비 시 추출·판독·맞춤 생성/실제 로그인 브라우저 검증; 키 없이 마감 정렬/필터·일반 수정/휴지통을 독립 진행 가능.
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M README.md
+-  M docs/api-contract.md
+-  M docs/architecture.md
+-  M docs/data-model.md
+-  M docs/development.md
+-  M docs/document-contract.md
+-  M docs/implementation-map.md
+-  M docs/letter-draft-contract.md
+-  M docs/project-context.md

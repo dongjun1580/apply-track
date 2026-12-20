@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트는 병렬 구현 중이고 검증 대기다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -109,7 +109,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
 3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API, 마감 정렬·필터는 후속이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
-4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트 구현과 검증은 대기다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
+4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
 
@@ -140,7 +140,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 ## F07/F08 자기소개서 확정·복사·제출본 연결 (2026-12-21)
 
-상세 입력·재시도·글자 수·클립보드·제출본 규칙은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따른다. 로그인·서버 소유자, 쓰기 CSRF/Origin, 초안 JSON 8MiB는 기존과 같다. 확정·fork·복사는 지원 제출 revision·준비 revision·지원 상태를 바꾸지 않으며 채용 사이트에 전송하지 않는다. 이 절의 letters 백엔드와 프론트는 병렬 구현 중이며 검증 대기다.
+상세 입력·재시도·글자 수·클립보드·제출본 규칙은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따른다. 로그인·서버 소유자, 쓰기 CSRF/Origin, 초안 JSON 8MiB는 기존과 같다. 확정·fork·복사는 지원 제출 revision·준비 revision·지원 상태를 바꾸지 않으며 채용 사이트에 전송하지 않는다. 이 절의 letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다.
 
 `LetterView`/`LetterSummary`는 기존 필드에 `status` DRAFT|CONFIRMED, `confirmedAt`(DRAFT는 null, CONFIRMED는 시각), `parentLetterId`(일반 초안은 null, 확정본에서 만든 초안은 원본 UUID)를 추가한다. 기존 공고·문항·입력 스냅샷은 유지한다.
 
@@ -158,4 +158,4 @@ fork 본문은 `{requestId}`다. 같은 지원의 CONFIRMED 원본에서 고정 
 
 복사는 확정본의 저장된 답변만 대상으로 한다. 문항별 복사와 전체 복사를 제공하며, 전체 텍스트는 순서대로 `문항 문구\n답변`이고 문항 사이는 빈 줄이다. 클립보드는 클릭 시에만 쓰고 성공 후에 완료를 표시한다. 실패하면 읽기 전용 텍스트를 선택해 직접 복사할 수 있게 한다. 작성 중 답변과 미저장 값은 복사 대상에서 제외한다. 확정본 수정은 fork로 새 초안을 만든다.
 
-제출본 POST는 `documentVersionId`/`fileId`/`letterVersionId` 중 정확히 하나를 받는다. `letterVersionId`는 `kind=COVER_LETTER`이며 같은 소유자/지원의 CONFIRMED 버전만 허용한다. 기존 SUBMITTED 조건·역할별 1개·요청 키/지문·재시도·기존 참조 교체 거부는 유지한다. 응답 `SubmittedDocumentView`에 `letterVersionId`를 추가한다. 확정본이면 `documentId`/`documentVersionId`/`versionNo`/`documentTitle`/`file`은 모두 null이고 `letterVersionId`는 UUID다. 파일형은 기존 필드를 유지하고 `letterVersionId`는 null이다. GET 목록은 두 형식을 모두 반환한다. 제출 확인 이후 확정본을 명시적으로 선택하고 실제 사용 확인을 체크한 경우에만 연결한다. 제출본 보관은 지원 상태와 당시 공고를 유지한다. 제출본 documents 백엔드는 이 출처 확장을 반영했고, 화면/BFF와 전체 결합 검증은 대기다.
+제출본 POST는 `documentVersionId`/`fileId`/`letterVersionId` 중 정확히 하나를 받는다. `letterVersionId`는 `kind=COVER_LETTER`이며 같은 소유자/지원의 CONFIRMED 버전만 허용한다. 기존 SUBMITTED 조건·역할별 1개·요청 키/지문·재시도·기존 참조 교체 거부는 유지한다. 응답 `SubmittedDocumentView`에 `letterVersionId`를 추가한다. 확정본이면 `documentId`/`documentVersionId`/`versionNo`/`documentTitle`/`file`은 모두 null이고 `letterVersionId`는 UUID다. 파일형은 기존 필드를 유지하고 `letterVersionId`는 null이다. GET 목록은 두 형식을 모두 반환한다. 제출 확인 이후 확정본을 명시적으로 선택하고 실제 사용 확인을 체크한 경우에만 연결한다. 제출본 보관은 지원 상태와 당시 공고를 유지한다. 제출본 documents 백엔드는 이 출처 확장을 반영했고, 화면/BFF도 연결하고 실제 PG/보안 필터 결합 검증을 통과했다. 실제 브라우저 조작은 미검증이다.
