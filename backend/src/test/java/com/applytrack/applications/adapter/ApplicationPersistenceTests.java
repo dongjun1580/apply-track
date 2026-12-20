@@ -32,6 +32,46 @@ import static org.assertj.core.api.Assertions.*;
         assertThat(store.list(owner,0,20,null).totalElements()).isEqualTo(1);
         assertThat(store.save(owner,input(UUID.randomUUID(),"Title")).id()).isNotEqualTo(first.id());
     }
+    static String korean(int index,String label,int length){
+        var prefix=label+index+" ";
+        return prefix+"지원공고본문".repeat(length).substring(0,length-prefix.length());
+    }
+    @Test void listReturnsBoundedSummariesWhileDetailKeepsFullText()throws Exception{
+        var owner=owner();
+        var saved=new LinkedHashMap<UUID,ApplicationInput>();
+        for(int i=0;i<20;i++){
+            var input=new ApplicationInput(UUID.randomUUID(),korean(i,"회사",200),korean(i,"공고",300),
+                "https://example.com/jobs?q="+"a".repeat(4000)+i,korean(i,"직무",19990),korean(i,"자격",19990),korean(i,"메모",9990),
+                com.applytrack.applications.domain.Deadline.onDate(java.time.LocalDate.of(2027,1,1).plusDays(i)));
+            saved.put(store.save(owner,input).id(),input);
+        }
+        var results=store.list(owner,0,20,null);
+        assertThat(results.totalElements()).isEqualTo(20);
+        assertThat(results.items()).extracting(ApplicationSummary::id).containsExactlyInAnyOrderElementsOf(saved.keySet());
+        for(var summary:results.items()){
+            var input=saved.get(summary.id());
+            assertThat(summary.companyName()).isEqualTo(input.companyName());
+            assertThat(summary.postingTitle()).isEqualTo(input.postingTitle());
+            assertThat(summary.deadline()).isEqualTo(input.deadline());
+            assertThat(summary.submissionStatus()).isEqualTo("PREPARING");
+        }
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        byte[] json=mapper.writeValueAsBytes(results);
+        assertThat(json.length).isLessThan(256*1024);
+        var items=mapper.readTree(json).path("items");
+        assertThat(items.size()).isEqualTo(20);
+        for(var item:items){
+            assertThat(item.properties().stream().map(Map.Entry::getKey).toList()).containsExactlyInAnyOrder("id","companyName","postingTitle","deadline","submissionStatus","revision","createdAt","updatedAt");
+        }
+        for(var entry:saved.entrySet()){
+            var detail=store.detail(owner,entry.getKey());
+            var input=entry.getValue();
+            assertThat(detail.sourceUrl()).isEqualTo(input.sourceUrl());
+            assertThat(detail.jobDescription()).isEqualTo(input.jobDescription()).hasSize(19990);
+            assertThat(detail.qualifications()).isEqualTo(input.qualifications()).hasSize(19990);
+            assertThat(detail.memo()).isEqualTo(input.memo()).hasSize(9990);
+        }
+    }
     @Test void concurrentRetriesCreateOneApplication()throws Exception{
         UUID owner=owner(),request=UUID.randomUUID();
         try(var executor=Executors.newFixedThreadPool(4)){
