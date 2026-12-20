@@ -1,0 +1,222 @@
+import { isUuid } from "./application-response.ts";
+import { isDocumentKind, isFileInfo, isPage, type DocumentKind, type FileInfo, type PageResult } from "./document-response.ts";
+import {
+  isLimitUnit, isSpacePolicy, MAX_LIMIT_VALUE, MAX_PROMPT_LENGTH, MAX_QUESTIONS,
+  type LimitUnit, type SpacePolicy,
+} from "./preparation-response.ts";
+
+export const MAX_ANSWER_LENGTH = 20000;
+export const MAX_LETTER_INPUTS = 2;
+export const MAX_LETTER_QUESTIONS = MAX_QUESTIONS;
+export const LETTER_JSON_BYTES = 8388608;
+
+export type LetterOrigin = "MANUAL";
+export type LetterStatus = "DRAFT";
+
+export type LetterPosting = {
+  companyName: string;
+  postingTitle: string;
+  sourceUrl: string | null;
+  jobDescription: string | null;
+  qualifications: string | null;
+};
+
+export type LetterInputView = {
+  kind: DocumentKind;
+  documentId: string;
+  documentVersionId: string;
+  versionNo: number;
+  documentTitle: string;
+  file: FileInfo;
+};
+
+export type LetterAnswerView = {
+  questionId: string;
+  position: number;
+  prompt: string;
+  limitValue: number | null;
+  limitUnit: LimitUnit;
+  spacePolicy: SpacePolicy;
+  text: string;
+};
+
+export type LetterView = {
+  id: string;
+  applicationId: string;
+  origin: LetterOrigin;
+  status: LetterStatus;
+  revision: number;
+  preparationRevision: number;
+  posting: LetterPosting;
+  inputs: LetterInputView[];
+  answers: LetterAnswerView[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LetterSummary = {
+  id: string;
+  applicationId: string;
+  origin: LetterOrigin;
+  status: LetterStatus;
+  revision: number;
+  preparationRevision: number;
+  questionCount: number;
+  inputCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const SUMMARY_BODY_KEYS = [
+  "posting", "inputs", "answers", "text", "prompt", "jobDescription", "qualifications", "companyName", "postingTitle",
+];
+
+function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && Number.isFinite(Date.parse(value));
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 0;
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 1;
+}
+
+function isDocumentTitle(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 200;
+}
+
+export function isLetterOrigin(value: unknown): value is LetterOrigin {
+  return value === "MANUAL";
+}
+
+export function isLetterStatus(value: unknown): value is LetterStatus {
+  return value === "DRAFT";
+}
+
+export function hasDisallowedAnswerControl(text: string): boolean {
+  for (const char of text) {
+    const code = char.charCodeAt(0);
+    if (code === 9 || code === 10 || code === 13) continue;
+    if (code < 32 || (code >= 127 && code <= 159)) return true;
+  }
+  return false;
+}
+
+export function isNormalizedAnswerText(value: unknown): value is string {
+  return typeof value === "string" && value.length <= MAX_ANSWER_LENGTH && !value.includes("\r")
+    && !hasDisallowedAnswerControl(value);
+}
+
+export function isLetterPosting(value: unknown): value is LetterPosting {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.companyName === "string" && item.companyName.length > 0
+    && typeof item.postingTitle === "string" && item.postingTitle.length > 0
+    && ["sourceUrl", "jobDescription", "qualifications"].every(key => item[key] === null || typeof item[key] === "string");
+}
+
+export function isLetterInputView(value: unknown): value is LetterInputView {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return isDocumentKind(item.kind) && isUuid(item.documentId) && isUuid(item.documentVersionId)
+    && isPositiveInt(item.versionNo) && isDocumentTitle(item.documentTitle) && isFileInfo(item.file);
+}
+
+export function isLetterAnswerView(value: unknown): value is LetterAnswerView {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  if (!isUuid(item.questionId) || !isPositiveInt(item.position) || typeof item.prompt !== "string") return false;
+  const prompt = item.prompt.trim();
+  if (prompt.length < 1 || prompt.length > MAX_PROMPT_LENGTH || item.prompt !== prompt) return false;
+  if (!isLimitUnit(item.limitUnit) || !isSpacePolicy(item.spacePolicy) || !isNormalizedAnswerText(item.text)) {
+    return false;
+  }
+  if (item.limitValue === null) return item.limitUnit === "UNKNOWN";
+  return isPositiveInt(item.limitValue) && item.limitValue <= MAX_LIMIT_VALUE && item.limitUnit !== "UNKNOWN";
+}
+
+function uniqueKinds(inputs: LetterInputView[]): boolean {
+  const kinds = new Set<string>();
+  const versionIds = new Set<string>();
+  for (const input of inputs) {
+    if (kinds.has(input.kind) || versionIds.has(input.documentVersionId)) return false;
+    kinds.add(input.kind);
+    versionIds.add(input.documentVersionId);
+  }
+  return true;
+}
+
+function uniqueAnswerIdsAndPositions(answers: LetterAnswerView[]): boolean {
+  const ids = new Set<string>();
+  const positions = new Set<number>();
+  for (const answer of answers) {
+    if (ids.has(answer.questionId) || positions.has(answer.position)) return false;
+    ids.add(answer.questionId);
+    positions.add(answer.position);
+  }
+  for (let position = 1; position <= answers.length; position += 1) {
+    if (!positions.has(position)) return false;
+  }
+  return true;
+}
+
+export function isLetterView(value: unknown, applicationId: string, letterId?: string): value is LetterView {
+  if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
+  const item = value as Record<string, unknown>;
+  if (!isUuid(item.id) || (letterId !== undefined && item.id !== letterId) || item.applicationId !== applicationId
+    || !isUuid(item.applicationId) || !isLetterOrigin(item.origin) || !isLetterStatus(item.status)
+    || !isNonNegativeInt(item.revision) || !isNonNegativeInt(item.preparationRevision)
+    || !isLetterPosting(item.posting) || !Array.isArray(item.inputs) || !Array.isArray(item.answers)
+    || !isTimestamp(item.createdAt) || !isTimestamp(item.updatedAt)) {
+    return false;
+  }
+  if (item.inputs.length > MAX_LETTER_INPUTS || item.answers.length < 1 || item.answers.length > MAX_LETTER_QUESTIONS) {
+    return false;
+  }
+  if (!item.inputs.every(isLetterInputView) || !item.answers.every(isLetterAnswerView)) return false;
+  return uniqueKinds(item.inputs as LetterInputView[]) && uniqueAnswerIdsAndPositions(item.answers as LetterAnswerView[]);
+}
+
+export function letterAnswersAreBlank(view: LetterView): boolean {
+  return view.answers.every(answer => answer.text === "");
+}
+
+function summaryHasBody(item: Record<string, unknown>): boolean {
+  return SUMMARY_BODY_KEYS.some(key => key in item);
+}
+
+export function isLetterSummary(value: unknown, applicationId: string): value is LetterSummary {
+  if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
+  const item = value as Record<string, unknown>;
+  if (summaryHasBody(item)) return false;
+  return isUuid(item.id) && item.applicationId === applicationId && isUuid(item.applicationId)
+    && isLetterOrigin(item.origin) && isLetterStatus(item.status)
+    && isNonNegativeInt(item.revision) && isNonNegativeInt(item.preparationRevision)
+    && isPositiveInt(item.questionCount) && item.questionCount <= MAX_LETTER_QUESTIONS
+    && isNonNegativeInt(item.inputCount) && item.inputCount <= MAX_LETTER_INPUTS
+    && isTimestamp(item.createdAt) && isTimestamp(item.updatedAt);
+}
+
+export function isLetterSummaryPage(value: unknown, applicationId: string): value is PageResult<LetterSummary> {
+  return isPage(value, item => isLetterSummary(item, applicationId));
+}
+
+export function letterDownloadPath(fileId: unknown): string | null {
+  return isUuid(fileId) ? `/api/files/${fileId}` : null;
+}
+
+export function answersMatchNormalized(
+  view: LetterView,
+  expected: { questionId: string; text: string }[],
+): boolean {
+  if (view.answers.length !== expected.length) return false;
+  const expectedById = new Map(expected.map(item => [item.questionId, item.text]));
+  if (expectedById.size !== expected.length) return false;
+  return view.answers.every(answer => expectedById.get(answer.questionId) === answer.text);
+}
+
+export function snapshotQuestionIds(view: LetterView): string[] {
+  return view.answers.map(answer => answer.questionId);
+}
