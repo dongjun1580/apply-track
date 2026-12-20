@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:27:14Z
+- Updated (UTC): 2026-12-20T15:33:14Z
 - Work item: F07
 - Branch: feature/preparation-sources
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: ec9e144
+- Existing commit before this checkpoint: 6b29525
 
 ## Progress
 
-feature/preparation-sources 분기. 문서선택/직접작성초안 계약과 V9/V10 및 공유SourceView/SelectedSourceQuery ec9e144 저장. Cursor3담당 source35557/letter17108/GrokUI8294 실행. AI미연결/직접작성DRAFT중간저장범위 명시.
+문서선택 API0910b8e/수동초안API 통합, GrokUI28aefa6 통합. Null선택결과를빈선택으로숨기는fallback 제거·테스트스텁 제거·생성응답유실키유지 보완. 프론트75건통과,테스트Buffer import누락lint보완후재검증중.
 
 ## Validation
 
-기존설계/DDL/공유포트 대조. 새기능 미검증.
+backend9772 전체실행중. frontend후속정적/빌드검사실행중. 새기능완료아님.
 
 ## Running commands / sessions
 
-Cursor35557/17108/8294
+backend9772,frontend lint/type/build
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-결합HTTP 테스트작성, 세담당결과검토/통합/실제DB 파일검증
+전체결과확인,실서비스신규24+기존HTTP검증,마이그레이션보존검사/PR/인수인계
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M frontend/tests/letter-request.test.mjs
