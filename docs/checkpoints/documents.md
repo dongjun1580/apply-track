@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-20T14:35:47Z
-- Work item: F07/F08
-- Branch: feature/document-library
+- Updated (UTC): 2026-12-20T15:15:21Z
+- Work item: F07
+- Branch: feature/preparation-questions
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 167c5ee
+- Existing commit before this checkpoint: dc98642
 
 ## Progress
 
-feature/document-library에 파일/문서/제출본 화면과 API 통합완료. PR#7초안. 기본파일 교체/숨김에도 실제제출 버전/바이너리 보존. 문항캡처/AI초안은 후속.
+문항캡처 PNG/JPG10MiB 사용자확정,캡처보관/문항직접입력/제한/확인/중간저장/숨김 구현 및 PR#8초안. 자동판독/AI미연결.
 
 ## Validation
 
-backend108/frontend38,bootJar,lint/typecheck/build,실제HTTP 문서23+기존27,health/HTML 성공. V1~V6 적용 및 V4행보존 확인. 실제Google/브라우저미검증.
+backend129/frontend55/bootJar/lint/typecheck/build,실제HTTP66+healthHTML 성공. 임시스키마V6→V8보존검증. 실제OAuth/브라우저미검증.
 
 ## Running commands / sessions
 
@@ -24,10 +24,8 @@ None
 
 ## Next action
 
-캡처 이미지 형식/크기·문항확인 계약 확정 후 파일/문항저장과 화면을 병렬분담
+기본문서버전선택API/저장과초안검토화면기반 병렬가능. 실제생성은공급자/키/입력계약결정후
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/document-contract.md
 -  M docs/project-context.md

@@ -1,16 +1,22 @@
 # 프로젝트 기준과 인수인계
 
-최종 갱신: 2026-12-20. 다음 대화에서는 루트 `AGENTS.md`와 이 문서를 먼저 읽는다. 작업 후 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
+최종 갱신: 2026-12-21. 다음 대화에서는 루트 `AGENTS.md`와 이 문서를 먼저 읽는다. 작업 후 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
 
-## 2026-12-20 최신 완료 상태 — 여기서 재개
+## 2026-12-21 최신 완료 상태 — 여기서 재개
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
-### F07 문항 캡처·직접 입력 구현 진행 중 (2026-12-20)
+### F07 문항 캡처·직접 입력/확인 구현 결과 (2026-12-21)
 
-- `feature/preparation-questions`를 `feature/document-library`에서 분기했다. [문항 준비 계약](preparation-contract.md)과 V7을 먼저 작성했다. `question_capture`/`question`은 기존 지원·파일을 참조하고, 독립 preparation_revision으로 지원 제출 revision과 분리한다. 아직 새 기능 검증 전이다.
-- `H:/apply-track-preparation-api`/`feature/preparation-api`의 Cursor가 준비 저장/API, `H:/apply-track-preparation-ui`/`feature/preparation-ui`의 Grok이 문항 편집/확인 화면·제한된 BFF를 구현 중이다. 통합 담당은 계약/DDL/결합 HTTP 검증을 맡는다. 자동 판독은 미연결이며 문항을 추출한 것처럼 표시하지 않는다.
-- 캡처 형식은 PNG/JPG10MiB 추천안과 WebP 추가안 중 사용자 답변을 기다리는 중이다. 이력서·자기소개서의 기존 PDF/DOCX 정책은 유지한다. 이미지 파일 허용 확장/마이그레이션은 아직 수행하지 않았다. 먼저 독립 문항 입력·저장·확인과 소유권/충돌 검사를 진행한다.
+- 통합 브랜치 `feature/preparation-questions`, base=`feature/document-library`, [초안 PR #8](https://github.com/dongjun1580/apply-track/pull/8). 마지막 코드 수정은 `dc98642`이며 이후 이번 인수인계 기록 커밋이 이어진다. main 병합·배포는 하지 않았다. 사용자 확정: PNG·JPG/JPEG, 이미지당 최대10MB(10MiB). 기본 이력서·자기소개서는 기존 PDF/DOCX 정책을 유지한다.
+- [문항 준비 계약](preparation-contract.md)과 V7/V8을 구현했다. `question_capture`/`question`은 기존 지원·파일을 참조하며 독립 preparation_revision과 지원 행 잠금으로 원자 저장한다. 지원 제출 JPA revision·상태·당시 공고·updatedAt은 준비 편집으로 바꾸지 않는다. 문항 고정 UUID/순서·제한 값/단위·공백 기준·개별 확인을 보존하고, 빠진 문항/캡처는 숨긴다. 같은 문항 PUT/캡처 요청 재시도는 중복 변경 없이 반환하며 이후 편집이 있으면409로 막는다. SUBMITTED는 읽기와 무해한 재시도만 허용한다.
+- 지원 상세의 준비 링크→캡처 보관→문항 직접 입력/순서/확인·중간 저장을 연결했다. 문항 수정 시 확인 체크를 해제하며 실패 시 입력을 유지하고 충돌 재조회는 사용자가 확인한 뒤 수행한다. 작성 중인 문항이 있으면 캡처 변경을 막아 조용한 덮어쓰기를 피한다. 준비 JSON은30문항·각5000자의 한글을 수용하도록1MiB로 제한한다. 자동 판독/AI 연결은 아직 없으며 이를 화면에 명시한다.
+- 파일 업로드는 PNG/JPEG 실제 헤더·종료 표식·디코딩 전 가로/세로30000픽셀·총40000000화소 제한·실제 ImageIO 픽셀 디코딩을 검사한다. 원본 바이트는 유지한다. 이미지 캡처를 기본 이력서/자기소개서로 등록하는 요청은 거부한다. 다운로드는 인증된 attachment/no-store/nosniff이며 공개 이미지 URL은 만들지 않는다. 사용자 선택 파일의 미리보기는 임시 object URL을 해제한다.
+- 병렬3담당: `H:/apply-track-preparation-api`/`feature/preparation-api`(Cursor 준비 API/저장), `H:/apply-track-preparation-ui`/`feature/preparation-ui`(Grok 화면/BFF), `H:/apply-track-capture-files`/`feature/capture-files`(Cursor 이미지 파일 검증). 루트는 공통 계약/DDL/결합 HTTP 검증과 검토·통합·수정·실행/commit/push를 수행했다. 원본 브랜치는 중간 스냅샷이며 최종 수정은 통합 브랜치에 있다. CLI 프로세스는 모두 종료됐다.
+- 최종 검증: 백엔드129건(실패·오류·스킵0)/bootJar 성공, 프론트55건/lint/typecheck/프로덕션build 성공. 실제 PostgreSQL·전용 임시 파일·보안 필터에서 PNG 업로드→캡처 연결→문항 저장→숨김→원본 바이트 다운로드, 종류/소유권/CSRF/상태·revision·동시성·잘린/과대 이미지 거부를 확인했다. 독립 임시 스키마의 V6 기존 지원/파일 메타데이터가 V7/V8 후 유지됨을 확인하고 트랜잭션 전체를 롤백했다. 기본 DB V1~V8은 모두 success다.
+- 런타임 준비16+기존 문서23+기존 지원/추출27조건(총66)과 health/HTML 검사 통과. 검증 중 두 문제를 실제 수정했다: PNG 디코더가 누락된 종료 부분을 허용해 PNG IEND/JPEG EOI 확인을 추가했고, 실행 중인 공유 JAR을 bootJar가 다시 써 Boot loader ZIP 오류가 나던 개발 기동을 컨테이너 `/tmp` 복사본 실행으로 변경했다. 서버 실행 중 bootJar 재생성 이후에도 health/API 정상 응답을 확인했다. 잘못된 캡처 revision은 BFF400으로 정합성을 맞췄으며 Docker/Windows 개발 캐시 반영을 위해 프론트를 재기동한 뒤 최종 런타임을 재검사했다.
+- 실제 Google 로그인·사람인 호출·브라우저 조작·자동 판독·AI 생성은 미검증/미연결이다. 합성 fixture는 각 테스트가 정리했고 기본 DB 사용자/지원/파일/문서/버전/제출 참조/캡처/문항은 모두0이다. 종료 시 backend/frontend/db는 모두 중지하고 볼륨/worktree를 유지했다. 실행 중 명령은 없다.
+- 다음은 준비에 사용할 기본 문서 버전 선택(PREPARATION_SOURCE)과 이후 생성 입력 고정/초안 검토 흐름을 연결하는 단계다. 기본 문서 선택 저장/API와 초안 검토 화면 기반을 독립 계약에 맞춰 병렬 분담할 수 있다. 실제 문항 판독·문서 내용 추출·맞춤 생성은 공급자/키와 검증 가능한 입력 계약을 정한 뒤 연결한다. Google 설정이 준비되면 실제 로그인/캡처/문항/문서/제출본 브라우저 검증을 별도로 수행한다. B01/B02 고급 편집기·자동 제출은 후속으로 유지한다.
 
 ### F07/F08 파일·문서 버전·제출본 보관 구현 결과 (2026-12-20)
 
