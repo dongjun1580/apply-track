@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T19:47:59Z
-- Work item: F07/F08 自己소개서 확정·복사·제출본 연결
+- Updated (UTC): 2026-12-20T19:50:20Z
+- Work item: F07/F08 자기소개서 확정·복사·제출본 연결
 - Branch: feature/letter-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 8bac2d9
+- Existing commit before this checkpoint: efa8c61
 
 ## Progress
 
-기존 인수인계/계약·개인 개발 지침 확인. feature/letter-confirmation 분기, 공통 확정/fork/제출 출처 계약과 V11 저장. 독립 worktree3개에 Cursor API/제출본/UI 구현을 병렬 위임. 앱 글자수 정의 및 바이트 인코딩 불명확 시 수동 사이트 확인을 계약에 명시.
+Cursor3담당 구현 진행 중. 루트는 확정→fork→지원 완료→확정본 연결의 실제 MockMvc/PG 결합 테스트와 HTTP 검사 확장을 저장했다. V11의 기존 초안/파일 참조 보존 및 배타 출처/확정 시각 제약을 독립 스키마에서 확인 후 롤백했다.
 
 ## Validation
 
-새 구현/마이그레이션은 아직 미검증. 기존 기준 backend160/frontend75/HTTP90. V11은 기존 DRAFT와 파일 제출 참조를 유지하도록 확장.
+V10→V11 합성 기존 데이터 보존/제약 검증 통과. 새 구현 테스트·빌드·HTTP는 아직 미실행.
 
 ## Running commands / sessions
 
-Cursor86623(letters),79542(documents),65609(frontend); DB 기동 중
+Cursor86623,79542,65609; DB healthy
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-Cursor 결과 리뷰·통합, 실DB 결합/기존데이터 보존 검증 후 테스트/빌드/HTTP 실행.
+담당 결과 검토/통합 후 컨테이너 검사, 인수인계와 PR 정리.
 
 ## Changes before this checkpoint write
 
