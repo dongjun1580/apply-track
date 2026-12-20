@@ -73,7 +73,7 @@ docker compose run --rm --no-deps backend sh ./gradlew test --tests 'com.applytr
 공고 응답과 프록시 회귀 테스트는 새 테스트 라이브러리 없이 Node 내장 테스트로 실행한다. `react-server` 조건은 서버 전용 모듈을 검증할 때 필요하다.
 
 ```powershell
-docker compose exec -T frontend node --experimental-strip-types --conditions=react-server --test tests/backend-proxy.test.mjs tests/extraction-response.test.mjs
+docker compose exec -T frontend sh -c 'node --experimental-strip-types --conditions=react-server --test tests/*.test.mjs'
 ```
 
 ```powershell

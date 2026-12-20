@@ -1,33 +1,34 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T01:40:58Z
-- Work item: F01
+- Updated (UTC): 2026-12-20T01:47:00Z
+- Work item: F01/auth
 - Branch: feature/application-storage
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 769be10
+- Existing commit before this checkpoint: b6d5f8e
 
 ## Progress
 
-목록요약 보완: CursorCLI 별도worktree에서backend구현중,메인에서frontend요약/상세검증분리완료.
+지원저장/계정연결기능마무리. Cursor별도worktree backend요약구현+직접frontend병렬통합. 초안PR4 생성,목록본문응답문제해결.
 
 ## Validation
 
-프론트10건통과·lint/typecheck통과,build진행. Cursor결과검토/백엔드검증전.
+백엔드58건/실패오류0+bootJar,긴본문20건목록256KiB미만및상세보존. 프론트10건+lint/typecheck/build. 실제HTTP20조건+health통과. 기본DB테스트행0,3컨테이너exited.
 
 ## Running commands / sessions
 
-CursorCLI71112,frontend검증59281. 3서비스기동.
+None
 
 ## Blockers
 
-실제Google/사람인설정미준비.
+실제Google/사람인설정없음. 실제브라우저조작미검증. DB목록projection/수정제출휴지통API/문서Gmail후속.
 
 ## Next action
 
-Cursor차이검토후backend테스트·본문최대20건응답크기검증,문서/PR정리
+최신인수인계와PR4참조. GoogleOAuth설정후실제로그인/저장흐름검증. 독립후속기능은계약정리후병렬분담.
 
 ## Changes before this checkpoint write
 
--  M frontend/src/app/applications/application-view.tsx
--  M frontend/src/lib/application-response.ts
--  M frontend/tests/application-response.test.mjs
+-  M docs/api-contract.md
+-  M docs/development-workflow.md
+-  M docs/development.md
+-  M docs/project-context.md
