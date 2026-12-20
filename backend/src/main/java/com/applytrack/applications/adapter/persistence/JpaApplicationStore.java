@@ -2,6 +2,7 @@ package com.applytrack.applications.adapter.persistence;
 
 import com.applytrack.applications.application.ApplicationFailure;
 import com.applytrack.applications.application.ApplicationInput;
+import com.applytrack.applications.application.ApplicationListQuery;
 import com.applytrack.applications.application.ApplicationStore;
 import com.applytrack.applications.application.ApplicationSummary;
 import com.applytrack.applications.application.ApplicationView;
@@ -9,6 +10,9 @@ import com.applytrack.applications.application.SubmittedPosting;
 import com.applytrack.applications.domain.Deadline;
 import com.applytrack.applications.domain.JobApplication;
 import jakarta.persistence.OptimisticLockException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -17,8 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -27,11 +30,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class JpaApplicationStore implements ApplicationStore {
     private final ApplicationRepository repository;
+    private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate insert;
     private final TransactionTemplate confirm;
 
-    public JpaApplicationStore(ApplicationRepository repository, PlatformTransactionManager manager) {
+    public JpaApplicationStore(
+            ApplicationRepository repository,
+            NamedParameterJdbcTemplate jdbc,
+            PlatformTransactionManager manager
+    ) {
         this.repository = repository;
+        this.jdbc = jdbc;
         insert = new TransactionTemplate(manager);
         insert.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         confirm = new TransactionTemplate(manager);
@@ -69,12 +78,20 @@ public class JpaApplicationStore implements ApplicationStore {
         if (page < 0 || size < 1 || size > 100 || status != null && !Set.of("PREPARING", "SUBMITTED").contains(status)) {
             throw new IllegalArgumentException("Invalid page or status");
         }
-        var paging = PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
-        var result = status == null
-                ? repository.findByOwnerIdAndTrashedAtIsNull(owner, paging)
-                : repository.findByOwnerIdAndTrashedAtIsNullAndSubmissionStatus(owner, status, paging);
-        return new Results(result.stream().map(JpaApplicationStore::summary).toList(), page, size,
-                result.getTotalElements(), result.getTotalPages());
+        var query = new ApplicationListQuery(page, size, status == null ? "ALL" : status, "NEWEST", "ALL");
+        return list(owner, query, Instant.EPOCH, LocalDate.EPOCH);
+    }
+
+    public Results list(UUID owner, ApplicationListQuery query, Instant now, LocalDate todayKst) {
+        if (query == null || now == null || todayKst == null) {
+            throw new IllegalArgumentException("Invalid list query");
+        }
+        var params = ApplicationListSql.params(owner, query, now, todayKst);
+        Long total = jdbc.queryForObject(ApplicationListSql.countSql(query), params, Long.class);
+        long totalElements = total == null ? 0 : total;
+        var items = jdbc.query(ApplicationListSql.pageSql(query), params, JpaApplicationStore::summaryRow);
+        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / query.size());
+        return new Results(items, query.page(), query.size(), totalElements, totalPages);
     }
 
     public ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, long revision) {
@@ -185,17 +202,21 @@ public class JpaApplicationStore implements ApplicationStore {
         );
     }
 
-    private static ApplicationSummary summary(ApplicationEntity entity) {
+    private static ApplicationSummary summaryRow(ResultSet row, int index) throws SQLException {
         return new ApplicationSummary(
-                entity.id,
-                entity.companyName,
-                entity.postingTitle,
-                deadline(entity),
-                entity.submissionStatus,
-                entity.submittedOn,
-                revision(entity),
-                entity.createdAt,
-                entity.updatedAt
+                row.getObject("id", UUID.class),
+                row.getString("company_name"),
+                row.getString("posting_title"),
+                new Deadline(
+                        Deadline.Kind.valueOf(row.getString("deadline_kind")),
+                        row.getObject("deadline_date", LocalDate.class),
+                        row.getObject("deadline_closes_at", OffsetDateTime.class)
+                ),
+                row.getString("submission_status"),
+                row.getObject("submitted_on", LocalDate.class),
+                row.getLong("revision"),
+                row.getObject("created_at", OffsetDateTime.class),
+                row.getObject("updated_at", OffsetDateTime.class)
         );
     }
 
