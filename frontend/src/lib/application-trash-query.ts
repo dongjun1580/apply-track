@@ -10,7 +10,7 @@ export const TRASH_LIST_DEFAULTS: ApplicationTrashQuery = {
 
 const ALLOWED_KEYS = ["page", "size"] as const;
 const PAGE_MAX = 2147483647;
-const LONG_MAX = 9223372036854775807n;
+const LONG_MAX = BigInt("9223372036854775807");
 
 export type TrashQueryParse =
   | { ok: true; query: ApplicationTrashQuery }
@@ -33,7 +33,7 @@ export function isAsciiLongRevision(value: string): boolean {
   if (!/^\d+$/.test(value)) return false;
   try {
     const parsed = BigInt(value);
-    return parsed >= 0n && parsed <= LONG_MAX;
+    return parsed >= BigInt(0) && parsed <= LONG_MAX;
   } catch {
     return false;
   }

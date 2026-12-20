@@ -154,7 +154,7 @@ export function parseIsoDateTime(value: string): ParsedDateTime | null {
   const localMs = utcMillisFromUtcParts(year, month, day, hour, minute, second);
   if (localMs === null) return null;
   const utcMs = localMs - offsetMinutes * 60_000;
-  const utcMicros = BigInt(utcMs) * 1000n + BigInt(Math.trunc(nanos / 1000));
+  const utcMicros = BigInt(utcMs) * BigInt(1000) + BigInt(Math.trunc(nanos / 1000));
   return { utcMicros };
 }
 
@@ -266,10 +266,10 @@ export function isApplicationEditRequest(value: unknown): value is ApplicationEd
   const draft: ApplicationEditDraft = {
     companyName: item.companyName,
     postingTitle: item.postingTitle,
-    sourceUrl: item.sourceUrl ?? "",
-    jobDescription: item.jobDescription ?? "",
-    qualifications: item.qualifications ?? "",
-    memo: item.memo ?? "",
+    sourceUrl: typeof item.sourceUrl === "string" ? item.sourceUrl : "",
+    jobDescription: typeof item.jobDescription === "string" ? item.jobDescription : "",
+    qualifications: typeof item.qualifications === "string" ? item.qualifications : "",
+    memo: typeof item.memo === "string" ? item.memo : "",
     kind: item.deadline && typeof item.deadline === "object" ? String((item.deadline as { kind?: unknown }).kind ?? "") : "",
     date: item.deadline && typeof item.deadline === "object" ? String((item.deadline as { date?: unknown }).date ?? "") : "",
     closesAt: item.deadline && typeof item.deadline === "object" ? String((item.deadline as { closesAt?: unknown }).closesAt ?? "") : "",
