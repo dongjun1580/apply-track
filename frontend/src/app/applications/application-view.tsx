@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { deadlineDate, isApplication, isApplicationPage, type ApplicationDetail } from "@/lib/application-response";
+import { deadlineDate, isApplication, isApplicationPage, type ApplicationSummary } from "@/lib/application-response";
 
 export default function ApplicationView({ id }: { id?: string }) {
-  const [items, setItems] = useState<ApplicationDetail[]>([]);
+  const [items, setItems] = useState<ApplicationSummary[]>([]);
   const [message, setMessage] = useState("불러오는 중입니다.");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -21,7 +21,7 @@ export default function ApplicationView({ id }: { id?: string }) {
         if (!response.ok) throw new Error(response.status === 401 ? "로그인 후 지원 목록을 확인할 수 있습니다." : response.status === 404 ? "지원 정보를 찾지 못했습니다." : "지원 정보를 불러오지 못했습니다.");
         const data: unknown = await response.json();
         if (controller.signal.aborted) return;
-        let rows: ApplicationDetail[];
+        let rows: ApplicationSummary[];
         let pages: number;
         if (id) {
           if (!isApplication(data)) throw new Error("지원 응답을 확인하지 못했습니다.");
@@ -48,7 +48,7 @@ export default function ApplicationView({ id }: { id?: string }) {
         <h2>{id ? item.postingTitle : <Link href={`/applications/${item.id}`}>{item.postingTitle}</Link>}</h2>
         <p>{item.companyName} · {item.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
         <p style={todayDeadline ? { color: "#b42318", fontWeight: 700 } : undefined}>마감: {deadline}{todayDeadline ? " · 오늘 마감" : ""}</p>
-        {id && <><p>{item.sourceUrl}</p><h3>상세 업무</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.jobDescription || "미입력"}</p><h3>자격 요건</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.qualifications || "미입력"}</p><h3>메모</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.memo || "미입력"}</p></>}
+        {id && isApplication(item) && <><p>{item.sourceUrl}</p><h3>상세 업무</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.jobDescription || "미입력"}</p><h3>자격 요건</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.qualifications || "미입력"}</p><h3>메모</h3><p style={{ whiteSpace: "pre-wrap" }}>{item.memo || "미입력"}</p></>}
       </article>;
     })}
     {!id && <nav aria-label="페이지"><button disabled={page === 0} onClick={() => setPage(page - 1)}>이전</button><span> {page + 1} 페이지 </span><button disabled={page + 1 >= totalPages} onClick={() => setPage(page + 1)}>다음</button></nav>}
