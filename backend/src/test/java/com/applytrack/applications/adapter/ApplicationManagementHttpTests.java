@@ -89,11 +89,11 @@ class ApplicationManagementHttpTests {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.postingTitle").value("Edited Title"));
 
-        mvc.perform(delete("/api/applications/" + id + "?revision=2").with(user).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id + "?revision=2").with(user).with(csrf().asHeader()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/applications/" + id).with(user)).andExpect(status().isNotFound());
         mvc.perform(get("/api/applications").with(user)).andExpect(jsonPath("$.totalElements").value(0));
-        mvc.perform(delete("/api/applications/" + id + "?revision=0").with(user).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id + "?revision=0").with(user).with(csrf().asHeader()))
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/applications").with(user).with(csrf()).contentType("application/json")
                 .content(createBody(request, "Engineer")))
@@ -145,7 +145,7 @@ class ApplicationManagementHttpTests {
         mvc.perform(get("/api/applications/trash")).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/applications/" + id).with(other).with(csrf()).contentType("application/json")
                 .content(editBody(0, "Example", "Hijack"))).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/applications/" + id + "?revision=0").with(other).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id + "?revision=0").with(other).with(csrf().asHeader()))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/applications/" + id).with(user)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.revision").value(0));
@@ -165,12 +165,12 @@ class ApplicationManagementHttpTests {
         mvc.perform(put("/api/applications/" + id).with(user).with(csrf()).contentType("application/json")
                 .content(editBody(0, " ", "Engineer"))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_APPLICATION"));
-        mvc.perform(delete("/api/applications/" + id).with(user).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id).with(user).with(csrf().asHeader()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_APPLICATION"));
-        mvc.perform(delete("/api/applications/" + id + "?revision=-1").with(user).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id + "?revision=-1").with(user).with(csrf().asHeader()))
                 .andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/applications/" + id + "?revision=0&revision=1").with(user).with(csrf()))
+        mvc.perform(delete("/api/applications/" + id + "?revision=0&revision=1").with(user).with(csrf().asHeader()))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/applications/" + id + "/restore").with(user).with(csrf())
                 .contentType("application/json").content("{}"))

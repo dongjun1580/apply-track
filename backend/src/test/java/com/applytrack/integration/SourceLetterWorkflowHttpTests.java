@@ -160,7 +160,7 @@ class SourceLetterWorkflowHttpTests {
         mvc.perform(get(letterPath).with(owner)).andExpect(jsonPath("$.posting.companyName").value("Original company"))
                 .andExpect(jsonPath("$.answers[0].prompt").value("당시 문항"))
                 .andExpect(jsonPath("$.answers[0].text").value("보존 답변"));
-        mvc.perform(delete(base + "?revision=2").with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(base + "?revision=2").with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
         for (String suffix : List.of("", "/letters", "/letters/" + letterId, "/preparation", "/preparation/sources", "/submitted-documents")) {
             mvc.perform(get(base + suffix).with(owner)).andExpect(status().isNotFound());
         }
@@ -172,7 +172,7 @@ class SourceLetterWorkflowHttpTests {
         assertThat(trash.path("items").get(0).path("id").asText()).isEqualTo(app);
         assertThat(trash.path("items").get(0).path("revision").asLong()).isEqualTo(3);
         String trashedAt = trash.path("items").get(0).path("trashedAt").asText();
-        mvc.perform(delete(base + "?revision=0").with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(base + "?revision=0").with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
         mvc.perform(get("/api/applications/trash").with(owner)).andExpect(jsonPath("$.items[0].revision").value(3))
                 .andExpect(jsonPath("$.items[0].trashedAt").value(trashedAt));
         mvc.perform(post(base + "/restore").with(owner).with(csrf()).contentType("application/json").content("{\"revision\":0}"))
@@ -291,7 +291,7 @@ class SourceLetterWorkflowHttpTests {
         mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].documentVersionId").value(firstVersion));
         sources(owner, app, 2, nextVersion, 3);
         question(owner, app, questionId, 3, "나중에 수정한 문항", true);
-        mvc.perform(delete("/api/documents/" + doc).with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/documents/" + doc).with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
         mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].inLibrary").value(false));
         sources(owner, app, 0, nextVersion, 4);
         assertThat(create(owner, path, creation).path("id").asText()).isEqualTo(letterId);
