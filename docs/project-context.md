@@ -6,6 +6,12 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F07 문항 캡처·직접 입력 구현 진행 중 (2026-12-20)
+
+- `feature/preparation-questions`를 `feature/document-library`에서 분기했다. [문항 준비 계약](preparation-contract.md)과 V7을 먼저 작성했다. `question_capture`/`question`은 기존 지원·파일을 참조하고, 독립 preparation_revision으로 지원 제출 revision과 분리한다. 아직 새 기능 검증 전이다.
+- `H:/apply-track-preparation-api`/`feature/preparation-api`의 Cursor가 준비 저장/API, `H:/apply-track-preparation-ui`/`feature/preparation-ui`의 Grok이 문항 편집/확인 화면·제한된 BFF를 구현 중이다. 통합 담당은 계약/DDL/결합 HTTP 검증을 맡는다. 자동 판독은 미연결이며 문항을 추출한 것처럼 표시하지 않는다.
+- 캡처 형식은 PNG/JPG10MiB 추천안과 WebP 추가안 중 사용자 답변을 기다리는 중이다. 이력서·자기소개서의 기존 PDF/DOCX 정책은 유지한다. 이미지 파일 허용 확장/마이그레이션은 아직 수행하지 않았다. 먼저 독립 문항 입력·저장·확인과 소유권/충돌 검사를 진행한다.
+
 ### F07/F08 파일·문서 버전·제출본 보관 구현 결과 (2026-12-20)
 
 - 사용자가 기본 이력서·자기소개서 파일을 PDF·DOCX, 파일당 최대10MB로 확정했다. 구현 상한은10MiB(10,485,760바이트), 비공개 로컬 볼륨이다. 목록 제거는 숨김이며 이전 제출본은 유지한다. 직접 올린 실제 제출 파일은 기본 문서 목록에 자동 추가하지 않는다.
