@@ -1,35 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T02:18:53Z
+- Updated (UTC): 2026-12-20T02:21:27Z
 - Work item: F02
 - Branch: feature/submission-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: e4f64da
+- Existing commit before this checkpoint: 36ae76b
 
 ## Progress
 
-첫프론트검증18건중1건실패:신규테스트가Docker BACKEND_URL과다른고정URL기대. 테스트환경BACKEND_URL격리수정후재검증.
+제출확인API/UI통합검증완료. 같은날짜재시도·서로다른날짜동시요청·V4스냅샷보존통과.
 
 ## Validation
 
-프론트17성공/1실패후수정. 아직lint/build미실행. backend66292진행.
+backend72건오류0+bootJar,frontend18건+lint/typecheck/build통과. 실제Google/브라우저조작미검증.
 
 ## Running commands / sessions
 
-backend전체테스트66292,frontend재검증시작.
+기본서비스기동후runtime검사예정. 작업명령없음.
 
 ## Blockers
 
-Google실연결자격증명없음.
+GoogleOAuth/사람인키미준비.
 
 ## Next action
 
-프론트전체검사재실행·backend결과확인
+최신서비스기동→제출경로프록시/미인증검증→문서/PR/중지
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/applications/adapter/web/ApplicationController.java
--  M backend/src/test/java/com/applytrack/applications/adapter/ApplicationHttpOwnershipTests.java
--  M docs/checkpoints/integration.md
--  M frontend/src/app/applications/submission-form.tsx
--  M frontend/tests/backend-proxy.test.mjs
+- No uncommitted changes at the time of capture.

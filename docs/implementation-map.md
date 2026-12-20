@@ -7,7 +7,7 @@
 | F00 | 컨테이너 빌드·기동, 프론트→백엔드→실제 PostgreSQL 준비 상태, DB 중단 시 실패 표시, 백엔드 테스트·프론트 정적 검사/빌드 | `compose.yaml`, `backend/`, `frontend/`, `scripts/check-foundation.ps1`, [개발 실행](development.md) | 업무 테이블 없음. `/actuator/health/readiness`, `/api/health`, 임시 연결 확인 화면 | Compose 3서비스 healthy, 백엔드 통합 테스트 1건/실패 0·bootJar 성공, lint·typecheck·build 성공, HTTP/화면 확인, DB 중단 시 양쪽 503·복구 후 UP 확인 | 완료 |
 | F01 | 준비 중 저장·실제 DB 재조회·목록/상세 표시 | [API 계약](api-contract.md), `applications/`, 계정 포트, V1~V3, `/applications` 화면 | 내부 UUID 연결·지원 등록/재시도·소유자별 목록 요약/상세와 화면 구현 | 실제 DB/보안 필터를 통과한 저장·재조회·타인404·동시 요청 검증. 큰 본문20건 목록/상세 회귀 검사 포함. 최신 결과는 인수인계 참조 | 구현 / 실제 Google·브라우저 검증 대기 |
 | F06 | 공고 주소 추출→확인·보완 | [API 계약](api-contract.md), `jobextraction/`, `/applications/new/` | 주소 검증·고정 공식 HTTP 어댑터·후보 편집·준비 중 저장 연결 구현 | 합성/로컬 HTTP와 키 미설정 안내 검증. 실제 사람인·Google·브라우저 조작 미검증 | 키 없이 검증 가능한 범위 구현 |
-| F02 | 지원·전형·일정·할 일 수정/삭제와 소유권·충돌 검사 | 같은 기준 문서, `applications/domain/JobApplication.java` | 제출 확인·휴지통/복원 규칙 일부 구현. 실제 인가·수정/삭제 API·DB 및 전형/일정은 미구현 | 위 도메인 테스트로 상태 규칙 확인. API·DB 검증 미실행 | 도메인 일부 구현 |
+| F02 | 지원·전형·일정·할 일 수정/삭제와 소유권·충돌 검사 | `applications/`, V4, 상세 제출 확인 폼, [API 계약](api-contract.md) | 실제 제출 확인 API·날짜/체크 UI·revision 경합·제출 당시 공고 보존 구현. 일반 수정/휴지통/정정·전형/일정은 후속 | 실제 PG 동시 확인10건 포함, 웹 소유권/CSRF/중복/충돌·본문 응답 검증. 최신 전체 결과는 인수인계 참조 | 제출 확인 구현 / 나머지 후속 |
 | F07/F08 | 캡처·파일 재사용/중간 저장·초안 검토, 지원별 실제 제출 서류 보관·재조회 | 같은 기준 문서 | 파일·문항·문서 버전 설계 초안 | 미실행 | 미착수 |
 | F03/F04 | Gmail 자동 확인·감지 연결·사용자 승인 반영, 중복/실패 처리 | 같은 기준 문서·[아키텍처](architecture.md) | 메일·감지 설계 초안 | 미실행 | 미착수 |
 | F05 | 실제 지원 준비부터 메일 추적까지 전체 흐름 시연 | 같은 기준 문서 | 전체 흐름 | 미실행 | 미착수 |

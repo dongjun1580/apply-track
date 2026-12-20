@@ -23,7 +23,7 @@
 
 ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내부 소유자는 UUID이며 외부 로그인 식별자를 직접 소유자로 쓰지 않는다. 물리 PK/FK와 신뢰된 계정 매핑을 구현했고 목록·상세의 소유 범위와 휴지통 제외를 서버에서 검사한다.
 
-목록의 `items`는 `id`, `companyName`, `postingTitle`, `deadline`, `submissionStatus`, `revision`, `createdAt`, `updatedAt`만 포함한 요약이다. `sourceUrl`, `jobDescription`, `qualifications`, `memo`는 상세 조회와 저장 응답에서 제공한다. 목록에 본문을 반복 전송해 프록시 응답 제한을 초과하지 않도록 분리했다. 현재 JPA 목록 쿼리는 전체 엔티티를 읽으며 DB projection 최적화는 후속이다.
+목록의 `items`는 `id`, `companyName`, `postingTitle`, `deadline`, `submissionStatus`, nullable `submittedOn`, `revision`, `createdAt`, `updatedAt` 요약이다. `sourceUrl`, `jobDescription`, `qualifications`, `memo`, nullable `submittedPosting`은 상세 조회와 저장/제출 확인 응답에서 제공한다. 목록에 본문을 반복 전송해 프록시 응답 제한을 초과하지 않도록 분리했다. 현재 JPA 목록 쿼리는 전체 엔티티를 읽으며 DB projection 최적화는 후속이다.
 
 ## 사람인 최초 지원 범위 (2026-12-19)
 
@@ -108,7 +108,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
-3. 실제 제출 확인·수정/휴지통·낙관적 충돌 처리 API, 마감 정렬·필터와 표시를 확장한다. 현재 revision0은 향후 수정 API의 동시성 검증 완료를 뜻하지 않는다.
+3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API, 마감 정렬·필터는 후속이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
 4. 파일·자기소개서·Gmail 흐름을 후속 연결한다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 백엔드 전체58건과 bootJar를 통과했다. 실제 PostgreSQL에 등록/재조회·동시 요청·큰 본문20건의 목록 요약과 상세 보존을 검증했고 전체 보안 필터/컨트롤러 테스트로 미인증·CSRF·타인 상세404·목록 분리를 확인했다. 프론트10건과 lint/typecheck/build, 실제 런타임 HTTP20조건을 통과했다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
