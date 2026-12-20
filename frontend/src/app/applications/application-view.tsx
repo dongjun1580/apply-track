@@ -75,6 +75,7 @@ export default function ApplicationView({ id }: { id?: string }) {
               <h4>자격 요건</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(item.submittedPosting.qualifications)}</p>
             </> : <p>제출 당시 공고 정보를 확인할 수 없습니다.</p>}
           </>}
+          <p><Link href={`/applications/${item.id}/preparation`}>지원 준비</Link></p>
           <SubmittedDocuments applicationId={item.id} submissionStatus={item.submissionStatus} />
         </>}
       </article>;

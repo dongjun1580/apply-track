@@ -13,18 +13,30 @@ function documentPathAllowed(path: string, method: string): boolean {
   return false;
 }
 
+function preparationPathAllowed(path: string, method: string): boolean {
+  if (new RegExp(`^/api/applications/${uuid}/preparation$`).test(path)) return method === "GET";
+  if (new RegExp(`^/api/applications/${uuid}/preparation/captures$`).test(path)) return method === "POST";
+  if (new RegExp(`^/api/applications/${uuid}/preparation/captures/${uuid}\\?revision=\\d+$`).test(path)) {
+    return method === "DELETE";
+  }
+  if (new RegExp(`^/api/applications/${uuid}/preparation/questions$`).test(path)) return method === "PUT";
+  return false;
+}
+
 export async function proxyBackend(request: Request, path: string) {
   const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
   const submittedDocumentsPath = new RegExp(`^/api/applications/${uuid}/submitted-documents$`).test(path);
   const documentPath = documentPathAllowed(path, request.method);
+  const preparationPath = preparationPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
-  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath) {
+  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath && !preparationPath) {
     return new Response(null, { status: 404 });
   }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
-  if ((request.method === "POST" || request.method === "DELETE") && request.headers.get("origin") !== expectedOrigin) {
+  if ((request.method === "POST" || request.method === "PUT" || request.method === "DELETE")
+    && request.headers.get("origin") !== expectedOrigin) {
     return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
   }
   try {
@@ -34,8 +46,9 @@ export async function proxyBackend(request: Request, path: string) {
       if (value) headers.set(name, value);
     }
     let body: string | undefined;
-    const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath;
-    if (request.method === "POST") {
+    const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath || preparationPath;
+    const requestLimit = preparationPath ? 1048576 : largePayload ? 262144 : 8192;
+    if (request.method === "POST" || request.method === "PUT") {
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();
       let size = 0;
@@ -45,7 +58,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (largePayload ? 262144 : 8192)) return new Response(null, { status: 413 });
+          if (size > requestLimit) return new Response(null, { status: 413 });
           body += decoder.decode(value, { stream: true });
         }
         body += decoder.decode();
