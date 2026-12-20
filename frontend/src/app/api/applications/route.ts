@@ -1,3 +1,4 @@
+import { API_LIST_DEFAULTS, apiListPath, parseListQuery } from "@/lib/application-list-query";
 import { proxyBackend } from "@/lib/backend-proxy";
 
 export async function POST(request: Request) {
@@ -5,11 +6,9 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams;
-  const page = query.get("page") ?? "0";
-  const size = query.get("size") ?? "20";
-  if (!/^\d+$/.test(page) || !/^\d+$/.test(size) || Number(size) < 1 || Number(size) > 100) {
-    return Response.json({ detail: "잘못된 페이지 요청입니다." }, { status: 400 });
+  const parsed = parseListQuery(new URL(request.url).searchParams, API_LIST_DEFAULTS);
+  if (!parsed.ok) {
+    return Response.json({ detail: "잘못된 목록 조회 조건입니다." }, { status: 400 });
   }
-  return proxyBackend(request, `/api/applications?page=${page}&size=${size}`);
+  return proxyBackend(request, apiListPath(parsed.query));
 }

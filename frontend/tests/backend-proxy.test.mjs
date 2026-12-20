@@ -152,6 +152,56 @@ test("rejects invalid document paths, file JSON proxying, and oversized document
   });
 });
 
+const listPath = "/api/applications?page=0&size=20&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL";
+
+test("forwards a validated application list query with the session cookie", async () => {
+  const allPath = "/api/applications?page=1&size=10&submissionStatus=ALL&sort=NEWEST&deadline=TODAY";
+  const allowed = new Set([
+    `http://localhost:8080${listPath}`,
+    `http://localhost:8080${allPath}`,
+    `http://localhost:8080/api/applications/${applicationId}`,
+    "http://localhost:8080/api/applications",
+  ]);
+  await withUpstream(async (url, options) => {
+    assert.equal(allowed.has(String(url)), true);
+    assert.equal(options.headers.get("cookie"), "JSESSIONID=synthetic");
+    if (String(url) === "http://localhost:8080/api/applications") {
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.get("x-csrf-token"), "synthetic-token");
+      return globalThis.Response.json({ id: applicationId }, { status: 201 });
+    }
+    assert.equal(options.method, "GET");
+    return globalThis.Response.json({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  }, async () => {
+    assert.equal((await proxyBackend(jsonRequest(listPath), listPath)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(allPath), allPath)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(`/api/applications/${applicationId}`), `/api/applications/${applicationId}`)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest("/api/applications", "POST", "http://localhost:3000", "{}"), "/api/applications")).status, 201);
+  });
+});
+
+test("rejects loose application UUIDs, incomplete list queries, and arbitrary list keys before proxying", async () => {
+  await withUpstream(() => { assert.fail("upstream must not be called"); }, async () => {
+    const invalid = [
+      "/api/applications?page=0&size=20",
+      "/api/applications?page=0&size=20&submissionStatus=PREPARING&sort=DEADLINE",
+      "/api/applications?page=0&size=20&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL&ownerId=1",
+      "/api/applications?page=0&size=20&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL&deadline=TODAY",
+      "/api/applications?size=20&page=0&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL",
+      "/api/applications?page=0&size=20&submissionStatus=preparing&sort=DEADLINE&deadline=ALL",
+      "/api/applications/------------------------------------",
+      "/api/applications/12345678-1234-1234-1234-12345678901g",
+      `/api/applications/${applicationId}?page=0&size=20`,
+      "/api/applications",
+    ];
+    for (const path of invalid) {
+      assert.equal((await proxyBackend(jsonRequest(path), path)).status, 404, path);
+    }
+    const create = jsonRequest("/api/applications", "POST", "http://localhost:3000", "{}");
+    assert.equal((await proxyBackend(create, listPath)).status, 404);
+  });
+});
+
 test("keeps a large confirmed detail and retained posting within the application response limit", async () => {
   const longField = "가".repeat(19990);
   const detail = { id: applicationId, jobDescription: longField, qualifications: longField,
