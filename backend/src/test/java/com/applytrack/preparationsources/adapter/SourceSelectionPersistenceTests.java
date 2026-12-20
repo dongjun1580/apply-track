@@ -131,20 +131,84 @@ class SourceSelectionPersistenceTests {
         assertThat(kept.sources().get(1).documentVersionId()).isEqualTo(resume.latestVersion().id());
 
         documents.hide(owner, cover.id());
-        assertThatThrownBy(() -> sources.replace(owner, application, selection(
+        var beforeClear = applicationStamp(application);
+
+        var replayedHidden = sources.replace(owner, application, selection(
+                0L,
+                choice("RESUME", resume.latestVersion().id()),
+                choice("COVER_LETTER", cover.latestVersion().id())
+        ));
+        assertThat(replayedHidden.revision()).isEqualTo(2);
+        assertThat(replayedHidden.sources()).extracting(SourceView::kind).containsExactly("COVER_LETTER", "RESUME");
+        assertThat(replayedHidden.sources()).allSatisfy(source -> assertThat(source.inLibrary()).isFalse());
+
+        var clearedResume = sources.replace(owner, application, selection(
                 2L,
                 choice("COVER_LETTER", cover.latestVersion().id())
+        ));
+        assertThat(clearedResume.revision()).isEqualTo(3);
+        assertThat(clearedResume.sources()).singleElement().satisfies(source -> {
+            assertThat(source.kind()).isEqualTo("COVER_LETTER");
+            assertThat(source.documentVersionId()).isEqualTo(cover.latestVersion().id());
+            assertThat(source.inLibrary()).isFalse();
+        });
+        assertThat(jdbc.queryForObject(
+                "select count(*) from preparation_source where application_id=?", Integer.class, application))
+                .isEqualTo(1);
+        assertThat(applicationStamp(application)).isEqualTo(beforeClear);
+
+        var replayedAfterClear = sources.replace(owner, application, selection(
+                1L,
+                choice("COVER_LETTER", cover.latestVersion().id())
+        ));
+        assertThat(replayedAfterClear.revision()).isEqualTo(3);
+        assertThat(replayedAfterClear.sources()).singleElement()
+                .extracting(SourceView::documentVersionId)
+                .isEqualTo(cover.latestVersion().id());
+
+        assertThatThrownBy(() -> sources.replace(owner, application, selection(
+                3L,
+                choice("COVER_LETTER", cover.latestVersion().id()),
+                choice("RESUME", resume.latestVersion().id())
         ))).isInstanceOf(SourceSelectionFailure.MissingVersion.class);
+
         var hiddenNew = documents.create(owner, new CreateDocumentInput(
                 UUID.randomUUID(), "COVER_LETTER", "숨긴 자소서", readyFile(owner, "hidden.docx", AcceptedSourceMedia.DOCX)));
         documents.hide(owner, hiddenNew.id());
         assertThatThrownBy(() -> sources.replace(owner, application, selection(
-                2L,
+                3L,
+                choice("COVER_LETTER", hiddenNew.latestVersion().id())
+        ))).isInstanceOf(SourceSelectionFailure.MissingVersion.class);
+        assertThatThrownBy(() -> sources.replace(owner, application, selection(
+                3L,
                 choice("RESUME", resume.latestVersion().id()),
                 choice("COVER_LETTER", hiddenNew.latestVersion().id())
         ))).isInstanceOf(SourceSelectionFailure.MissingVersion.class);
-        assertThat(sources.get(owner, application).revision()).isEqualTo(2);
-        assertThat(sources.get(owner, application).sources()).hasSize(2);
+
+        var afterRejected = sources.get(owner, application);
+        assertThat(afterRejected.revision()).isEqualTo(3);
+        assertThat(afterRejected.sources()).singleElement().satisfies(source -> {
+            assertThat(source.kind()).isEqualTo("COVER_LETTER");
+            assertThat(source.documentVersionId()).isEqualTo(cover.latestVersion().id());
+            assertThat(source.inLibrary()).isFalse();
+        });
+
+        var emptied = sources.replace(owner, application, selection(3L));
+        assertThat(emptied.revision()).isEqualTo(4);
+        assertThat(emptied.sources()).isEmpty();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from preparation_source where application_id=?", Integer.class, application))
+                .isZero();
+
+        var replayedEmpty = sources.replace(owner, application, selection(0L));
+        assertThat(replayedEmpty.revision()).isEqualTo(4);
+        assertThat(replayedEmpty.sources()).isEmpty();
+        assertThatThrownBy(() -> sources.replace(owner, application, selection(
+                4L, choice("COVER_LETTER", cover.latestVersion().id()))))
+                .isInstanceOf(SourceSelectionFailure.MissingVersion.class);
+        assertThat(sources.get(owner, application).revision()).isEqualTo(4);
+        assertThat(sources.get(owner, application).sources()).isEmpty();
+        assertThat(applicationStamp(application)).isEqualTo(beforeClear);
     }
 
     @Test
@@ -264,6 +328,23 @@ class SourceSelectionPersistenceTests {
         assertThat(jdbc.queryForObject(
                 "select count(*) from preparation_source where application_id=?", Integer.class, application))
                 .isZero();
+
+        var replayedClear = sources.replace(owner, application, selection(0L));
+        assertThat(replayedClear.revision()).isEqualTo(2);
+        assertThat(replayedClear.sources()).isEmpty();
+
+        var restored = sources.replace(owner, application, selection(
+                2L,
+                choice("RESUME", resume.latestVersion().id()),
+                choice("COVER_LETTER", cover.latestVersion().id())
+        ));
+        assertThat(restored.revision()).isEqualTo(3);
+        assertThat(restored.sources()).extracting(SourceView::kind).containsExactly("COVER_LETTER", "RESUME");
+        assertThat(restored.sources()).extracting(SourceView::documentVersionId)
+                .containsExactly(cover.latestVersion().id(), resume.latestVersion().id());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from preparation_source where application_id=?", Integer.class, application))
+                .isEqualTo(2);
     }
 
     @Test
