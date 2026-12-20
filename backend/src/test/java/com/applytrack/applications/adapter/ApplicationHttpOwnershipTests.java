@@ -70,6 +70,7 @@ class ApplicationHttpOwnershipTests {
     private String input(UUID request, String title) {
         return """
                 {"requestId":"%s","companyName":"Example","postingTitle":"%s",
+                 "jobDescription":"Test job description",
                  "deadline":{"kind":"DATE_TIME","closesAt":"2027-01-15T18:00:00+09:00"}}
                 """.formatted(request, title);
     }
@@ -93,9 +94,14 @@ class ApplicationHttpOwnershipTests {
         String id = JsonMapper.builder().build().readTree(first.getContentAsString()).path("id").asText();
         assertThat(first.getHeader("Location")).isEqualTo("/api/applications/" + id);
         mvc.perform(get("/api/applications/" + id).with(firstUser))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.postingTitle").value("Engineer"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.postingTitle").value("Engineer"))
+                .andExpect(jsonPath("$.jobDescription").value("Test job description"));
         mvc.perform(get("/api/applications").with(firstUser))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].jobDescription").doesNotExist())
+                .andExpect(jsonPath("$.items[0].qualifications").doesNotExist())
+                .andExpect(jsonPath("$.items[0].memo").doesNotExist())
+                .andExpect(jsonPath("$.items[0].sourceUrl").doesNotExist());
         mvc.perform(get("/api/applications/" + id).with(otherUser)).andExpect(status().isNotFound());
         mvc.perform(get("/api/applications").with(otherUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));

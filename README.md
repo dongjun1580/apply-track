@@ -2,23 +2,23 @@
 
 지원한 회사, 채용 마감일, 전형 진행 상황과 합격·불합격 결과를 관리하는 개인용 웹 서비스.
 
-백엔드 취업용 포트폴리오로 약 한 달 동안 개발할 예정이다. 현재는 백엔드·프론트엔드·DB의 컨테이너 실행 기반을 구성하는 단계다. 지원 관리·문서 준비·메일 추적 기능은 아직 구현 전이다.
+백엔드 취업용 포트폴리오로 약 한 달 동안 개발할 예정이다. 컨테이너 실행 기반, Google 내부 계정 연결, 지원 준비 중 저장·목록·상세 조회와 사람인 공고 추출 코드를 구현했다. 실제 Google·사람인 연결은 외부 설정 후 검증하며 문서 준비·메일 추적은 후속이다.
 
 - 백엔드: Java · Spring Boot · Spring Data JPA
 - DB: PostgreSQL
 - 백엔드 아키텍처: 헥사고날(Ports and Adapters)
 - 프론트엔드 기본값: Next.js · React · TypeScript
-- 개발 실행: Windows에서 컨테이너 사용. Docker Compose 구성을 기본안으로 준비한다.
+- 개발 실행: Windows에서 Docker Compose 사용
 - 개발 버전과 실행·검증 방법: [로컬 컨테이너 개발](docs/development.md)
-- 실제 배포 환경과 상세 API·물리 스키마는 후속 작업에서 정한다.
+- 현재 API·물리 스키마: [API 계약](docs/api-contract.md), [데이터 모델의 실제 구현](docs/data-model.md#8-계정지원-등록의-실제-물리-구현-2026-12-20). 실제 배포 환경은 미정이다.
 
 개인 에이전트 키트와 HTML 학습 자료는 `H:/study-agent-kit`에 분리해 보관한다. 개발 지침은 [AGENTS.md](AGENTS.md)를 따른다.
 
 다음 작업을 이어갈 때는 [프로젝트 기준과 인수인계](docs/project-context.md)를 먼저 확인한다. 목표, 현재 상태, 미정 사항과 다음 작업 순서를 기록한다.
 
-검토 중인 설계는 [서비스 흐름과 MVP 설계 초안](docs/service-flow.md)에 정리한다. 확정된 요구사항과 제안을 구분하며 업무 기능은 아직 구현 전이다.
+전체 목표와 후속 설계는 [서비스 흐름과 MVP 설계 초안](docs/service-flow.md)에 정리한다. 실제 구현·검증 상태는 [구현 대응표](docs/implementation-map.md)에서 구분한다.
 
-데이터 관계와 제약 후보는 [데이터 관계 설계 초안](docs/data-model.md)에서 검토한다. 물리 스키마 확정 전이다.
+전체 데이터 관계와 제약 후보는 [데이터 관계 설계 초안](docs/data-model.md)에서 검토한다. 계정·지원 등록에 적용한 Flyway 마이그레이션과 나머지 목표 설계를 구분한다.
 
 포트·어댑터 책임과 외부 호출·자동 수집·트랜잭션 경계는 [아키텍처 검토 초안](docs/architecture.md)에 정리한다. 업무 경계는 검토안이며 공통 실행 기반의 실제 검증 결과는 [구현 대응표](docs/implementation-map.md)에 기록한다.
 
