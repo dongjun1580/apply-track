@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트는 병렬 구현 중이고 검증 대기다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -104,12 +104,12 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 - 같은 지원·같은 제출일 재전송은 이전 revision이어도 현재 상세를 반환하고 시각/revision/제출 당시 정보를 다시 바꾸지 않는다. 다른 제출일은409 `SUBMISSION_CONFLICT`이며 별도 정정 기능 없이 덮어쓰지 않는다.
 - 아직 준비 중인데 revision이 다르면409 `REVISION_CONFLICT`, 잘못된 입력/미래 날짜는400 `INVALID_SUBMISSION`, 타인/미존재/휴지통은404다. 미인증·CSRF 검사는 기존과 같다.
 - 목록/상세에는 nullable `submittedOn`을 추가한다. 상세의 nullable `submittedPosting`은 당시 공고5개 필드이며 목록에는 본문을 추가하지 않는다. 과거 제출 상태에 원본 스냅샷이 없으면 현재 값으로 추정해 채우지 않는다.
-- 실제 제출 서류의 파일 보관은 [파일·문서 계약](document-contract.md)으로 연결했다. AI 자기소개서 버전 연결·제출일 정정은 후속이다. 제출 확인 UI는 별도 날짜와 실제 제출 체크를 받고 서버 성공 응답 후에만 지원 완료로 표시한다.
+- 실제 제출 서류의 파일 보관은 [파일·문서 계약](document-contract.md)으로 연결했다. 제출 확인 이후 같은 지원의 확정 자기소개서도 제출본으로 연결할 수 있으며, 상세는 아래 확정·제출본 절과 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따른다. 제출일 정정은 후속이다. 제출 확인 UI는 별도 날짜와 실제 제출 체크를 받고 서버 성공 응답 후에만 지원 완료로 표시한다. 확정·복사·제출본 연결은 지원 상태를 바꾸지 않는다.
 
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
 3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API, 마감 정렬·필터는 후속이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
-4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. AI 자기소개서·최종 확정/복사·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
+4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트 구현과 검증은 대기다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
 
@@ -136,4 +136,26 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 답변 PUT은 스냅샷 문항 ID 전체와 같고 중복이 없어야 한다. 빈 문자열을 허용하고 문항당 최대20000자다. CRLF/CR은 LF로 맞추고 나머지 공백은 보존한다. 같은 답변이면 오래된 초안 revision이나 SUBMITTED에서도 현재 값을 반환한다. 실제 변경은 준비 중+현재 초안 revision이 필요하고, 지원 행→초안 행 순서로 잠근 뒤 답변과 초안 revision만 갱신한다. 고정 공고·문항·문서 참조와 지원 제출/준비 revision은 유지한다. 중간 저장은 공고별 글자/바이트 제한 초과도 허용한다.
 
-화면 경로는 `/applications/{id}/preparation/sources`, `/applications/{id}/letters`, `/applications/{id}/letters/{letterId}`다. 선택 JSON은 준비와 같이1MiB, 초안 JSON은8MiB로 중계하고 다른 경로의 기존 제한은 유지한다. 백엔드 초안 요청도8MiB를 넘으면 거부한다. AI 공급자·문서 내용 추출·자동 문항 판독·최종 확정/복사·실제 제출본 연결 API는 아직 없다. 이 확장의 검증은 진행 중이며 최신 결과는 인수인계에 기록한다.
+화면 경로는 `/applications/{id}/preparation/sources`, `/applications/{id}/letters`, `/applications/{id}/letters/{letterId}`다. 선택 JSON은 준비와 같이1MiB, 초안 JSON은8MiB로 중계하고 다른 경로의 기존 제한은 유지한다. 백엔드 초안 요청도8MiB를 넘으면 거부한다. AI 공급자·문서 내용 추출·자동 문항 판독 API는 아직 없다. 확정·fork·복사와 제출본의 확정본 연결은 아래 절을 따른다. 이전 선택·초안 확장의 검증 결과는 인수인계에 기록한다.
+
+## F07/F08 자기소개서 확정·복사·제출본 연결 (2026-12-21)
+
+상세 입력·재시도·글자 수·클립보드·제출본 규칙은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따른다. 로그인·서버 소유자, 쓰기 CSRF/Origin, 초안 JSON 8MiB는 기존과 같다. 확정·fork·복사는 지원 제출 revision·준비 revision·지원 상태를 바꾸지 않으며 채용 사이트에 전송하지 않는다. 이 절의 letters 백엔드와 프론트는 병렬 구현 중이며 검증 대기다.
+
+`LetterView`/`LetterSummary`는 기존 필드에 `status` DRAFT|CONFIRMED, `confirmedAt`(DRAFT는 null, CONFIRMED는 시각), `parentLetterId`(일반 초안은 null, 확정본에서 만든 초안은 원본 UUID)를 추가한다. 기존 공고·문항·입력 스냅샷은 유지한다.
+
+| 요청 | 성공 | 주요 실패 |
+|---|---|---|
+| `POST /api/applications/{applicationId}/letters/{letterId}/confirmation` | 200, 답변 저장과 CONFIRMED를 한 트랜잭션으로 고정 | 400 `INVALID_LETTER`, 409 `ANSWER_LIMIT_EXCEEDED`/`LETTER_CONFIRMED`/`REVISION_CONFLICT`/`PREPARATION_CLOSED` |
+| `POST /api/applications/{applicationId}/letters/{letterId}/fork` | 201, 원본 고정 입력을 복사한 새 DRAFT | 409 `LETTER_NOT_CONFIRMED`/`REQUEST_CONFLICT`/`PREPARATION_CLOSED` |
+| `POST /api/applications/{id}/submitted-documents`에 `letterVersionId` | 201, 파일 버전 또는 확정 자기소개서 중 하나 | 400, 404 `LETTER_NOT_FOUND`, 409 `LETTER_NOT_CONFIRMED`/`SUBMITTED_DOCUMENT_EXISTS`/`APPLICATION_NOT_SUBMITTED` |
+
+확정 본문은 `{revision,answers:[{questionId,text}],reviewed:true,siteLimitsReviewed:true}`다. 답변 정규화·전체 문항 ID·길이/제어문자 검사는 중간 저장과 같다. 모든 답변은 공백만으로 비어 있으면 안 되고, 두 확인 값은 true여야 한다. 지원 PREPARING·초안 DRAFT·정확한 revision에서 답변 전체 저장, CONFIRMED, `confirmedAt`, 초안 revision 1회 증가를 한 트랜잭션으로 처리한다. 이미 CONFIRMED이고 정규화 답변이 같으면 오래된 revision이나 SUBMITTED에서도 기존 결과를 반환한다. 다른 답변이면 409 `LETTER_CONFIRMED`다. 확정본의 답변 PUT은 같은 답변 재시도만 허용한다. 확정 실패는 답변까지 전부 롤백한다. 잠금 순서는 지원→초안이다.
+
+이 앱의 문자 수는 Unicode code point 개수다. 공백 제외는 Unicode White_Space 집합을 제거한다. CHARACTERS이며 공백 기준 INCLUDED/EXCLUDED가 알려진 문항은 이 정의로 제한 초과를 검사한다. 중간 저장은 초과를 허용하고 확정은 초과를 거부한다. BYTES의 사이트 인코딩은 아직 확인되지 않아 화면은 UTF-8 참고 바이트 수만 표시한다. 제한/공백 기준 UNKNOWN은 사용자가 실제 사이트에서 확인한다. 모든 확정은 사용자가 실제 사이트의 제한·계산 기준과 답변을 확인했다는 `siteLimitsReviewed`를 요구한다.
+
+fork 본문은 `{requestId}`다. 같은 지원의 CONFIRMED 원본에서 고정 공고·입력·문항·답변을 복사한 DRAFT(revision 0, `confirmedAt` null, `parentLetterId`=원본)를 만든다. 현재 준비/문항으로 바꾸지 않는다. 새 생성은 PREPARING만 허용한다. `(application_id, request_id)` 기존 유일키를 재사용하고, 같은 키/같은 부모 재시도는 현재 파생본을 반환한다. 다른 부모나 일반 생성과 키가 충돌하면 409 `REQUEST_CONFLICT`다. 원본이 DRAFT면 409 `LETTER_NOT_CONFIRMED`다.
+
+복사는 확정본의 저장된 답변만 대상으로 한다. 문항별 복사와 전체 복사를 제공하며, 전체 텍스트는 순서대로 `문항 문구\n답변`이고 문항 사이는 빈 줄이다. 클립보드는 클릭 시에만 쓰고 성공 후에 완료를 표시한다. 실패하면 읽기 전용 텍스트를 선택해 직접 복사할 수 있게 한다. 작성 중 답변과 미저장 값은 복사 대상에서 제외한다. 확정본 수정은 fork로 새 초안을 만든다.
+
+제출본 POST는 `documentVersionId`/`fileId`/`letterVersionId` 중 정확히 하나를 받는다. `letterVersionId`는 `kind=COVER_LETTER`이며 같은 소유자/지원의 CONFIRMED 버전만 허용한다. 기존 SUBMITTED 조건·역할별 1개·요청 키/지문·재시도·기존 참조 교체 거부는 유지한다. 응답 `SubmittedDocumentView`에 `letterVersionId`를 추가한다. 확정본이면 `documentId`/`documentVersionId`/`versionNo`/`documentTitle`/`file`은 모두 null이고 `letterVersionId`는 UUID다. 파일형은 기존 필드를 유지하고 `letterVersionId`는 null이다. GET 목록은 두 형식을 모두 반환한다. 제출 확인 이후 확정본을 명시적으로 선택하고 실제 사용 확인을 체크한 경우에만 연결한다. 제출본 보관은 지원 상태와 당시 공고를 유지한다. 제출본 documents 백엔드는 이 출처 확장을 반영했고, 화면/BFF와 전체 결합 검증은 대기다.
