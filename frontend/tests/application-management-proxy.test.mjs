@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import process from "node:process";
 import { isApplicationEditRequest } from "../src/lib/application-edit-request.ts";
 import { proxyBackend } from "../src/lib/backend-proxy.ts";
@@ -96,7 +97,7 @@ test("rejects trash as a generic UUID, loose methods, and non-canonical manageme
 });
 
 function jsonWithEscapedUnicode(value) {
-  return JSON.stringify(value).replace(/[^\u0000-\u007f]/g, char =>
+  return JSON.stringify(value).replace(/[\u0080-\uffff]/g, char =>
     `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 

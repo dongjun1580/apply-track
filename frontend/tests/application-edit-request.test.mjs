@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import {
   applicationEditPayload, draftFromApplication, editResponseMatches, isApplicationEditRequest, isHttpSourceUrl,
   isPreciseDateTime, isSafeRevision, normalizeEditFields, optionalText, requiredText, sameDateTimeInstant, stripField,
@@ -123,7 +124,7 @@ test("keeps max-length Korean edit fields valid when escaped JSON exceeds 256KiB
   });
   assert.ok(payload);
   const utf8 = Buffer.byteLength(JSON.stringify(payload));
-  const escaped = JSON.stringify(payload).replace(/[^\u0000-\u007f]/g, char =>
+  const escaped = JSON.stringify(payload).replace(/[\u0080-\uffff]/g, char =>
     `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
   assert.ok(utf8 < 262144);
   assert.ok(Buffer.byteLength(escaped) > 262144);
