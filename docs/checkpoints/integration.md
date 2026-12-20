@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:04:55Z
+- Updated (UTC): 2026-12-20T15:08:18Z
 - Work item: F07
 - Branch: feature/preparation-questions
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: afcb77d
+- Existing commit before this checkpoint: 5987203
 
 ## Progress
 
-문항API/프론트/PNG JPEG파일검증 세담당 통합. 선택준비백엔드검사성공, 프론트53건+build성공 후 한도/이미지연결 회귀추가. 캡처업로드→연결→문항저장→숨김→원본유지/문서종류거부 HTTP검사 작성.
+전체backend129건중128통과/1실패: JDK PNG디코더가 종료부분누락을허용하는케이스 발견. PNG IEND/JPEG EOI 실제종료검사 추가(테스트기준완화안함). frontend55/lint/typecheck/build성공, V6→V8 임시스키마보존검증성공.
 
 ## Validation
 
-최종전체검사 시작전. 이미지형식 추천기본값이며 사용자확정미수신. 이전실행백엔드준비선택검사성공.
+수정후backend재검증전. 서비스19365기동중이므로최신런타임성공미확정.
 
 ## Running commands / sessions
 
-None
+compose기동19365
 
 ## Blockers
 
@@ -24,10 +24,8 @@ None
 
 ## Next action
 
-전체backend/frontend검사,서비스실행HTTP,문서/PR/인수인계 갱신
+이미지종료검사포함전체backend 재검증 후 최신backend재시작,실제HTTP검사
 
 ## Changes before this checkpoint write
 
--  M backend/src/test/java/com/applytrack/integration/PreparationWorkflowHttpTests.java
--  M frontend/src/app/applications/[id]/preparation/preparation-screen.tsx
--  M frontend/tests/file-proxy.test.mjs
+-  M backend/src/main/java/com/applytrack/files/domain/ImageContentInspector.java

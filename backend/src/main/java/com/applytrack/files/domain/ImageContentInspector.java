@@ -26,6 +26,8 @@ final class ImageContentInspector {
         ImageReader reader = null;
         BufferedImage decoded = null;
         try (MemoryCacheImageInputStream input = new MemoryCacheImageInputStream(content)) {
+            requireCompleteTrailer(expected, input, hashed.size());
+            input.seek(0);
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
                 throw unsupported();
@@ -54,6 +56,23 @@ final class ImageContentInspector {
             if (reader != null) {
                 reader.dispose();
             }
+        }
+    }
+
+    private static void requireCompleteTrailer(FileKind kind, MemoryCacheImageInputStream input, long size) throws IOException {
+        if (kind == FileKind.PNG) {
+            if (size < 20) throw unsupported();
+            input.seek(size - 12);
+            // The final PNG chunk must be a complete zero-length IEND with its standard CRC.
+            if (input.readInt() != 0 || input.readInt() != 0x49454E44 || input.readInt() != 0xAE426082) {
+                throw unsupported();
+            }
+        } else if (kind == FileKind.JPEG) {
+            if (size < 5) throw unsupported();
+            input.seek(size - 2);
+            if (input.readUnsignedShort() != 0xFFD9) throw unsupported();
+        } else {
+            throw unsupported();
         }
     }
 
