@@ -1,31 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T03:24:48Z
-- Work item: F02
-- Branch: feature/submission-confirmation
+- Updated (UTC): 2026-12-20T14:17:13Z
+- Work item: F07/F08
+- Branch: feature/document-library
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 40ec9d6
+- Existing commit before this checkpoint: 13c3ce6
 
 ## Progress
 
-사용자요청대로 방금완료한 제출확인구현·검증·저장/종료상태·다음작업을 기존인수인계에기록. 문서구조변경/보관분리는하지않음.
+PDF/DOCX 최대10MiB 확정. 공통 계약/스키마/V5/V6/비공개볼륨 저장 및 push 완료(13c3ce6). 별도 worktree의 Cursor 3담당 구현 시작.
 
 ## Validation
 
-기존 backend72/frontend18/HTTP27 및 빌드성공 기록. 이번은문서만수정하여앱검사반복안함. 3컨테이너exited/PR6OPEN DRAFT/브랜치확인.
+계약/기존설계 대조, git diff 확인. 새 기능 실행 검증 전. Docker 엔진 중지 상태 발견 후 기존 Docker Desktop 시작 요청.
 
 ## Running commands / sessions
 
-None
+Cursor files=13361 documents=75310 document-ui Grok=79137
 
 ## Blockers
 
-실제Google/사람인/브라우저검증미실행. 실제제출파일보관은다음작업.
+None
 
 ## Next action
 
-F07/F08 파일형식·크기·보관정책정리후 저장/API·화면병렬진행
+Cursor 결과 검토 후 파일/문서/화면 통합 및 실제 PostgreSQL+HTTP 검증
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
