@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canCreateManualLetter, confirmDiscardUnsavedLetterDraft, createBlockedReason, isLetterDraftDirty,
-  letterReadonlyFromParent, nextAnswersSaveBody, nextLetterCreateAttempt, shouldApplyLetterFetch,
+  canCreateManualLetter, canStartOrRetryManualLetterCreate, confirmDiscardUnsavedLetterDraft,
+  createBlockedReason, isLetterDraftDirty, letterReadonlyFromParent, nextAnswersSaveBody,
+  nextLetterCreateAttempt, shouldApplyLetterFetch, shouldClearLetterEditorOnLoad,
 } from "../src/lib/letter-draft.ts";
 import { draftsFromLetter } from "../src/lib/letter-request.ts";
 
@@ -81,6 +82,12 @@ test("does not treat DRAFT letter status as readonly and keeps dirty answers on 
     dirty: false, explicitReload: false, generation: 3, currentGeneration: 3, aborted: true,
   }), false);
   assert.equal(confirmDiscardUnsavedLetterDraft(true, () => false), false);
+  assert.equal(shouldClearLetterEditorOnLoad(true, false), false);
+  assert.equal(shouldClearLetterEditorOnLoad(true, true), true);
+  assert.equal(shouldClearLetterEditorOnLoad(false, false), true);
+  assert.equal(shouldApplyLetterFetch({
+    dirty: true, explicitReload: true, generation: 3, currentGeneration: 3, aborted: false,
+  }), true);
 });
 
 test("keeps an unresolved create command across preparation changes and resets only after resolution", () => {
@@ -93,4 +100,15 @@ test("keeps an unresolved create command across preparation changes and resets o
   assert.equal(nextLetterCreateAttempt(null, 6, () => "cccccccc-cccc-cccc-cccc-cccccccccccc").preparationRevision, 6);
   assert.equal(nextAnswersSaveBody("payload-a", "payload-a"), "payload-a");
   assert.equal(nextAnswersSaveBody("payload-a", "payload-b"), "payload-b");
+  assert.equal(canStartOrRetryManualLetterCreate(preparation, false), true);
+  assert.equal(canStartOrRetryManualLetterCreate({
+    ...preparation,
+    questions: [{ ...preparation.questions[0], confirmed: false }],
+  }, false), false);
+  assert.equal(canStartOrRetryManualLetterCreate({
+    ...preparation,
+    questions: [{ ...preparation.questions[0], confirmed: false }],
+  }, true), true);
+  assert.equal(canStartOrRetryManualLetterCreate({ ...preparation, submissionStatus: "SUBMITTED" }, true), true);
+  assert.equal(canStartOrRetryManualLetterCreate(null, true), false);
 });

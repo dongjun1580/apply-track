@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   confirmDiscardUnsavedSourceDraft, hiddenSelectionMustStay, isSourceDraftDirty, keepHiddenSelection,
-  nextSourceSaveBody, selectVisibleVersion, shouldApplySourceFetch,
+  nextSourceSaveBody, selectVisibleVersion, shouldApplySourceFetch, shouldClearSourceEditorOnLoad,
 } from "../src/lib/source-draft.ts";
 import { emptySourceDraft } from "../src/lib/source-request.ts";
 
@@ -76,4 +76,7 @@ test("does not apply a late or dirty source fetch and retries the same save body
   assert.equal(nextSourceSaveBody("same", "same"), "same");
   assert.equal(nextSourceSaveBody("same", "changed"), "changed");
   assert.equal(confirmDiscardUnsavedSourceDraft(true, () => false), false);
+  assert.equal(shouldClearSourceEditorOnLoad(true, false), false);
+  assert.equal(shouldClearSourceEditorOnLoad(true, true), true);
+  assert.equal(shouldClearSourceEditorOnLoad(false, false), true);
 });

@@ -7,7 +7,7 @@ import { formatFileSize, kindLabel } from "@/lib/document-response";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
   applySavedLetter, confirmDiscardUnsavedLetterDraft, isLetterDraftDirty, letterReadonlyFromParent,
-  nextAnswersSaveBody, shouldApplyLetterFetch, updateLetterDraft,
+  nextAnswersSaveBody, shouldApplyLetterFetch, shouldClearLetterEditorOnLoad, updateLetterDraft,
 } from "@/lib/letter-draft";
 import { draftsFromLetter, letterAnswersSavePayload, type LetterAnswerDraft } from "@/lib/letter-request";
 import {
@@ -63,11 +63,16 @@ export default function LetterScreen({
   const controller = useRef<AbortController | null>(null);
   const loadGeneration = useRef(0);
   const dirtyRef = useRef(false);
+  const viewRef = useRef<LetterView | null>(null);
+  const loadedKey = useRef<string | null>(null);
+  const explicitReload = useRef(false);
+  const [reloading, setReloading] = useState(false);
 
   const readonly = letterReadonlyFromParent(parentStatus);
   const dirty = view ? isLetterDraftDirty(drafts, view) : false;
   const signedIn = login?.kind === "signed-in";
   dirtyRef.current = dirty;
+  viewRef.current = view;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -92,12 +97,24 @@ export default function LetterScreen({
   useEffect(() => {
     const abort = new AbortController();
     const current = ++loadGeneration.current;
-    const explicitReload = reload > 0;
-    if (reload === 0) dirtyRef.current = false;
-    if (!dirtyRef.current || explicitReload) {
+    const key = `${applicationId}:${letterId}`;
+    const identityChanged = loadedKey.current !== null && loadedKey.current !== key;
+    const firstLoad = loadedKey.current === null;
+    loadedKey.current = key;
+    if (identityChanged) {
+      dirtyRef.current = false;
+      saveAttempt.current = null;
+      explicitReload.current = false;
+    }
+    const clearEditor = shouldClearLetterEditorOnLoad(viewRef.current !== null, identityChanged || firstLoad);
+    if (clearEditor) {
       setView(null); setDrafts([]); setParentStatus(null); setLoadFailed(false); setNotFound(false);
       setLoadMessage("불러오는 중입니다."); setConflict(false);
+    } else {
+      setLoadFailed(false); setNotFound(false);
+      setLoadMessage("최신 초안을 불러오는 중입니다. 작성 중인 답변은 유지됩니다.");
     }
+    setReloading(true);
     async function load() {
       try {
         const [letterResponse, applicationResponse] = await Promise.all([
@@ -107,9 +124,12 @@ export default function LetterScreen({
         if (!letterResponse.ok) {
           if (letterResponse.status === 404) {
             if (!abort.signal.aborted && current === loadGeneration.current) {
+              explicitReload.current = false;
               setNotFound(true);
               setLoadFailed(true);
-              setLoadMessage("초안을 찾지 못했습니다.");
+              setLoadMessage(clearEditor
+                ? "초안을 찾지 못했습니다."
+                : "초안을 찾지 못했습니다. 작성 중인 답변은 유지됩니다.");
             }
             return;
           }
@@ -124,7 +144,7 @@ export default function LetterScreen({
         const applicationData: unknown = await applicationResponse.json();
         if (!shouldApplyLetterFetch({
           dirty: dirtyRef.current,
-          explicitReload,
+          explicitReload: explicitReload.current || clearEditor,
           generation: current,
           currentGeneration: loadGeneration.current,
           aborted: abort.signal.aborted,
@@ -133,6 +153,8 @@ export default function LetterScreen({
         if (!isApplication(applicationData) || applicationData.id !== applicationId) {
           throw new Error("지원 상태 응답을 확인하지 못했습니다.");
         }
+        dirtyRef.current = false;
+        explicitReload.current = false;
         setView(letterData);
         setDrafts(draftsFromLetter(letterData));
         setParentStatus(applicationData.submissionStatus);
@@ -141,9 +163,15 @@ export default function LetterScreen({
         setConflict(false);
       } catch (error) {
         if (!abort.signal.aborted && current === loadGeneration.current) {
+          explicitReload.current = false;
           setLoadFailed(true);
-          setLoadMessage(koreanError(error, "초안을 불러오지 못했습니다."));
+          const text = koreanError(error, "초안을 불러오지 못했습니다.");
+          setLoadMessage(!clearEditor && !text.includes("유지")
+            ? `${text} 작성 중인 답변은 유지됩니다.`
+            : text);
         }
+      } finally {
+        if (current === loadGeneration.current) setReloading(false);
       }
     }
     void load();
@@ -168,7 +196,7 @@ export default function LetterScreen({
 
   function requestReload() {
     if (!confirmDiscardUnsavedLetterDraft(dirty, message => window.confirm(message))) return;
-    dirtyRef.current = false;
+    explicitReload.current = true;
     setReload(value => value + 1);
   }
 
@@ -182,7 +210,7 @@ export default function LetterScreen({
 
   async function saveAnswers(event: FormEvent) {
     event.preventDefault();
-    if (!view || busy) return;
+    if (!view || busy || reloading) return;
     if (parentStatus === null) {
       setFailed(true); setMessage("지원 상태를 확인한 뒤 답변을 저장해 주세요. 작성 중인 답변은 유지됩니다.");
       return;
@@ -261,9 +289,9 @@ export default function LetterScreen({
     </section>
 
     <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
-    {loadFailed && !notFound && <button type="button" onClick={requestReload}>초안 다시 불러오기</button>}
+    {loadFailed && !notFound && <button type="button" disabled={reloading} onClick={requestReload}>초안 다시 불러오기</button>}
     {conflict && <p>
-      <button type="button" disabled={busy} onClick={requestReload}>최신 초안 다시 확인</button>
+      <button type="button" disabled={busy || reloading} onClick={requestReload}>최신 초안 다시 확인</button>
     </p>}
 
     {view && parentStatus && <>
@@ -314,13 +342,13 @@ export default function LetterScreen({
               <p>
                 <label htmlFor={`answer-${answer.questionId}`}>답변</label>
                 <textarea id={`answer-${answer.questionId}`} value={draft?.text ?? ""} maxLength={MAX_ANSWER_LENGTH}
-                  disabled={busy} rows={8} style={{ width: "100%" }}
+                  disabled={busy || reloading} rows={8} style={{ width: "100%" }}
                   onChange={event => changeAnswer(answer.questionId, event.target.value)} />
               </p>
             </fieldset>;
           })}
           <p>
-            <button type="submit" disabled={busy || !signedIn}>{busy ? "저장 중" : "답변 중간 저장"}</button>
+            <button type="submit" disabled={busy || reloading || !signedIn}>{busy ? "저장 중" : "답변 중간 저장"}</button>
           </p>
           <p className="note">빈 답변도 중간 저장할 수 있습니다. 저장 실패 시 작성 내용은 유지됩니다.</p>
         </form>}

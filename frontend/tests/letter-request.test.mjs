@@ -13,6 +13,9 @@ test("normalizes CRLF answers, keeps spaces, and allows a blank middle save", ()
   assert.equal(normalizeAnswerText("첫줄\r\n둘째\r셋째\n\t유지  "), "첫줄\n둘째\n셋째\n\t유지  ");
   assert.equal(normalizeAnswerText(""), "");
   assert.equal(normalizeAnswerText("숨은\u0000문자"), null);
+  assert.equal(normalizeAnswerText("숨은\u007f문자"), null);
+  assert.equal(normalizeAnswerText("숨은\u0085문자"), null);
+  assert.equal(normalizeAnswerText("숨은\u009f문자"), null);
   assert.equal(normalizeAnswerText("가".repeat(20001)), null);
   assert.deepEqual(letterCreatePayload(requestId, 4), { requestId, preparationRevision: 4 });
   assert.equal(letterCreatePayload(requestId, -1), null);

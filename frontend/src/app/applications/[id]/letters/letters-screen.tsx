@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
-  canCreateManualLetter, createBlockedReason, nextLetterCreateAttempt, type LetterCreateAttempt,
+  canStartOrRetryManualLetterCreate, createBlockedReason, nextLetterCreateAttempt,
+  type LetterCreateAttempt,
 } from "@/lib/letter-draft";
 import { letterCreatePayload } from "@/lib/letter-request";
 import { isLetterSummaryPage, isLetterView, type LetterSummary } from "@/lib/letter-response";
@@ -54,13 +55,16 @@ export default function LettersScreen({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
+  const [createRetry, setCreateRetry] = useState(false);
   const createAttempt = useRef<LetterCreateAttempt | null>(null);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const loadGeneration = useRef(0);
+  const loadedApplicationId = useRef(applicationId);
 
   const signedIn = login?.kind === "signed-in";
   const blocked = createBlockedReason(preparation);
-  const canCreate = canCreateManualLetter(preparation);
+  const canSubmitCreate = canStartOrRetryManualLetterCreate(preparation, createRetry);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -84,6 +88,18 @@ export default function LettersScreen({
 
   useEffect(() => {
     const abort = new AbortController();
+    const current = ++loadGeneration.current;
+    if (loadedApplicationId.current !== applicationId) {
+      loadedApplicationId.current = applicationId;
+      createAttempt.current = null;
+      setCreateRetry(false);
+      setPreparation(null); setItems([]); setLoadFailed(false); setTotalPages(0);
+      setLoadMessage("불러오는 중입니다.");
+      if (page !== 0) {
+        setPage(0);
+        return () => abort.abort();
+      }
+    }
     setPreparation(null); setItems([]); setLoadFailed(false); setTotalPages(0);
     setLoadMessage("불러오는 중입니다.");
     async function load() {
@@ -106,7 +122,7 @@ export default function LettersScreen({
         }
         const preparationData: unknown = await preparationResponse.json();
         const lettersData: unknown = await lettersResponse.json();
-        if (abort.signal.aborted) return;
+        if (abort.signal.aborted || current !== loadGeneration.current) return;
         if (!isPreparationView(preparationData, applicationId)) throw new Error("준비 응답을 확인하지 못했습니다.");
         if (!isLetterSummaryPage(lettersData, applicationId) || lettersData.page !== page) {
           throw new Error("초안 목록 응답을 확인하지 못했습니다.");
@@ -116,7 +132,7 @@ export default function LettersScreen({
         setTotalPages(lettersData.totalPages);
         setLoadMessage(lettersData.items.length ? "" : "저장한 직접 작성 초안이 없습니다.");
       } catch (error) {
-        if (!abort.signal.aborted) {
+        if (!abort.signal.aborted && current === loadGeneration.current) {
           setLoadFailed(true);
           setLoadMessage(koreanError(error, "초안 목록을 불러오지 못했습니다."));
         }
@@ -128,6 +144,7 @@ export default function LettersScreen({
 
   useEffect(() => () => {
     generation.current += 1;
+    loadGeneration.current += 1;
     controller.current?.abort();
   }, [applicationId]);
 
@@ -137,13 +154,14 @@ export default function LettersScreen({
       setFailed(true); setMessage("로그인 상태를 확인한 뒤 초안을 만들어 주세요.");
       return;
     }
-    if (!preparation || !canCreate) {
+    if (!preparation || !canStartOrRetryManualLetterCreate(preparation, createAttempt.current !== null)) {
       setFailed(true); setMessage(blocked ?? "직접 작성 초안을 만들 수 없습니다.");
       return;
     }
     createAttempt.current = nextLetterCreateAttempt(
       createAttempt.current, preparation.revision, () => crypto.randomUUID(),
     );
+    setCreateRetry(true);
     const payload = letterCreatePayload(createAttempt.current.requestId, createAttempt.current.preparationRevision);
     if (!payload) {
       setFailed(true); setMessage("초안 생성 요청을 준비하지 못했습니다.");
@@ -168,12 +186,14 @@ export default function LettersScreen({
         .includes(String(problemOf(data)?.code))) {
         // These responses confirm that this command did not create a draft.
         createAttempt.current = null;
+        setCreateRetry(false);
       }
       if (!response.ok) throw new Error(mutationMessage(response.status, data, "직접 작성 초안을 만들지 못했습니다."));
       if (response.status !== 201 || data === false || !isLetterView(data, applicationId)) {
         throw new Error("초안 생성 응답을 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
       }
       createAttempt.current = null;
+      setCreateRetry(false);
       router.push(`/applications/${applicationId}/letters/${data.id}`);
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
@@ -201,10 +221,11 @@ export default function LettersScreen({
 
     {preparation && <>
       <p>{preparation.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"} · 준비 저장 번호 {preparation.revision}</p>
-      {blocked && <p className="note">{blocked}</p>}
+      {blocked && !createRetry && <p className="note">{blocked}</p>}
+      {createRetry && <p className="note">이전 생성 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
       <p>
-        <button type="button" disabled={busy || !signedIn || !canCreate} onClick={() => { void createDraft(); }}>
-          {busy ? "만드는 중" : "직접 작성 초안 만들기"}
+        <button type="button" disabled={busy || !signedIn || !canSubmitCreate} onClick={() => { void createDraft(); }}>
+          {busy ? "만드는 중" : createRetry ? "같은 요청으로 다시 만들기" : "직접 작성 초안 만들기"}
         </button>
       </p>
     </>}
