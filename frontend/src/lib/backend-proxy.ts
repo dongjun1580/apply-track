@@ -1,10 +1,13 @@
 import "server-only";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
+const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
 export async function proxyBackend(request: Request, path: string) {
   const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
-  if (!paths.has(path) && !applicationPath) return new Response(null, { status: 404 });
+  const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
+  if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
+  if (!paths.has(path) && !applicationPath && !submissionPath) return new Response(null, { status: 404 });
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
   if (request.method === "POST" && request.headers.get("origin") !== expectedOrigin) {
     return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
@@ -16,6 +19,7 @@ export async function proxyBackend(request: Request, path: string) {
       if (value) headers.set(name, value);
     }
     let body: string | undefined;
+    const largePayload = applicationPath || submissionPath;
     if (request.method === "POST") {
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();
@@ -26,7 +30,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (applicationPath ? 262144 : 8192)) return new Response(null, { status: 413 });
+          if (size > (largePayload ? 262144 : 8192)) return new Response(null, { status: 413 });
           body += decoder.decode(value, { stream: true });
         }
         body += decoder.decode();
@@ -51,7 +55,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (applicationPath ? 1048576 : 262144)) throw new Error("response too large");
+          if (size > (largePayload ? 1048576 : 262144)) throw new Error("response too large");
           chunks.push(value);
         }
       } finally { await reader.cancel(); }
