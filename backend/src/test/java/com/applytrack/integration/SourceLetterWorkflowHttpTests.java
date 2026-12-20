@@ -1,0 +1,206 @@
+package com.applytrack.integration;
+
+import com.applytrack.auth.adapter.web.LinkedOidcUser;
+import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+class SourceLetterWorkflowHttpTests {
+    private static final Path STORAGE = storageRoot();
+    private static Path storageRoot() {
+        try { return Files.createTempDirectory("applytrack-source-letter-http-").toAbsolutePath().normalize(); }
+        catch (java.io.IOException failure) { throw new ExceptionInInitializerError(failure); }
+    }
+    @DynamicPropertySource static void storage(DynamicPropertyRegistry registry) {
+        registry.add("applytrack.files.root", STORAGE::toString);
+    }
+    @Autowired WebApplicationContext context;
+    @Autowired LinkExternalIdentity identities;
+    @Autowired JdbcTemplate jdbc;
+    private MockMvc mvc;
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final List<UUID> users = new ArrayList<>();
+    @BeforeEach void setup() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+    @AfterEach void cleanupOnlyThisTestsFixtures() {
+        for (UUID owner : users) {
+            for (String table : List.of("letter_answer", "letter_input", "letter_version", "preparation_source",
+                    "submitted_document", "question_capture", "question", "document_version", "document", "file_asset", "job_application")) {
+                jdbc.update("delete from " + table + " where owner_id=?", owner);
+            }
+            jdbc.update("delete from external_identity where user_id=?", owner);
+            jdbc.update("delete from app_user where id=?", owner);
+        }
+    }
+    @AfterAll static void cleanupDedicatedTemporaryStorage() throws Exception {
+        try (var paths = Files.walk(STORAGE)) {
+            for (var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                if (!path.toAbsolutePath().normalize().startsWith(STORAGE)) throw new IllegalStateException();
+                Files.deleteIfExists(path);
+            }
+        }
+    }
+    private RequestPostProcessor user() {
+        String subject = "source-letter-http-" + UUID.randomUUID();
+        UUID id = identities.link("google", subject);
+        users.add(id);
+        var token = new OidcIdToken("synthetic", Instant.now(), Instant.now().plusSeconds(60), Map.of("sub", subject));
+        var principal = new LinkedOidcUser(id, new DefaultOidcUser(List.of(), token));
+        return authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "google"));
+    }
+    private JsonNode create(RequestPostProcessor user, String path, Object body) throws Exception {
+        return json.readTree(mvc.perform(post(path).with(user).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(body))).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+    }
+    private String application(RequestPostProcessor user) throws Exception {
+        return create(user, "/api/applications", Map.of("requestId", UUID.randomUUID(), "companyName", "Example",
+                "postingTitle", "Original posting", "jobDescription", "Original duties", "deadline", Map.of("kind", "UNKNOWN")))
+                .path("id").asText();
+    }
+    private String upload(RequestPostProcessor user, String name, String content) throws Exception {
+        byte[] bytes = ("%PDF-1.7\n" + content + "\n%%EOF\n").getBytes(StandardCharsets.UTF_8);
+        return json.readTree(mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", name, "application/pdf", bytes))
+                .param("requestId", UUID.randomUUID().toString()).with(user).with(csrf()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText();
+    }
+    private JsonNode document(RequestPostProcessor user, String file) throws Exception {
+        return create(user, "/api/documents", Map.of("requestId", UUID.randomUUID(), "kind", "RESUME", "title", "기본 이력서", "fileId", file));
+    }
+    private String prep(String app) { return "/api/applications/" + app + "/preparation"; }
+    private void sources(RequestPostProcessor owner, String app, long revision, String version, long expected) throws Exception {
+        mvc.perform(put(prep(app) + "/sources").with(owner).with(csrf()).contentType("application/json").content(json.writeValueAsString(
+                Map.of("revision", revision, "sources", List.of(Map.of("kind", "RESUME", "documentVersionId", version))))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(expected));
+    }
+    private void question(RequestPostProcessor owner, String app, UUID id, long revision, String prompt, boolean confirmed) throws Exception {
+        mvc.perform(put(prep(app) + "/questions").with(owner).with(csrf()).contentType("application/json").content(json.writeValueAsString(
+                Map.of("revision", revision, "questions", List.of(Map.of("id", id, "prompt", prompt,
+                        "limitValue", 10, "limitUnit", "CHARACTERS", "spacePolicy", "INCLUDED", "confirmed", confirmed))))))
+                .andExpect(status().isOk());
+    }
+    private String answers(long revision, UUID question, String text) {
+        return json.writeValueAsString(Map.of("revision", revision, "answers", List.of(Map.of("questionId", question, "text", text))));
+    }
+
+    @Test void selectedVersionAndLetterInputsStayFixedAfterCurrentPreparationChanges() throws Exception {
+        var owner = user();
+        String app = application(owner);
+        String file = upload(owner, "original.pdf", "original resume");
+        JsonNode document = document(owner, file);
+        String doc = document.path("id").asText();
+        String firstVersion = document.path("latestVersion").path("id").asText();
+        sources(owner, app, 0, firstVersion, 1);
+        UUID questionId = UUID.randomUUID();
+        question(owner, app, questionId, 1, "기존 문항", true);
+        String path = "/api/applications/" + app + "/letters";
+        UUID request = UUID.randomUUID();
+        var creation = Map.of("requestId", request, "preparationRevision", 2);
+        JsonNode letter = create(owner, path, creation);
+        String letterId = letter.path("id").asText();
+        assertThat(letter.path("origin").asText()).isEqualTo("MANUAL");
+        assertThat(letter.path("answers").get(0).path("text").asText()).isEmpty();
+        assertThat(letter.path("inputs").get(0).path("documentVersionId").asText()).isEqualTo(firstVersion);
+        String nextFile = upload(owner, "replacement.pdf", "replacement resume");
+        JsonNode version = create(owner, "/api/documents/" + doc + "/versions",
+                Map.of("requestId", UUID.randomUUID(), "fileId", nextFile, "revision", 0));
+        String nextVersion = version.path("version").path("id").asText();
+        mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].documentVersionId").value(firstVersion));
+        sources(owner, app, 2, nextVersion, 3);
+        question(owner, app, questionId, 3, "나중에 수정한 문항", true);
+        mvc.perform(delete("/api/documents/" + doc).with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].inLibrary").value(false));
+        sources(owner, app, 0, nextVersion, 4);
+        assertThat(create(owner, path, creation).path("id").asText()).isEqualTo(letterId);
+        mvc.perform(get("/api/applications/" + app).with(owner)).andExpect(jsonPath("$.revision").value(0));
+        jdbc.update("update job_application set posting_title=?,revision=revision+1 where id=?", "New posting", UUID.fromString(app));
+        mvc.perform(get(path + "/" + letterId).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.posting.postingTitle").value("Original posting"))
+                .andExpect(jsonPath("$.answers[0].prompt").value("기존 문항"))
+                .andExpect(jsonPath("$.inputs[0].documentVersionId").value(firstVersion))
+                .andExpect(jsonPath("$.inputs[0].file.id").value(file));
+        String text = "  직접 작성한 답변입니다.\n다음 줄도 보존합니다.  ";
+        mvc.perform(put(path + "/" + letterId + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(0, questionId, text))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.answers[0].text").value(text));
+        mvc.perform(put(path + "/" + letterId + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(0, questionId, text.replace("\n", "\r\n")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(path).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].answers").doesNotExist())
+                .andExpect(jsonPath("$.items[0].posting").doesNotExist());
+        mvc.perform(post("/api/applications/" + app + "/submission").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 1, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))))
+                .andExpect(status().isOk());
+        mvc.perform(put(path + "/" + letterId + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(0, questionId, text))).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(put(path + "/" + letterId + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(1, questionId, "변경 시도"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PREPARATION_CLOSED"));
+    }
+
+    @Test void privateSourceAndLetterApisRequireOwnershipCsrfAndConfirmedQuestions() throws Exception {
+        var owner = user();
+        var stranger = user();
+        String app = application(owner);
+        String second = application(owner);
+        String path = "/api/applications/" + app + "/letters";
+        UUID request = UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("requestId", request, "preparationRevision", 0));
+        mvc.perform(post(path).with(owner).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(prep(app) + "/sources").with(stranger)).andExpect(status().isNotFound());
+        mvc.perform(post(path).with(owner).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("QUESTIONS_NOT_CONFIRMED"));
+        UUID question = UUID.randomUUID();
+        question(owner, app, question, 0, "직접 확인할 문항", false);
+        mvc.perform(post(path).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("requestId", request, "preparationRevision", 1))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("QUESTIONS_NOT_CONFIRMED"));
+        question(owner, app, question, 1, "직접 확인할 문항", true);
+        JsonNode letter = create(owner, path, Map.of("requestId", request, "preparationRevision", 2));
+        String detail = path + "/" + letter.path("id").asText();
+        mvc.perform(get(detail).with(stranger)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/applications/" + second + "/letters/" + letter.path("id").asText()).with(owner))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(detail + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(0, UUID.randomUUID(), "타 문항"))).andExpect(status().isBadRequest());
+        mvc.perform(get(detail).with(owner)).andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.answers[0].text").value(""));
+    }
+}

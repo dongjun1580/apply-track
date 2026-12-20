@@ -1,0 +1,359 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { isApplication } from "@/lib/application-response";
+import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
+import { formatFileSize, kindLabel } from "@/lib/document-response";
+import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
+import {
+  applySavedLetter, confirmDiscardUnsavedLetterDraft, isLetterDraftDirty, letterReadonlyFromParent,
+  nextAnswersSaveBody, shouldApplyLetterFetch, shouldClearLetterEditorOnLoad, updateLetterDraft,
+} from "@/lib/letter-draft";
+import { draftsFromLetter, letterAnswersSavePayload, type LetterAnswerDraft } from "@/lib/letter-request";
+import {
+  answersMatchNormalized, isLetterView, letterDownloadPath, MAX_ANSWER_LENGTH, type LetterView,
+} from "@/lib/letter-response";
+import { limitUnitLabel, spacePolicyLabel } from "@/lib/preparation-response";
+
+function mutationMessage(status: number, data: unknown, fallback: string): string {
+  const problem = problemOf(data);
+  if (status === 401) return "로그인이 필요합니다. 작성 중인 답변은 유지됩니다.";
+  if (status === 404) return "초안을 찾지 못했습니다. 작성 중인 답변은 유지됩니다.";
+  if (status === 409 && problem?.code === "REVISION_CONFLICT") {
+    return "다른 변경이 있어 저장하지 못했습니다. 작성 중인 답변은 유지됩니다. 최신 내용을 다시 확인해 주세요.";
+  }
+  if (status === 409 && problem?.code === "PREPARATION_CLOSED") {
+    return "지원 완료된 지원의 초안은 바꿀 수 없습니다. 화면을 읽기 전용으로 다시 확인해 주세요.";
+  }
+  if (status === 400 && problem?.code === "INVALID_LETTER") {
+    return "답변 내용을 확인해 주세요. 작성 중인 답변은 유지됩니다.";
+  }
+  return typeof problem?.detail === "string" ? problem.detail : fallback;
+}
+
+function snapshotText(value: string | null): string {
+  return value && value.trim() ? value : "확인할 수 없습니다.";
+}
+
+export default function LetterScreen({
+  applicationId,
+  letterId,
+  loginUrl,
+}: {
+  applicationId: string;
+  letterId: string;
+  loginUrl: string;
+}) {
+  const [login, setLogin] = useState<LoginReadiness | null>(null);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [authReload, setAuthReload] = useState(0);
+  const [view, setView] = useState<LetterView | null>(null);
+  const [drafts, setDrafts] = useState<LetterAnswerDraft[]>([]);
+  const [parentStatus, setParentStatus] = useState<"PREPARING" | "SUBMITTED" | null>(null);
+  const [loadMessage, setLoadMessage] = useState("불러오는 중입니다.");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [conflict, setConflict] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState("");
+  const saveAttempt = useRef<string | null>(null);
+  const generation = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  const loadGeneration = useRef(0);
+  const dirtyRef = useRef(false);
+  const viewRef = useRef<LetterView | null>(null);
+  const loadedKey = useRef<string | null>(null);
+  const explicitReload = useRef(false);
+  const [reloading, setReloading] = useState(false);
+
+  const readonly = letterReadonlyFromParent(parentStatus);
+  const dirty = view ? isLetterDraftDirty(drafts, view) : false;
+  const signedIn = login?.kind === "signed-in";
+  dirtyRef.current = dirty;
+  viewRef.current = view;
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setLogin(null); setAuthFailed(false);
+    async function check() {
+      try {
+        const [config, session] = await Promise.all([
+          fetch("/api/auth/status", { signal: abort.signal, cache: "no-store" }),
+          fetch("/api/auth/session", { signal: abort.signal, cache: "no-store" }),
+        ]);
+        if (!config.ok) throw new Error("로그인 상태 확인 실패");
+        const state = loginReadiness(await config.json(), session.status, session.ok ? await session.json() : null);
+        if (!abort.signal.aborted) setLogin(state);
+      } catch {
+        if (!abort.signal.aborted) setAuthFailed(true);
+      }
+    }
+    void check();
+    return () => abort.abort();
+  }, [authReload]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const current = ++loadGeneration.current;
+    const key = `${applicationId}:${letterId}`;
+    const identityChanged = loadedKey.current !== null && loadedKey.current !== key;
+    const firstLoad = loadedKey.current === null;
+    loadedKey.current = key;
+    if (identityChanged) {
+      dirtyRef.current = false;
+      saveAttempt.current = null;
+      explicitReload.current = false;
+    }
+    const clearEditor = shouldClearLetterEditorOnLoad(viewRef.current !== null, identityChanged || firstLoad);
+    if (clearEditor) {
+      setView(null); setDrafts([]); setParentStatus(null); setLoadFailed(false); setNotFound(false);
+      setLoadMessage("불러오는 중입니다."); setConflict(false);
+    } else {
+      setLoadFailed(false); setNotFound(false);
+      setLoadMessage("최신 초안을 불러오는 중입니다. 작성 중인 답변은 유지됩니다.");
+    }
+    setReloading(true);
+    async function load() {
+      try {
+        const [letterResponse, applicationResponse] = await Promise.all([
+          fetch(`/api/applications/${applicationId}/letters/${letterId}`, { signal: abort.signal, cache: "no-store" }),
+          fetch(`/api/applications/${applicationId}`, { signal: abort.signal, cache: "no-store" }),
+        ]);
+        if (!letterResponse.ok) {
+          if (letterResponse.status === 404) {
+            if (!abort.signal.aborted && current === loadGeneration.current) {
+              explicitReload.current = false;
+              setNotFound(true);
+              setLoadFailed(true);
+              setLoadMessage(clearEditor
+                ? "초안을 찾지 못했습니다."
+                : "초안을 찾지 못했습니다. 작성 중인 답변은 유지됩니다.");
+            }
+            return;
+          }
+          throw new Error(letterResponse.status === 401 ? "로그인 후 초안을 확인할 수 있습니다." : "초안을 불러오지 못했습니다.");
+        }
+        if (!applicationResponse.ok) {
+          throw new Error(applicationResponse.status === 401 ? "로그인 후 지원 상태를 확인할 수 있습니다."
+            : applicationResponse.status === 404 ? "지원 정보를 찾지 못했습니다."
+            : "지원 상태를 불러오지 못했습니다.");
+        }
+        const letterData: unknown = await letterResponse.json();
+        const applicationData: unknown = await applicationResponse.json();
+        if (!shouldApplyLetterFetch({
+          dirty: dirtyRef.current,
+          explicitReload: explicitReload.current || clearEditor,
+          generation: current,
+          currentGeneration: loadGeneration.current,
+          aborted: abort.signal.aborted,
+        })) return;
+        if (!isLetterView(letterData, applicationId, letterId)) throw new Error("초안 응답을 확인하지 못했습니다.");
+        if (!isApplication(applicationData) || applicationData.id !== applicationId) {
+          throw new Error("지원 상태 응답을 확인하지 못했습니다.");
+        }
+        dirtyRef.current = false;
+        explicitReload.current = false;
+        setView(letterData);
+        setDrafts(draftsFromLetter(letterData));
+        setParentStatus(applicationData.submissionStatus);
+        setLoadMessage("");
+        setLoadFailed(false);
+        setConflict(false);
+      } catch (error) {
+        if (!abort.signal.aborted && current === loadGeneration.current) {
+          explicitReload.current = false;
+          setLoadFailed(true);
+          const text = koreanError(error, "초안을 불러오지 못했습니다.");
+          setLoadMessage(!clearEditor && !text.includes("유지")
+            ? `${text} 작성 중인 답변은 유지됩니다.`
+            : text);
+        }
+      } finally {
+        if (current === loadGeneration.current) setReloading(false);
+      }
+    }
+    void load();
+    return () => abort.abort();
+  }, [applicationId, letterId, reload]);
+
+  useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => () => {
+    generation.current += 1;
+    loadGeneration.current += 1;
+    controller.current?.abort();
+  }, [applicationId, letterId]);
+
+  function requestReload() {
+    if (!confirmDiscardUnsavedLetterDraft(dirty, message => window.confirm(message))) return;
+    explicitReload.current = true;
+    setReload(value => value + 1);
+  }
+
+  function changeAnswer(questionId: string, text: string) {
+    setDrafts(current => updateLetterDraft(current, questionId, text));
+    saveAttempt.current = null;
+    setFailed(false);
+    setMessage("");
+    setConflict(false);
+  }
+
+  async function saveAnswers(event: FormEvent) {
+    event.preventDefault();
+    if (!view || busy || reloading) return;
+    if (parentStatus === null) {
+      setFailed(true); setMessage("지원 상태를 확인한 뒤 답변을 저장해 주세요. 작성 중인 답변은 유지됩니다.");
+      return;
+    }
+    if (readonly) {
+      setFailed(true); setMessage("지원 완료된 지원의 초안은 읽기만 할 수 있습니다.");
+      return;
+    }
+    if (!signedIn) {
+      setFailed(true); setMessage("로그인 상태를 확인한 뒤 답변을 저장해 주세요. 작성 중인 답변은 유지됩니다.");
+      return;
+    }
+    const payload = letterAnswersSavePayload(
+      view.revision, drafts, view.answers.map(answer => answer.questionId),
+    );
+    if (!payload) {
+      setFailed(true); setMessage("답변은 문항마다 있어야 하며, 제어 문자 없이 20000자까지 입력할 수 있습니다. 작성 중인 답변은 유지됩니다.");
+      return;
+    }
+    const body = JSON.stringify(payload);
+    saveAttempt.current = nextAnswersSaveBody(saveAttempt.current, body);
+    const current = ++generation.current;
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setBusy(true); setFailed(false); setMessage("답변을 중간 저장하는 중입니다.");
+    try {
+      const csrf = await readCsrf(abort.signal);
+      const response = await fetch(`/api/applications/${applicationId}/letters/${letterId}/answers`, {
+        method: "PUT",
+        signal: abort.signal,
+        headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
+        body: saveAttempt.current,
+      });
+      const data = await readJson(response);
+      if (current !== generation.current) return;
+      if (response.status === 409 && (problemOf(data)?.code === "REVISION_CONFLICT" || problemOf(data)?.code === "PREPARATION_CLOSED")) {
+        setConflict(true);
+        throw new Error(mutationMessage(409, data, "답변을 저장하지 못했습니다. 작성 중인 답변은 유지됩니다."));
+      }
+      if (!response.ok) throw new Error(mutationMessage(response.status, data, "답변을 저장하지 못했습니다. 작성 중인 답변은 유지됩니다."));
+      if (response.status !== 200 || !isLetterView(data, applicationId, letterId)) {
+        throw new Error("답변 저장 응답을 확인하지 못했습니다. 작성 중인 답변은 유지되며 같은 내용으로 다시 시도해 주세요.");
+      }
+      if (!answersMatchNormalized(data, payload.answers)) {
+        throw new Error("저장된 답변이 요청과 다릅니다. 작성 중인 답변은 유지됩니다. 최신 내용을 다시 확인해 주세요.");
+      }
+      saveAttempt.current = null;
+      const applied = applySavedLetter(data);
+      setView(applied.view);
+      setDrafts(applied.drafts);
+      setConflict(false);
+      setMessage("답변을 중간 저장했습니다. 최종 확정이나 지원 상태 변경은 하지 않았습니다.");
+    } catch (error) {
+      if (current !== generation.current || abort.signal.aborted) return;
+      setFailed(true);
+      setMessage(koreanError(error, "연결하지 못했습니다. 작성 중인 답변은 유지됩니다. 같은 내용으로 다시 시도해 주세요."));
+    } finally {
+      if (current === generation.current) setBusy(false);
+    }
+  }
+
+  return <>
+    <section aria-label="로그인 상태">
+      <p role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
+        : !login ? "로그인 상태를 확인하는 중입니다."
+        : login.kind === "signed-in" ? `${login.displayName}님으로 로그인했습니다.`
+        : login.googleConfigured ? "답변을 저장하려면 먼저 로그인해 주세요."
+        : "Google 로그인이 아직 준비 중입니다. 준비 후 답변을 저장할 수 있습니다."}</p>
+      {authFailed && <button type="button" onClick={() => setAuthReload(value => value + 1)}>로그인 상태 다시 확인</button>}
+      {login?.kind === "signed-out" && login.googleConfigured && <p><a href={loginUrl} onClick={event => {
+        if (dirty && !window.confirm("로그인 페이지로 이동하면 작성 중인 답변이 사라집니다. 이동할까요?")) {
+          event.preventDefault();
+        }
+      }}>Google 계정으로 로그인</a></p>}
+    </section>
+
+    <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
+    {loadFailed && !notFound && <button type="button" disabled={reloading} onClick={requestReload}>초안 다시 불러오기</button>}
+    {conflict && <p>
+      <button type="button" disabled={busy || reloading} onClick={requestReload}>최신 초안 다시 확인</button>
+    </p>}
+
+    {view && parentStatus && <>
+      <p>직접 작성 초안 · 저장 번호 {view.revision} · {parentStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
+      {readonly && <p className="note">지원 완료된 지원의 초안은 읽기만 할 수 있습니다. 초안 상태가 작성 중이어도 지원 완료이면 수정하지 않습니다.</p>}
+      <p className="note">자동 생성 결과가 아닙니다. 중간 저장은 공고별 글자 수·바이트 제한을 검사하지 않습니다.</p>
+
+      <section className="status-card" aria-labelledby="posting-heading">
+        <h2 id="posting-heading">고정된 공고</h2>
+        <p>{view.posting.companyName} · {view.posting.postingTitle}</p>
+        <p>{snapshotText(view.posting.sourceUrl)}</p>
+        <h3>상세 업무</h3>
+        <p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(view.posting.jobDescription)}</p>
+        <h3>자격 요건</h3>
+        <p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(view.posting.qualifications)}</p>
+      </section>
+
+      <section className="status-card" aria-labelledby="input-heading">
+        <h2 id="input-heading">고정된 선택 문서</h2>
+        {view.inputs.length === 0 && <p>이 초안을 만들 때 선택한 기본 문서가 없습니다.</p>}
+        {view.inputs.map(input => {
+          const href = letterDownloadPath(input.file.id);
+          return <article key={input.documentVersionId}>
+            <h3>{kindLabel(input.kind)}</h3>
+            <p>{input.documentTitle} · 버전 {input.versionNo}</p>
+            <p>{input.file.originalName} · {formatFileSize(input.file.size)}</p>
+            {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
+          </article>;
+        })}
+      </section>
+
+      <section className="status-card" aria-labelledby="answer-heading">
+        <h2 id="answer-heading">문항과 답변</h2>
+        {readonly ? [...view.answers].sort((left, right) => left.position - right.position).map(answer => <article key={answer.questionId}>
+          <h3>{answer.position}번 문항</h3>
+          <p style={{ whiteSpace: "pre-wrap" }}>{answer.prompt}</p>
+          <p>제한: {answer.limitValue === null ? "없음" : `${answer.limitValue} · ${limitUnitLabel(answer.limitUnit)}`}</p>
+          <p>공백: {spacePolicyLabel(answer.spacePolicy)}</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{answer.text || "아직 작성하지 않았습니다."}</p>
+        </article>) : <form onSubmit={saveAnswers}>
+          {[...view.answers].sort((left, right) => left.position - right.position).map(answer => {
+            const draft = drafts.find(item => item.questionId === answer.questionId);
+            return <fieldset key={answer.questionId} className="status-card">
+              <legend>{answer.position}번 문항</legend>
+              <p style={{ whiteSpace: "pre-wrap" }}>{answer.prompt}</p>
+              <p>제한: {answer.limitValue === null ? "없음" : `${answer.limitValue} · ${limitUnitLabel(answer.limitUnit)}`}</p>
+              <p>공백: {spacePolicyLabel(answer.spacePolicy)}</p>
+              <p>
+                <label htmlFor={`answer-${answer.questionId}`}>답변</label>
+                <textarea id={`answer-${answer.questionId}`} value={draft?.text ?? ""} maxLength={MAX_ANSWER_LENGTH}
+                  disabled={busy || reloading} rows={8} style={{ width: "100%" }}
+                  onChange={event => changeAnswer(answer.questionId, event.target.value)} />
+              </p>
+            </fieldset>;
+          })}
+          <p>
+            <button type="submit" disabled={busy || reloading || !signedIn}>{busy ? "저장 중" : "답변 중간 저장"}</button>
+          </p>
+          <p className="note">빈 답변도 중간 저장할 수 있습니다. 저장 실패 시 작성 내용은 유지됩니다.</p>
+        </form>}
+      </section>
+      <p role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
+    </>}
+  </>;
+}

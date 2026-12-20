@@ -60,7 +60,7 @@ docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 ./scripts/check-foundation.ps1
 ```
 
-빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비 저장/조회를 포함한다. V1~V8은 Flyway로 적용하고 `ddl-auto=validate`를 사용한다.
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비·기본 문서 선택·직접 작성 초안 저장/조회를 포함한다. V1~V10은 Flyway로 적용하고 `ddl-auto=validate`를 사용한다.
 
 백엔드는 기동 시 빌드한 JAR을 컨테이너 내부 `/tmp/apply-track-runtime.jar`로 복사해 실행한다. 검증의 bootJar가 공유 workspace 산출물을 다시 써도 실행 중인 Boot loader가 읽는 파일은 바뀌지 않는다. 소스 변경 반영은 백엔드를 재기동한다. 임시 JAR은 제품 업로드 파일/DB 볼륨과 별개다.
 
@@ -116,7 +116,7 @@ PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후
 
 프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
 
-현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 문서 버전/제출본·PNG/JPEG 캡처·문항 직접 입력/확인을 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 자동 판독·AI 초안·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
+현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 문서 버전/제출본·PNG/JPEG 캡처·문항 직접 입력/확인·기본 문서 특정 버전 선택·직접 작성 초안 중간 저장을 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 자동 판독·문서 내용 추출·AI 생성·최종 확정/복사·Gmail·운영 배포는 후속이다. 선택 JSON 중계는1MiB, 초안 JSON 중계는8MiB이며 다른 경로의 기존 제한은 유지한다. 백엔드는 기동 JAR을 `/tmp/apply-track-runtime.jar`로 복사해 실행하는 기존 격리를 유지한다. 이번 확장은 백엔드160건/bootJar, 프론트75건/lint/typecheck/build, HTTP90조건과 health/HTML 검사를 통과했다. 실제 Google·브라우저 검증은 미실행이며 자세한 결과는 [인수인계](project-context.md)에 기록한다. 이전 문항 준비 단계의 백엔드129건·프론트55건은 당시 결과다.
 
 ## 5. 비공개 파일 보관
 
@@ -133,3 +133,5 @@ py -3 scripts/check-document-http.py
 로그인한 파일 업로드→문서 등록→제출본 연결→원본 교체/숨김 후 옛 파일 다운로드는 `DocumentWorkflowHttpTests`에서 실제 PostgreSQL·전용 임시 파일 저장소와 테스트용 검증 principal로 확인한다. 실제 Google 브라우저 로그인 검증을 대신하지 않는다.
 
 문항 준비의 경로/PUT/Origin/CSRF 검사는 `py -3 scripts/check-preparation-http.py`로 실행한다. 기본 접속 주소는 Windows localhost의 IPv6 재시도 지연을 피하는 `http://127.0.0.1:3000`이며 Origin은 신뢰된 `http://localhost:3000`을 사용한다. 변경한 경우 `--frontend-url`, `--origin`을 지정한다. 실제 이미지 업로드→캡처 연결→문항 저장→숨김 후 원본 보존은 `PreparationWorkflowHttpTests`로 확인한다.
+
+기본 문서 선택·직접 작성 초안의 미인증/CSRF/경로·크기 중계 검사는 `py -3 scripts/check-letter-http.py`로 실행한다. 접속 주소와 Origin 기본값은 준비 검사와 같다. 이 스크립트는 로그인하거나 지원 데이터를 쓰지 않는다. 로그인한 선택 저장→초안 생성→답변 중간 저장과 숨긴 선택 유지·고정 입력 보존은 결합 HTTP 테스트로 확인한다. 실제 Google 브라우저 로그인 검증을 대신하지 않는다.
