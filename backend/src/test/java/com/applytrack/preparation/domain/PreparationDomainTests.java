@@ -11,6 +11,8 @@ class PreparationDomainTests {
         assertThat(QuestionPrompt.normalize("  지원 동기  ")).isEqualTo("지원 동기");
         assertThatThrownBy(() -> QuestionPrompt.normalize("   ")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> QuestionPrompt.normalize("a".repeat(5001))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QuestionPrompt.normalize("문항\u0000내용")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(QuestionPrompt.normalize("문항\n내용\t확인")).contains("\n", "\t");
 
         assertThat(QuestionLimit.of(null, "UNKNOWN").unit()).isEqualTo(LimitUnit.UNKNOWN);
         assertThat(QuestionLimit.of(100, "CHARACTERS").value()).isEqualTo(100);

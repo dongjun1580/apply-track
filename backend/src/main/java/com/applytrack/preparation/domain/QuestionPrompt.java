@@ -10,6 +10,9 @@ public final class QuestionPrompt {
         if (prompt == null) {
             throw new IllegalArgumentException("prompt is required");
         }
+        if (prompt.chars().anyMatch(ch -> Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t')) {
+            throw new IllegalArgumentException("prompt contains unsupported control characters");
+        }
         String trimmed = prompt.trim();
         if (trimmed.isEmpty() || trimmed.length() > MAX_LENGTH) {
             throw new IllegalArgumentException("prompt must be 1 to 5000 characters");

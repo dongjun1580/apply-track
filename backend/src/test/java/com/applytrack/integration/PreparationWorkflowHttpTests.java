@@ -98,7 +98,7 @@ class PreparationWorkflowHttpTests {
         mvc.perform(get("/api/applications/" + app).with(owner)).andExpect(jsonPath("$.revision").value(0))
                 .andExpect(jsonPath("$.submissionStatus").value("PREPARING"));
         mvc.perform(post("/api/applications/" + app + "/submission").with(owner).with(csrf()).contentType("application/json")
-                .content(json.writeValueAsString(Map.of("revision", 0, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul"))))))
+                .content(json.writeValueAsString(Map.of("revision", 0, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
         mvc.perform(put(path + "/questions").with(owner).with(csrf()).contentType("application/json").content(body(1, confirmed)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))

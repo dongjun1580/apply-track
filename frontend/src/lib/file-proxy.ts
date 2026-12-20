@@ -7,6 +7,8 @@ const MAX_ERROR_BYTES = 8192;
 const MAX_SUCCESS_JSON_BYTES = 16384;
 const TIMEOUT_MS = 60000;
 const ALLOWED_MIME = new Set([
+  "image/png",
+  "image/jpeg",
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);

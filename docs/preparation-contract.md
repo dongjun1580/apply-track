@@ -1,6 +1,6 @@
 # 문항 캡처·확인 계약 (F07)
 
-2026-12-20. 지원 상세의 준비 중 지원에서 캡처를 보관하고 문항을 직접 입력·수정·확인한다. 자동 판독/AI 연결은 아직 없으며 읽힌 문항이나 성공 결과를 꾸미지 않는다. 캡처 이미지 형식은 사용자 선택을 기다리는 중이다. 기존 PDF/DOCX 기본 문서 정책은 유지한다.
+2026-12-21. 지원 상세의 준비 중 지원에서 캡처를 보관하고 문항을 직접 입력·수정·확인한다. 자동 판독/AI 연결은 아직 없으며 읽힌 문항이나 성공 결과를 꾸미지 않는다. 캡처는 PNG·JPG/JPEG, 이미지당10MiB를 구현 기본값으로 둔다. 형식 선택 질문의 별도 답변은 아직 없으며 사용자 확정으로 기록하지 않는다. WebP는 포함하지 않는다. 기존 PDF/DOCX 기본 문서 정책은 유지한다.
 
 ## 저장과 상태
 
@@ -11,6 +11,8 @@
 ## API
 
 공통 경로 `/api/applications/{applicationId}/preparation`, 서버 CurrentUser 소유자, 로그인/쓰기 CSRF 필수.
+
+준비 JSON 요청/응답은1MiB로 제한한다. 문항30개·각5000자의 한글·JSON 이스케이프를 수용하기 위한 상한이다. 다른 기존 JSON 요청 제한은 유지한다.
 
 - GET 공통 경로 →200 PreparationView. 없는/타인/휴지통 지원404 APPLICATION_NOT_FOUND. 캡처/문항이 없으면 빈 배열, revision0.
 - POST `.../captures` `{requestId,fileId,revision}` →201 `{captureId,preparation:PreparationView}`. READY 캡처 이미지만 허용한다. 최대20개, 순서는 서버에서 마지막+1. `(application_id,request_id)` 유일. 같은 키/같은 파일 재시도는 같은 captureId와 현재 view, 다른 파일409 REQUEST_CONFLICT. 재시도는 예상 revision보다 먼저 검사하며 제거된 캡처를 복원하지 않는다. 같은 파일을 새 키로 중복 연결하면409 CAPTURE_EXISTS.

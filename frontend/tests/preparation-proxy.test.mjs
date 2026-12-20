@@ -23,6 +23,23 @@ async function withUpstream(fetchResponse, check) {
 const applicationId = "12345678-1234-1234-1234-123456789012";
 const captureId = "22345678-1234-1234-1234-123456789012";
 
+test("accepts thirty full Korean prompts within the preparation JSON bound", async () => {
+  const path = `/api/applications/${applicationId}/preparation/questions`;
+  const body = JSON.stringify({ revision: 0, questions: Array.from({ length: 30 }, (_, index) => ({
+    id: `00000000-0000-0000-0000-${String(index + 1).padStart(12, "0")}`,
+    prompt: "가".repeat(5000), limitValue: null, limitUnit: "UNKNOWN", spacePolicy: "UNKNOWN", confirmed: false,
+  })) });
+  assert.ok(globalThis.Buffer.byteLength(body) > 262144);
+  assert.ok(globalThis.Buffer.byteLength(body) < 1048576);
+  await withUpstream(async (_url, options) => {
+    assert.equal(options.body, body);
+    return globalThis.Response.json({ accepted: true });
+  }, async () => {
+    const response = await proxyBackend(jsonRequest(path, "PUT", "http://localhost:3000", body), path);
+    assert.equal(response.status, 200);
+  });
+});
+
 function jsonRequest(path, method = "GET", origin = "http://localhost:3000", body) {
   const headers = { origin, cookie: "JSESSIONID=synthetic", "x-csrf-token": "synthetic-token" };
   if (body) headers["content-type"] = "application/json";

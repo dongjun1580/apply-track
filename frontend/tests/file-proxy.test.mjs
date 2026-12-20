@@ -6,6 +6,19 @@ import { proxyFileDownload, proxyFileUpload } from "../src/lib/file-proxy.ts";
 
 const fileId = "12345678-1234-1234-1234-123456789012";
 
+test("streams a private capture attachment while keeping images out of document JSON validation", async () => {
+  const bytes = new Uint8Array([137, 80, 78, 71]);
+  await withUpstream(async () => new globalThis.Response(bytes, { headers: {
+    "content-type": "image/png", "content-length": "4", "content-disposition": "attachment; filename=capture.png",
+  } }), async () => {
+    const response = await proxyFileDownload(new globalThis.Request(`http://localhost:3000/api/files/${fileId}`), fileId);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+  });
+});
+
 async function withUpstream(fetchResponse, check) {
   const previousFetch = globalThis.fetch;
   const previousOrigin = process.env.FRONTEND_URL;
