@@ -8,7 +8,7 @@
 
 ### F07 기본 문서 버전 선택·직접 작성 초안 구현 결과 (2026-12-21)
 
-- 통합 브랜치 `feature/preparation-sources`, base=`feature/preparation-questions`. [문서 선택·초안 계약](letter-draft-contract.md), V9/V10, 선택 API와 직접 작성 DRAFT 생성/목록/상세/답변 중간 저장 및 화면/BFF를 구현했다. main 병합·배포는 하지 않았다. AI 자동 생성·문서 내용 추출·최종 확정/복사·제출본의 자기소개서 연결은 아직 없다.
+- 통합 브랜치 `feature/preparation-sources`, base=`feature/preparation-questions`, [초안 PR #9](https://github.com/dongjun1580/apply-track/pull/9). [문서 선택·초안 계약](letter-draft-contract.md), V9/V10, 선택 API와 직접 작성 DRAFT 생성/목록/상세/답변 중간 저장 및 화면/BFF를 구현했다. main 병합·배포는 하지 않았다. AI 자동 생성·문서 내용 추출·최종 확정/복사·제출본의 자기소개서 연결은 아직 없다.
 - 이력서/자기소개서는 역할별 특정 버전을 직접 선택하며 최신 버전으로 자동 교체하지 않는다. 숨긴 기존 선택을 유지하거나 해제할 수 있지만 새로 숨긴 버전을 선택할 수는 없다. 선택 저장은 준비 revision만 갱신한다. 초안은 당시 공고·확인 문항/제한·선택 버전/문서명을 고정하고 빈 답변으로 시작한다. 답변 중간 저장은 초안 revision만 갱신하며 지원/준비 revision과 고정 입력을 바꾸지 않는다. 소유권·CSRF·동시 수정·동일 요청 재시도·SUBMITTED 변경 차단을 적용했다. 선택 JSON은1MiB, 초안 JSON은8MiB다.
 - Cursor 병렬3담당: `H:/apply-track-source-selection`/`feature/source-selection-api`(선택 API), `H:/apply-track-letter-drafts`/`feature/manual-letter-api`(고정 입력·답변 초안), `H:/apply-track-letter-ui`/`feature/manual-letter-ui`(Grok 화면/BFF). 중단 후 Cursor에 `H:/apply-track-source-resume-fix`(테스트 기대값 수정), `H:/apply-track-letter-ui-review`(입력 유실·재시도 검토), `H:/apply-track-source-letter-docs`(문서 초안)를 추가 배정했다. 루트가 계약/DDL·결합 HTTP 테스트·diff 검토/통합·실행 검증을 맡았다. 최종 수정은 통합 브랜치를 기준으로 한다. CLI는 모두 종료됐다.
 - 사용자 요청에 따라 큰 구현·분석·초안 리뷰·문서 초안은 Cursor에 우선 위임하고 루트는 검토·통합·검증에 집중하는 규칙을 AGENTS.md에 기록했다. 개인 키트/비밀 설정은 CLI에 전달하지 않는다. Cursor 이용 가능 예상 기간은2027-01-08~09이며 사용량 절감률은 측정하지 않았다.
