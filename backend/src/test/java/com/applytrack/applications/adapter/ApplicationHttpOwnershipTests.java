@@ -178,13 +178,17 @@ class ApplicationHttpOwnershipTests {
         assertThat(first.getHeader("Location")).isEqualTo("/api/applications/" + id);
         mvc.perform(get("/api/applications/" + id).with(firstUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.postingTitle").value("Engineer"))
-                .andExpect(jsonPath("$.jobDescription").value("Test job description"));
+                .andExpect(jsonPath("$.jobDescription").value("Test job description"))
+                .andExpect(jsonPath("$.submittedOn").value((Object) null))
+                .andExpect(jsonPath("$.submittedPosting").value((Object) null));
         mvc.perform(get("/api/applications").with(firstUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].jobDescription").doesNotExist())
                 .andExpect(jsonPath("$.items[0].qualifications").doesNotExist())
                 .andExpect(jsonPath("$.items[0].memo").doesNotExist())
-                .andExpect(jsonPath("$.items[0].sourceUrl").doesNotExist());
+                .andExpect(jsonPath("$.items[0].sourceUrl").doesNotExist())
+                .andExpect(jsonPath("$.items[0].submittedPosting").doesNotExist())
+                .andExpect(jsonPath("$.items[0].submittedOn").value((Object) null));
         mvc.perform(get("/api/applications/" + id).with(otherUser)).andExpect(status().isNotFound());
         mvc.perform(get("/api/applications").with(otherUser))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));

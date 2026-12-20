@@ -1,8 +1,22 @@
 package com.applytrack.applications.adapter.web;
-import org.springframework.context.annotation.*;
-import com.applytrack.applications.application.*;
-@Configuration public class ApplicationConfiguration {
-    @Bean ApplicationOperations applicationOperations(ApplicationStore store){
-        return new ApplicationService(store);
+
+import com.applytrack.applications.application.ApplicationOperations;
+import com.applytrack.applications.application.ApplicationService;
+import com.applytrack.applications.application.ApplicationStore;
+import java.time.Clock;
+import java.time.ZoneId;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class ApplicationConfiguration {
+    @Bean
+    Clock applicationClock() {
+        return Clock.system(ZoneId.of("Asia/Seoul"));
+    }
+
+    @Bean
+    ApplicationOperations applicationOperations(ApplicationStore store, Clock clock) {
+        return new ApplicationService(store, clock);
     }
 }
