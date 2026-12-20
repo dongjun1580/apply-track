@@ -97,6 +97,61 @@ test("rejects invalid submission paths before calling the backend", async () => 
   });
 });
 
+function jsonRequest(path, method = "GET", origin = "http://localhost:3000", body) {
+  const headers = { origin, cookie: "JSESSIONID=synthetic", "x-csrf-token": "synthetic-token" };
+  if (body) headers["content-type"] = "application/json";
+  return new globalThis.Request(`http://0.0.0.0:3000${path}`, { method, body, headers });
+}
+
+test("proxies document library, versions, hide, and submitted-document JSON paths with existing security", async () => {
+  const documentId = "22345678-1234-1234-1234-123456789012";
+  await withUpstream(async (url, options) => {
+    assert.equal(options.headers.get("cookie"), "JSESSIONID=synthetic");
+    if (options.method === "POST" || options.method === "DELETE") {
+      assert.equal(options.headers.get("x-csrf-token"), "synthetic-token");
+    }
+    if (String(url).endsWith("/api/documents") && options.method === "POST") {
+      return globalThis.Response.json({ id: documentId }, { status: 201 });
+    }
+    if (String(url).includes("/submitted-documents") && options.method === "POST") {
+      return globalThis.Response.json({ id: applicationId }, { status: 201 });
+    }
+    if (options.method === "DELETE") return new globalThis.Response(null, { status: 204 });
+    return globalThis.Response.json({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  }, async () => {
+    assert.equal((await proxyBackend(jsonRequest("/api/documents?page=0&size=20"), "/api/documents?page=0&size=20")).status, 200);
+    assert.equal((await proxyBackend(jsonRequest("/api/documents", "POST", "http://localhost:3000", "{}"), "/api/documents")).status, 201);
+    assert.equal((await proxyBackend(jsonRequest(`/api/documents/${documentId}`), `/api/documents/${documentId}`)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(`/api/documents/${documentId}/versions?page=0&size=20`), `/api/documents/${documentId}/versions?page=0&size=20`)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(`/api/documents/${documentId}/versions`, "POST", "http://localhost:3000", "{}"), `/api/documents/${documentId}/versions`)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(`/api/applications/${applicationId}/submitted-documents`), `/api/applications/${applicationId}/submitted-documents`)).status, 200);
+    assert.equal((await proxyBackend(jsonRequest(`/api/applications/${applicationId}/submitted-documents`, "POST", "http://localhost:3000", "{}"), `/api/applications/${applicationId}/submitted-documents`)).status, 201);
+    const hidden = await proxyBackend(jsonRequest(`/api/documents/${documentId}`, "DELETE"), `/api/documents/${documentId}`);
+    assert.equal(hidden.status, 204);
+    assert.equal((await proxyBackend(jsonRequest("/api/documents", "POST", "https://foreign.example", "{}"), "/api/documents")).status, 403);
+    assert.equal((await proxyBackend(jsonRequest(`/api/documents/${documentId}`, "DELETE", "https://foreign.example"), `/api/documents/${documentId}`)).status, 403);
+  });
+});
+
+test("rejects invalid document paths, file JSON proxying, and oversized document writes", async () => {
+  const documentId = "22345678-1234-1234-1234-123456789012";
+  await withUpstream(() => { assert.fail("upstream must not be called"); }, async () => {
+    const invalid = [
+      "/api/documents/not-a-uuid",
+      `/api/documents/${documentId}/versions/extra`,
+      `/api/documents/${documentId}/../${documentId}`,
+      "/api/files",
+      `/api/files/${documentId}`,
+      `/api/applications/${applicationId}/submitted-documents?retry=1`,
+      "/api/applications/not-a-uuid/submitted-documents",
+    ];
+    for (const path of invalid) {
+      assert.equal((await proxyBackend(jsonRequest(path, "POST", "http://localhost:3000", "{}"), path)).status, 404);
+    }
+    assert.equal((await proxyBackend(jsonRequest("/api/documents", "POST", "http://localhost:3000", "x".repeat(8193)), "/api/documents")).status, 413);
+  });
+});
+
 test("keeps a large confirmed detail and retained posting within the application response limit", async () => {
   const longField = "가".repeat(19990);
   const detail = { id: applicationId, jobDescription: longField, qualifications: longField,
