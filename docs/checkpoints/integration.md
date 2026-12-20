@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T19:50:20Z
-- Work item: F07/F08 자기소개서 확정·복사·제출본 연결
+- Updated (UTC): 2026-12-20T19:55:07Z
+- Work item: F07/F08 확정·복사·제출본 연결 통합 검증
 - Branch: feature/letter-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: efa8c61
+- Existing commit before this checkpoint: f4c2cbf
 
 ## Progress
 
-Cursor3담당 구현 진행 중. 루트는 확정→fork→지원 완료→확정본 연결의 실제 MockMvc/PG 결합 테스트와 HTTP 검사 확장을 저장했다. V11의 기존 초안/파일 참조 보존 및 배타 출처/확정 시각 제약을 독립 스키마에서 확인 후 롤백했다.
+Cursor letters/documents/frontend 구현과 UI 재시도 추가 검토·문서 초안을 리뷰해 통합했다. 원본/파생 생성 응답이 이후 CONFIRMED여도 같은 요청 결과로 처리하도록 보완했다.
 
 ## Validation
 
-V10→V11 합성 기존 데이터 보존/제약 검증 통과. 새 구현 테스트·빌드·HTTP는 아직 미실행.
+backend179 실패/오류/스킵0 및 bootJar; frontend82/lint/typecheck/build 통과. V10→V11 기존 초안/파일 보존/제약 검증 통과. 기본 DB V1~V11 success 및 관련13테이블0. HTTP 실행 검증 대기, 브라우저 클립보드/실제 Google/사람인 미검증.
 
 ## Running commands / sessions
 
-Cursor86623,79542,65609; DB healthy
+compose up --wait session57551; Cursor/테스트는 모두 종료
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-담당 결과 검토/통합 후 컨테이너 검사, 인수인계와 PR 정리.
+서비스 healthy 후 HTTP101조건/health 실행, 문서 최종 상태·PR·인수인계 저장.
 
 ## Changes before this checkpoint write
 
