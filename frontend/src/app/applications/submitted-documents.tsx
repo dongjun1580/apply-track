@@ -1,16 +1,29 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
 import {
-  fileDownloadPath, formatFileSize, isDocumentPage, isSubmittedDocumentList, isSubmittedDocumentView,
-  isVersionPage, kindLabel, type DocumentKind, type DocumentView, type FileInfo, type SubmittedDocumentView, type VersionView,
+  fileDownloadPath, formatFileSize, isDocumentPage, isFileSubmittedDocumentView, isLetterSubmittedDocumentView,
+  isSubmittedDocumentList, isSubmittedDocumentView, isVersionPage, kindLabel,
+  type DocumentKind, type DocumentView, type FileInfo, type SubmittedDocumentView, type VersionView,
 } from "@/lib/document-response";
 import { submittedDocumentPayload } from "@/lib/document-request";
 import { FILE_ACCEPT, nextUploadAttempt, validateSelectedFile, type UploadAttempt } from "@/lib/file-selection";
+import { isLetterSummaryPage, confirmedLetterDetailPath, type LetterSummary } from "@/lib/letter-response";
 import { uploadBrowserFile } from "@/lib/upload-file";
 
 function SubmittedFacts({ item }: { item: SubmittedDocumentView }) {
+  if (isLetterSubmittedDocumentView(item)) {
+    const href = confirmedLetterDetailPath(item.applicationId, item.letterVersionId);
+    return <article className="status-card">
+      <h4>{kindLabel(item.kind)}</h4>
+      <p>확정한 자기소개서 버전을 실제 제출본으로 보관했습니다.</p>
+      {href ? <p><Link href={href}>확정본 상세</Link></p> : <p>확정본을 열 수 없습니다.</p>}
+      <p className="note">보관한 실제 제출 확정본은 바꾸거나 지울 수 없습니다.</p>
+    </article>;
+  }
+  if (!isFileSubmittedDocumentView(item)) return null;
   const href = fileDownloadPath(item.file.id);
   return <article className="status-card">
     <h4>{kindLabel(item.kind)}</h4>
@@ -73,7 +86,7 @@ export default function SubmittedDocuments({
 
   return <section aria-labelledby="submitted-docs-heading">
     <h3 id="submitted-docs-heading">실제 제출 서류</h3>
-    <p>채용 사이트에 실제로 낸 파일을 이 지원에 보관합니다. 보관해도 지원 상태와 제출 당시 공고는 바뀌지 않습니다.</p>
+    <p>채용 사이트에 실제로 낸 파일 또는 확정한 자기소개서를 이 지원에 보관합니다. 보관해도 지원 상태와 제출 당시 공고는 바뀌지 않습니다.</p>
     <p role={failed ? "alert" : "status"}>{message}</p>
     {failed && <button type="button" onClick={() => setReload(value => value + 1)}>실제 제출 서류 다시 불러오기</button>}
     {loadedFor === applicationId && items.map(item => <SubmittedFacts key={item.id} item={item} />)}
@@ -94,11 +107,13 @@ function SubmittedDocumentForm({
   kind: DocumentKind;
   onStored: (saved: SubmittedDocumentView) => void;
 }) {
-  const [source, setSource] = useState<"version" | "upload">("version");
+  const [source, setSource] = useState<"version" | "upload" | "letter">("version");
   const [documents, setDocuments] = useState<DocumentView[]>([]);
   const [documentId, setDocumentId] = useState("");
   const [versions, setVersions] = useState<VersionView[]>([]);
   const [versionId, setVersionId] = useState("");
+  const [letters, setLetters] = useState<LetterSummary[]>([]);
+  const [letterVersionId, setLetterVersionId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<FileInfo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -187,6 +202,48 @@ function SubmittedDocumentForm({
     return () => abort.abort();
   }, [documentId, source, pickerReload]);
 
+  useEffect(() => {
+    if (source !== "letter" || kind !== "COVER_LETTER") {
+      setLetters([]); setLetterVersionId("");
+      return;
+    }
+    const abort = new AbortController();
+    setLetters([]); setLetterVersionId(""); setPickerFailed(false); setPickerMessage("확정본 목록을 불러오는 중입니다.");
+    async function load() {
+      try {
+        const collected: LetterSummary[] = [];
+        let page = 0;
+        let totalPages = 1;
+        while (page < totalPages) {
+          const response = await fetch(`/api/applications/${applicationId}/letters?page=${page}&size=100`, {
+            signal: abort.signal, cache: "no-store",
+          });
+          if (!response.ok) throw new Error("자기소개서 목록을 불러오지 못했습니다.");
+          const data: unknown = await response.json();
+          if (abort.signal.aborted) return;
+          if (!isLetterSummaryPage(data, applicationId) || data.page !== page) {
+            throw new Error("자기소개서 목록 응답을 확인하지 못했습니다.");
+          }
+          collected.push(...data.items.filter(item => item.status === "CONFIRMED"));
+          totalPages = data.totalPages;
+          page += 1;
+          if (page > 50) throw new Error("자기소개서 목록을 불러오지 못했습니다.");
+        }
+        setLetters(collected);
+        setPickerMessage(collected.length
+          ? "실제로 사용한 확정본을 선택해 주세요. 작성 중 초안은 고를 수 없습니다."
+          : "선택할 확정본이 없습니다. 먼저 자기소개서를 확정해 주세요.");
+      } catch (error) {
+        if (!abort.signal.aborted) {
+          setPickerFailed(true);
+          setPickerMessage(koreanError(error, "확정본 목록을 불러오지 못했습니다."));
+        }
+      }
+    }
+    void load();
+    return () => abort.abort();
+  }, [applicationId, kind, source, pickerReload]);
+
   useEffect(() => () => {
     generation.current += 1;
     controller.current?.abort();
@@ -199,13 +256,14 @@ function SubmittedDocumentForm({
     setMessage("");
   }
 
-  function changeSource(next: "version" | "upload") {
+  function changeSource(next: "version" | "upload" | "letter") {
     generation.current += 1;
     controller.current?.abort();
     setBusy(false);
     setSource(next);
     setDocumentId("");
     setVersionId("");
+    setLetterVersionId("");
     setFile(null);
     setUploaded(null);
     uploadAttempt.current = null;
@@ -216,7 +274,9 @@ function SubmittedDocumentForm({
     event.preventDefault();
     if (busy) return;
     if (!confirmed) {
-      setFailed(true); setMessage("실제로 제출한 파일인지 확인해 주세요.");
+      setFailed(true); setMessage(source === "letter"
+        ? "이 확정본을 실제로 사용했는지 확인해 주세요."
+        : "실제로 제출한 파일인지 확인해 주세요.");
       return;
     }
     const current = ++generation.current;
@@ -227,6 +287,7 @@ function SubmittedDocumentForm({
     try {
       let fileId: string | null = null;
       let documentVersionId: string | null = null;
+      let selectedLetterVersionId: string | null = null;
       if (source === "upload") {
         const invalid = validateSelectedFile(file);
         if (invalid || !file) throw new Error(invalid ?? "최종 PDF 또는 DOCX 파일을 선택해 주세요.");
@@ -242,15 +303,22 @@ function SubmittedDocumentForm({
         }
         setUploaded(uploadedResult.file);
         fileId = uploadedResult.file.id;
+      } else if (source === "letter") {
+        if (kind !== "COVER_LETTER" || !letterVersionId) throw new Error("실제로 사용한 확정본을 선택해 주세요.");
+        selectedLetterVersionId = letterVersionId;
       } else {
         if (!versionId) throw new Error("제출한 특정 문서 버전을 선택해 주세요.");
         documentVersionId = versionId;
       }
-      const draftBody = JSON.stringify({ kind, documentVersionId, fileId });
+      const draftBody = JSON.stringify({ kind, documentVersionId, fileId, letterVersionId: selectedLetterVersionId });
       saveAttempt.current = saveAttempt.current?.body === draftBody
         ? saveAttempt.current
         : { body: draftBody, id: crypto.randomUUID() };
-      const payload = submittedDocumentPayload(saveAttempt.current.id, kind, { documentVersionId, fileId }, confirmed);
+      const payload = submittedDocumentPayload(
+        saveAttempt.current.id, kind,
+        { documentVersionId, fileId, letterVersionId: selectedLetterVersionId },
+        confirmed,
+      );
       if (!payload) throw new Error("제출 서류 입력을 확인해 주세요. 선택한 내용은 유지됩니다.");
       const csrf = await readCsrf(abort.signal);
       const response = await fetch(`/api/applications/${applicationId}/submitted-documents`, {
@@ -273,9 +341,13 @@ function SubmittedDocumentForm({
         throw new Error("같은 요청으로 다른 내용이 이미 처리되었습니다. 선택한 내용은 유지됩니다.");
       }
       if (!response.ok) throw new Error(typeof problem?.detail === "string" ? problem.detail : "실제 제출 서류를 보관하지 못했습니다. 선택한 내용은 유지됩니다.");
+      const matched = selectedLetterVersionId
+        ? isLetterSubmittedDocumentView(data) && data.letterVersionId === selectedLetterVersionId
+        : isFileSubmittedDocumentView(data)
+          && (!documentVersionId || data.documentVersionId === documentVersionId)
+          && (!fileId || data.file.id === fileId);
       if (response.status !== 201 || !isSubmittedDocumentView(data) || data.applicationId !== applicationId || data.kind !== kind
-        || (documentVersionId && data.documentVersionId !== documentVersionId)
-        || (fileId && data.file.id !== fileId)) {
+        || !matched) {
         throw new Error("보관 응답을 확인하지 못했습니다. 선택한 내용은 유지되며 같은 내용으로 다시 시도해 주세요.");
       }
       saveAttempt.current = null;
@@ -308,6 +380,13 @@ function SubmittedDocumentForm({
         {" "}최종 파일 직접 올리기
       </label>
     </p>
+    {kind === "COVER_LETTER" && <p>
+      <label>
+        <input type="radio" name={`source-${kind}`} checked={source === "letter"} disabled={busy}
+          onChange={() => changeSource("letter")} />
+        {" "}확정한 자기소개서
+      </label>
+    </p>}
     {source === "version" && <>
       <p role={pickerFailed ? "alert" : "status"}>{pickerMessage}</p>
       {pickerFailed && <button type="button" disabled={busy} onClick={() => setPickerReload(value => value + 1)}>다시 불러오기</button>}
@@ -349,11 +428,30 @@ function SubmittedDocumentForm({
       {uploaded && <p>올린 파일: {uploaded.originalName} · {formatFileSize(uploaded.size)}</p>}
       <p className="note">직접 올린 최종 파일은 기본 서류 목록에 자동으로 추가되지 않습니다.</p>
     </>}
+    {source === "letter" && <>
+      <p role={pickerFailed ? "alert" : "status"}>{pickerMessage}</p>
+      {pickerFailed && <button type="button" disabled={busy} onClick={() => setPickerReload(value => value + 1)}>다시 불러오기</button>}
+      <p>
+        <label htmlFor={`letter-${kind}`}>사용한 확정본</label>
+        <select id={`letter-${kind}`} value={letterVersionId} disabled={busy} onChange={event => {
+          generation.current += 1; controller.current?.abort(); setBusy(false);
+          setLetterVersionId(event.target.value); resetSave();
+        }}>
+          <option value="">확정본을 선택해 주세요</option>
+          {letters.map(item => <option key={item.id} value={item.id}>
+            확정본 · 문항 {item.questionCount}개 · 저장 번호 {item.revision}
+          </option>)}
+        </select>
+      </p>
+      <p className="note">준비 중 초안을 보관했다고 실제 제출로 표시하지 않습니다. 지원 완료 기록 뒤에만 연결합니다.</p>
+    </>}
     <p>
       <label htmlFor={`submitted-file-${kind}`}>
         <input id={`submitted-file-${kind}`} type="checkbox" checked={confirmed} disabled={busy}
           onChange={event => { setConfirmed(event.target.checked); setFailed(false); setMessage(""); }} />
-        {" "}이 파일이 채용 사이트에 실제로 제출한 {kindLabel(kind)}입니다.
+        {source === "letter"
+          ? " 이 확정본이 채용 사이트에 실제로 사용한 자기소개서입니다."
+          : ` 이 파일이 채용 사이트에 실제로 제출한 ${kindLabel(kind)}입니다.`}
       </label>
     </p>
     <button type="submit" disabled={busy}>{busy ? "보관 중" : "실제 제출 서류 보관"}</button>

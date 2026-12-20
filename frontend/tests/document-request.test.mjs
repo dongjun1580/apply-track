@@ -31,6 +31,14 @@ test("requires exactly one submitted source and an explicit actual-file confirma
   assert.equal(submittedDocumentPayload(requestId, "RESUME", {}, true), null);
   assert.equal(submittedSourceConflict(versionId, fileId), true);
   assert.equal(submittedSourceConflict(versionId, null), false);
+  assert.deepEqual(submittedDocumentPayload(requestId, "COVER_LETTER", { letterVersionId: versionId }, true), {
+    requestId, kind: "COVER_LETTER", letterVersionId: versionId,
+  });
+  assert.equal(submittedDocumentPayload(requestId, "COVER_LETTER", { letterVersionId: versionId }, false), null);
+  assert.equal(submittedDocumentPayload(requestId, "RESUME", { letterVersionId: versionId }, true), null);
+  assert.equal(submittedDocumentPayload(requestId, "COVER_LETTER", { documentVersionId: versionId, letterVersionId: fileId }, true), null);
+  assert.equal(submittedSourceConflict(null, null, versionId), false);
+  assert.equal(submittedSourceConflict(versionId, null, versionId), true);
 });
 
 test("does not treat a document id as a submitted version id substitute", () => {

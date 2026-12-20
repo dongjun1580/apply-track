@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
-  canStartOrRetryManualLetterCreate, createBlockedReason, nextLetterCreateAttempt,
+  canStartOrRetryManualLetterCreate, createBlockedReason, letterStatusLabel, nextLetterCreateAttempt,
   type LetterCreateAttempt,
 } from "@/lib/letter-draft";
 import { letterCreatePayload } from "@/lib/letter-request";
-import { isLetterSummaryPage, isLetterView, type LetterSummary } from "@/lib/letter-response";
+import { isCreatedManualLetterView, isLetterSummaryPage, type LetterSummary } from "@/lib/letter-response";
 import { isPreparationView, type PreparationView } from "@/lib/preparation-response";
 
 const PAGE_SIZE = 20;
@@ -189,7 +189,7 @@ export default function LettersScreen({
         setCreateRetry(false);
       }
       if (!response.ok) throw new Error(mutationMessage(response.status, data, "직접 작성 초안을 만들지 못했습니다."));
-      if (response.status !== 201 || data === false || !isLetterView(data, applicationId)) {
+      if (response.status !== 201 || data === false || !isCreatedManualLetterView(data, applicationId)) {
         throw new Error("초안 생성 응답을 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
       }
       createAttempt.current = null;
@@ -231,8 +231,10 @@ export default function LettersScreen({
     </>}
 
     {items.map(item => <article key={item.id} className="status-card">
-      <h2><Link href={`/applications/${applicationId}/letters/${item.id}`}>직접 작성 초안</Link></h2>
+      <h2><Link href={`/applications/${applicationId}/letters/${item.id}`}>{letterStatusLabel(item.status)}</Link></h2>
       <p>문항 {item.questionCount}개 · 선택 문서 {item.inputCount}개 · 저장 번호 {item.revision}</p>
+      {item.parentLetterId && <p className="note">확정본에서 만든 초안입니다.</p>}
+      {item.status === "CONFIRMED" && <p className="note">확정 시각 {item.confirmedAt}</p>}
       <p className="note">만든 시각 {item.createdAt}</p>
     </article>)}
     <nav aria-label="초안 페이지">

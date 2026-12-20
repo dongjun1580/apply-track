@@ -30,7 +30,7 @@ export type DocumentView = {
   createdAt: string;
   updatedAt: string;
 };
-export type SubmittedDocumentView = {
+export type FileSubmittedDocumentView = {
   id: string;
   applicationId: string;
   kind: DocumentKind;
@@ -39,8 +39,22 @@ export type SubmittedDocumentView = {
   versionNo: number;
   documentTitle: string;
   file: FileInfo;
+  letterVersionId: null;
   createdAt: string;
 };
+export type LetterSubmittedDocumentView = {
+  id: string;
+  applicationId: string;
+  kind: "COVER_LETTER";
+  documentId: null;
+  documentVersionId: null;
+  versionNo: null;
+  documentTitle: null;
+  file: null;
+  letterVersionId: string;
+  createdAt: string;
+};
+export type SubmittedDocumentView = FileSubmittedDocumentView | LetterSubmittedDocumentView;
 export type PageResult<T> = {
   items: T[];
   page: number;
@@ -107,13 +121,26 @@ export function isLibraryDocument(value: unknown): value is DocumentView {
   return isDocumentView(value) && value.inLibrary === true;
 }
 
-export function isSubmittedDocumentView(value: unknown): value is SubmittedDocumentView {
+export function isFileSubmittedDocumentView(value: unknown): value is FileSubmittedDocumentView {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return isUuid(item.id) && isUuid(item.applicationId) && isDocumentKind(item.kind)
     && isUuid(item.documentId) && isUuid(item.documentVersionId) && isPositiveInt(item.versionNo)
     && typeof item.documentTitle === "string" && item.documentTitle.length > 0
-    && isFileInfo(item.file) && isTimestamp(item.createdAt);
+    && isFileInfo(item.file) && item.letterVersionId === null && isTimestamp(item.createdAt);
+}
+
+export function isLetterSubmittedDocumentView(value: unknown): value is LetterSubmittedDocumentView {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return isUuid(item.id) && isUuid(item.applicationId) && item.kind === "COVER_LETTER"
+    && item.documentId === null && item.documentVersionId === null && item.versionNo === null
+    && item.documentTitle === null && item.file === null && isUuid(item.letterVersionId)
+    && isTimestamp(item.createdAt);
+}
+
+export function isSubmittedDocumentView(value: unknown): value is SubmittedDocumentView {
+  return isFileSubmittedDocumentView(value) || isLetterSubmittedDocumentView(value);
 }
 
 export function isPage<T>(value: unknown, itemGuard: (item: unknown) => item is T): value is PageResult<T> {

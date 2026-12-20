@@ -19,6 +19,13 @@ export type SubmittedDocumentRequest = {
   kind: DocumentKind;
   documentVersionId?: string;
   fileId?: string;
+  letterVersionId?: string;
+};
+
+export type SubmittedDocumentSource = {
+  documentVersionId?: string | null;
+  fileId?: string | null;
+  letterVersionId?: string | null;
 };
 
 export function normalizeTitle(value: string): string | null {
@@ -46,26 +53,38 @@ export function addVersionPayload(
   return { requestId, fileId, revision };
 }
 
+function presentSource(value: string | null | undefined): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
 export function submittedDocumentPayload(
   requestId: string,
   kind: unknown,
-  source: { documentVersionId?: string | null; fileId?: string | null },
+  source: SubmittedDocumentSource,
   confirmed: boolean,
 ): SubmittedDocumentRequest | null {
   if (!confirmed || !isUuid(requestId) || !isDocumentKind(kind)) return null;
   const versionId = source.documentVersionId ?? null;
   const fileId = source.fileId ?? null;
-  const hasVersion = typeof versionId === "string" && versionId.length > 0;
-  const hasFile = typeof fileId === "string" && fileId.length > 0;
-  if (hasVersion === hasFile) return null;
-  if (hasVersion) {
+  const letterVersionId = source.letterVersionId ?? null;
+  const selected = [versionId, fileId, letterVersionId].filter(presentSource);
+  if (selected.length !== 1) return null;
+  if (presentSource(versionId)) {
     if (!isUuid(versionId)) return null;
     return { requestId, kind, documentVersionId: versionId };
   }
-  if (!isUuid(fileId)) return null;
-  return { requestId, kind, fileId };
+  if (presentSource(fileId)) {
+    if (!isUuid(fileId)) return null;
+    return { requestId, kind, fileId };
+  }
+  if (kind !== "COVER_LETTER" || !isUuid(letterVersionId)) return null;
+  return { requestId, kind, letterVersionId };
 }
 
-export function submittedSourceConflict(documentVersionId: string | null, fileId: string | null): boolean {
-  return Boolean(documentVersionId) === Boolean(fileId);
+export function submittedSourceConflict(
+  documentVersionId: string | null,
+  fileId: string | null,
+  letterVersionId: string | null = null,
+): boolean {
+  return [documentVersionId, fileId, letterVersionId].filter(presentSource).length !== 1;
 }

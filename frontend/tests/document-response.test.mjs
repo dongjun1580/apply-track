@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  fileDownloadPath, isDocumentPage, isDocumentView, isFileInfo, isLibraryDocument, isSubmittedDocumentList,
-  isSubmittedDocumentView, isVersionCreated, isVersionPage, isVersionView,
+  fileDownloadPath, isDocumentPage, isDocumentView, isFileInfo, isFileSubmittedDocumentView, isLetterSubmittedDocumentView,
+  isLibraryDocument, isSubmittedDocumentList, isSubmittedDocumentView, isVersionCreated, isVersionPage, isVersionView,
 } from "../src/lib/document-response.ts";
 
 const fileId = "12345678-1234-1234-1234-123456789012";
@@ -46,6 +46,7 @@ const submitted = {
   versionNo: 1,
   documentTitle: "기본 이력서",
   file: older.file,
+  letterVersionId: null,
   createdAt: "2026-12-20T03:00:00Z",
 };
 
@@ -83,4 +84,28 @@ test("keeps a submitted reference on a specific older version rather than the la
   assert.notEqual(submitted.file.id, document.latestVersion.file.id);
   assert.equal(isSubmittedDocumentView(submitted), true);
   assert.equal(isSubmittedDocumentView({ ...submitted, documentVersionId: document.latestVersion.id, versionNo: 2, file: document.latestVersion.file }), true);
+});
+
+test("accepts exclusive file or confirmed-letter submitted sources and rejects mixed fields", () => {
+  const letterSubmitted = {
+    id: submittedId,
+    applicationId,
+    kind: "COVER_LETTER",
+    documentId: null,
+    documentVersionId: null,
+    versionNo: null,
+    documentTitle: null,
+    file: null,
+    letterVersionId: versionId,
+    createdAt: "2026-12-21T04:00:00Z",
+  };
+  assert.equal(isFileSubmittedDocumentView(submitted), true);
+  assert.equal(isLetterSubmittedDocumentView(letterSubmitted), true);
+  assert.equal(isSubmittedDocumentView(letterSubmitted), true);
+  assert.equal(isSubmittedDocumentList({ items: [submitted, letterSubmitted] }, applicationId), true);
+  assert.equal(isSubmittedDocumentView({ ...submitted, letterVersionId: versionId }), false);
+  assert.equal(isSubmittedDocumentView({ ...letterSubmitted, file: older.file }), false);
+  assert.equal(isSubmittedDocumentView({ ...letterSubmitted, kind: "RESUME" }), false);
+  assert.equal(isSubmittedDocumentView({ ...submitted, letterVersionId: undefined }), false);
+  assert.equal(isSubmittedDocumentList({ items: [letterSubmitted, { ...letterSubmitted, id: versionId }] }, applicationId), false);
 });

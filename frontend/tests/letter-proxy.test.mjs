@@ -45,6 +45,12 @@ test("proxies source GET/PUT and letter list, create, detail, and answer paths w
     if (String(url).endsWith("/answers") && options.method === "PUT") {
       return globalThis.Response.json({ id: letterId, applicationId, revision: 2 });
     }
+    if (String(url).endsWith("/confirmation") && options.method === "POST") {
+      return globalThis.Response.json({ id: letterId, applicationId, status: "CONFIRMED" });
+    }
+    if (String(url).endsWith("/fork") && options.method === "POST") {
+      return globalThis.Response.json({ id: letterId, applicationId, status: "DRAFT" }, { status: 201 });
+    }
     if (String(url).includes("/letters?")) {
       return globalThis.Response.json({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
     }
@@ -74,6 +80,14 @@ test("proxies source GET/PUT and letter list, create, detail, and answer paths w
       jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/answers`, "PUT", "http://localhost:3000", "{}"),
       `/api/applications/${applicationId}/letters/${letterId}/answers`,
     )).status, 200);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/confirmation`, "POST", "http://localhost:3000", "{}"),
+      `/api/applications/${applicationId}/letters/${letterId}/confirmation`,
+    )).status, 200);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/fork`, "POST", "http://localhost:3000", "{}"),
+      `/api/applications/${applicationId}/letters/${letterId}/fork`,
+    )).status, 201);
   });
 });
 
@@ -87,6 +101,14 @@ test("rejects foreign origins, invalid letter pages, and paths outside the fixed
       jsonRequest(`/api/applications/${applicationId}/letters`, "POST", "https://foreign.example", "{}"),
       `/api/applications/${applicationId}/letters`,
     )).status, 403);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/confirmation`, "POST", "https://foreign.example", "{}"),
+      `/api/applications/${applicationId}/letters/${letterId}/confirmation`,
+    )).status, 403);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/fork`, "POST", "https://foreign.example", "{}"),
+      `/api/applications/${applicationId}/letters/${letterId}/fork`,
+    )).status, 403);
     const invalid = [
       [`/api/applications/${applicationId}/preparation/sources`, "POST"],
       [`/api/applications/${applicationId}/preparation/sources?revision=1`, "GET"],
@@ -96,6 +118,10 @@ test("rejects foreign origins, invalid letter pages, and paths outside the fixed
       [`/api/applications/${applicationId}/letters/${letterId}/answers`, "GET"],
       [`/api/applications/not-a-uuid/letters`, "GET"],
       [`/api/applications/${applicationId}/letters/${letterId}/confirm`, "POST"],
+      [`/api/applications/${applicationId}/letters/${letterId}/confirmation`, "GET"],
+      [`/api/applications/${applicationId}/letters/${letterId}/confirmation`, "PUT"],
+      [`/api/applications/${applicationId}/letters/${letterId}/fork`, "GET"],
+      [`/api/applications/${applicationId}/letters/${letterId}/fork`, "PUT"],
       [`/api/applications/${applicationId}/letters/${letterId}/../${letterId}`, "GET"],
     ];
     for (const [path, method] of invalid) {
@@ -133,6 +159,14 @@ test("keeps source writes at 1MiB and accepts large Korean letter answers under 
     assert.equal((await proxyBackend(
       jsonRequest(answersPut, "PUT", "http://localhost:3000", "x".repeat(8388609)),
       answersPut,
+    )).status, 413);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/confirmation`, "POST", "http://localhost:3000", "x".repeat(8388609)),
+      `/api/applications/${applicationId}/letters/${letterId}/confirmation`,
+    )).status, 413);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letters/${letterId}/fork`, "POST", "http://localhost:3000", "x".repeat(8388609)),
+      `/api/applications/${applicationId}/letters/${letterId}/fork`,
     )).status, 413);
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/preparation/questions`, "PUT", "http://localhost:3000", "x".repeat(1048577)),
