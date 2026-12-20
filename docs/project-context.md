@@ -6,6 +6,11 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F07 기본 문서 버전 선택·직접 작성 초안 진행 중 (2026-12-21)
+
+- `feature/preparation-sources`를 `feature/preparation-questions`에서 분기했다. [문서 선택·초안 계약](letter-draft-contract.md), V9/V10과 공유 선택 조회 포트를 저장했다. AI 자동 생성·문서 내용 추출·최종 확정/복사 없이 특정 문서 버전 선택과 직접 작성 DRAFT 검토·중간 저장까지 연결하는 범위다. 새 기능 실행 검증 전이다.
+- Cursor3담당: `H:/apply-track-source-selection`/`feature/source-selection-api`(문서 선택 저장), `H:/apply-track-letter-drafts`/`feature/manual-letter-api`(고정 입력·답변 초안), `H:/apply-track-letter-ui`/`feature/manual-letter-ui`(Grok 화면/BFF). 루트는 계약/DDL/결합 HTTP 검증과 통합을 담당한다. 원본 문서 교체/숨김 및 현재 문항/공고 변경 뒤에도 과거 초안의 입력이 유지되는지 확인할 예정이다.
+
 ### F07 문항 캡처·직접 입력/확인 구현 결과 (2026-12-21)
 
 - 통합 브랜치 `feature/preparation-questions`, base=`feature/document-library`, [초안 PR #8](https://github.com/dongjun1580/apply-track/pull/8). 마지막 코드 수정은 `dc98642`이며 이후 이번 인수인계 기록 커밋이 이어진다. main 병합·배포는 하지 않았다. 사용자 확정: PNG·JPG/JPEG, 이미지당 최대10MB(10MiB). 기본 이력서·자기소개서는 기존 PDF/DOCX 정책을 유지한다.
