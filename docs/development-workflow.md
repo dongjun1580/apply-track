@@ -66,6 +66,8 @@ git worktree add -b feature/mail-tracking H:/apply-track-worktrees/mail-tracking
 
 ## 6. 중간 저장과 작업 재개
 
+후속 통합은 `feature/application-storage`에서 계정 연결/지원 저장·조회로 확장했고 [초안 PR #4](https://github.com/dongjun1580/apply-track/pull/4)에 기록했다. 목록 요약 보완은 Cursor CLI의 별도 `H:/apply-track-list-summary`/`feature/list-summary-api`와 통합 담당의 프론트 작업을 병행했다. CLI는 코드 수정까지만 맡기고 통합 담당이 변경 검토·테스트·commit/push를 수행했다. 사용량 한도로 Codex 담당을 추가 실행할 수 없는 경우에도 직접 명령 실행과 외부 CLI의 제한된 작업을 구분해 활용한다. 정량적인 절감률은 보장하지 않는다.
+
 사용자 요청으로 아래 체크포인트 운영을 적용한다. 별도 타이머나 백그라운드 자동 커밋을 설치하는 방식이 아니라, 작업 지침과 저장 명령으로 운영한다. 갑작스러운 한도·연결 종료 직전의 마지막 저장까지 보장하지는 못하므로 작업 중간마다 기록한다.
 
 - 파일 수정은 작은 단위로 디스크에 저장한다. 한 작업 블록 완료, 긴 빌드/테스트 시작 전·결과 확인 후, 오류·차단·담당 전환 때 체크포인트를 남긴다. 연속 작업이 5~10분 이상이면 다음 안전한 시점에 기록한다.

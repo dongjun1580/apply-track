@@ -1,18 +1,18 @@
 # Checkpoint: mail-tracking
 
-- Updated (UTC): 2026-12-19T20:39:57Z
-- Work item: AUTH
-- Branch: feature/google-login
-- Worktree: H:/apply-track-auth
-- Existing commit before this checkpoint: 02fd579
+- Updated (UTC): 2026-12-19T21:08:33Z
+- Work item: auth
+- Branch: feature/account-link
+- Worktree: H:/apply-track-account-link
+- Existing commit before this checkpoint: f3aba75
 
 ## Progress
 
-선택적 Google OIDC·CSRF·상태/세션·로그아웃 기반 구현. 내부 UUID 영속 매핑은 미구현, 더미 사용자/빈 포트 없음.
+Google 내부 UUID 영속 연결, 순수 입력/출력 포트와 서비스, 신뢰된 OIDC principal·CurrentUser·세션 UUID 구현.
 
 ## Validation
 
-별도 Compose 프로젝트에서 보안 MockMvc 테스트 3건 및 bootJar 성공. Google 실제 로그인·DB 매핑 미검증.
+분리 PostgreSQL 동시 최초 로그인1건과 보안4건 총5건 실패0 및 bootJar 성공. 실제 Google 로그인 미검증. 명시적 격리 설정은 통합검사에서 재확인.
 
 ## Running commands / sessions
 
@@ -24,13 +24,8 @@ None
 
 ## Next action
 
-통합 후 실제 OAuth 설정으로 브라우저 검증, 내부 이용자 UUID 영속 연결 구현
+통합 담당에게 f3aba75까지 전달. 실제 OAuth 설정 후 로그인 검증
 
 ## Changes before this checkpoint write
 
--  M backend/build.gradle
--  M backend/src/main/resources/application.properties
-- ?? backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationConfiguration.java
-- ?? backend/src/main/java/com/applytrack/auth/adapter/web/AuthenticationController.java
-- ?? backend/src/test/java/com/applytrack/auth/adapter/web/AuthenticationSecurityTests.java
-- ?? docs/checkpoints/mail-tracking.md
+- No uncommitted changes at the time of capture.

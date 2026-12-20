@@ -22,7 +22,12 @@ class AuthenticationSecurityTests {
     @EnableWebMvc
     @EnableWebSecurity
     @Import({AuthenticationConfiguration.class, AuthenticationController.class})
-    static class Config {}
+    static class Config {
+        @org.springframework.context.annotation.Bean
+        com.applytrack.auth.application.port.out.IdentityStore identityStore() {
+            return (provider, subject) -> java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
+        }
+    }
 
     @Autowired WebApplicationContext context;
 
@@ -42,6 +47,18 @@ class AuthenticationSecurityTests {
         mvc.perform(post("/api/auth/logout")).andExpect(status().isForbidden());
         mvc.perform(post("/api/auth/logout").with(csrf())).andExpect(status().isNoContent());
         mvc.perform(post("/api/job-extractions")).andExpect(status().isForbidden());
+    }
+
+    @Test void linkedSessionExposesInternalUuidInsteadOfGoogleSubject() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var now = java.time.Instant.now();
+        var token = new org.springframework.security.oauth2.core.oidc.OidcIdToken("synthetic", now, now.plusSeconds(60), java.util.Map.of("sub", "synthetic-google-sub", "name", "Test User"));
+        var delegate = new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")), token);
+        var id = java.util.UUID.randomUUID();
+        var linked = new LinkedOidcUser(id, delegate);
+        mvc.perform(get("/api/auth/session").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin().oidcUser(linked)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(id.toString()))
+            .andExpect(jsonPath("$.displayName").value("Test User"));
     }
 
     @Test void configuredGoogleUsesStandardAuthorizationCodeFlowWithoutGmailScope() throws Exception {

@@ -14,6 +14,11 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class AuthenticationConfiguration {
     @Bean
+    com.applytrack.auth.application.port.in.LinkExternalIdentity identityLink(com.applytrack.auth.application.port.out.IdentityStore store) {
+        return new com.applytrack.auth.application.IdentityLinkService(store);
+    }
+
+    @Bean
     @Conditional(GoogleConfigured.class)
     ClientRegistrationRepository googleRegistration(
             @Value("${applytrack.google.client-id:}") String id,
@@ -46,7 +51,16 @@ public class AuthenticationConfiguration {
             .logout(logout -> logout.logoutUrl("/api/auth/logout")
                 .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
         if (registrations.getIfAvailable() != null) {
-            http.oauth2Login(login -> login.defaultSuccessUrl(frontend + "/applications/new", true)
+            http.oauth2Login(login -> login.userInfoEndpoint(info -> info.oidcUserService(request -> {
+                var verified = new org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService().loadUser(request);
+                var linker = http.getSharedObject(org.springframework.context.ApplicationContext.class).getBean(com.applytrack.auth.application.port.in.LinkExternalIdentity.class);
+                try {
+                    return new LinkedOidcUser(linker.link("google", verified.getSubject()), verified);
+                } catch (RuntimeException failure) {
+                    throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException(
+                        new org.springframework.security.oauth2.core.OAuth2Error("account_link_failed"));
+                }
+            })).defaultSuccessUrl(frontend + "/applications/new", true)
                     .failureUrl(frontend + "/applications/new?login=failed"));
         }
         return http.build();

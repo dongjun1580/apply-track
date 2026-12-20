@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-19T20:48:18Z
-- Work item: F06/auth
-- Branch: feature/parallel-foundations
+- Updated (UTC): 2026-12-20T01:47:00Z
+- Work item: F01/auth
+- Branch: feature/application-storage
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 5e7e1eb
+- Existing commit before this checkpoint: b6d5f8e
 
 ## Progress
 
-3담당 병렬 구현을 순차 통합하고 초안 PR #3 생성. 실제 프록시 Origin 오류 수정·회귀 검증 완료. 문서 최신 인수인계 갱신.
+지원저장/계정연결기능마무리. Cursor별도worktree backend요약구현+직접frontend병렬통합. 초안PR4 생성,목록본문응답문제해결.
 
 ## Validation
 
-백엔드 전체48건/오류0+bootJar. 프론트6건+lint/typecheck/build. 실제 HTTP12조건·기반 health 검사 통과. 브라우저조작/실제Google/사람인미검증.
+백엔드58건/실패오류0+bootJar,긴본문20건목록256KiB미만및상세보존. 프론트10건+lint/typecheck/build. 실제HTTP20조건+health통과. 기본DB테스트행0,3컨테이너exited.
 
 ## Running commands / sessions
 
@@ -20,15 +20,15 @@ None
 
 ## Blockers
 
-내부사용자UUID 영속연결·지원저장미구현. 외부provider키/GoogleOAuth클라이언트미준비.
+실제Google/사람인설정없음. 실제브라우저조작미검증. DB목록projection/수정제출휴지통API/문서Gmail후속.
 
 ## Next action
 
-feature/parallel-foundations에서 계정스키마/UUID연결·소유권 적용한 준비중저장/재조회 구현. 실제외부검증은설정후.
+최신인수인계와PR4참조. GoogleOAuth설정후실제로그인/저장흐름검증. 독립후속기능은계약정리후병렬분담.
 
 ## Changes before this checkpoint write
 
--  M docs/checkpoints/integration.md
+-  M docs/api-contract.md
+-  M docs/development-workflow.md
 -  M docs/development.md
--  M docs/implementation-map.md
 -  M docs/project-context.md

@@ -73,7 +73,7 @@ docker compose run --rm --no-deps backend sh ./gradlew test --tests 'com.applytr
 공고 응답과 프록시 회귀 테스트는 새 테스트 라이브러리 없이 Node 내장 테스트로 실행한다. `react-server` 조건은 서버 전용 모듈을 검증할 때 필요하다.
 
 ```powershell
-docker compose exec -T frontend node --experimental-strip-types --conditions=react-server --test tests/backend-proxy.test.mjs tests/extraction-response.test.mjs
+docker compose exec -T frontend sh -c 'node --experimental-strip-types --conditions=react-server --test tests/*.test.mjs'
 ```
 
 ```powershell
@@ -112,4 +112,4 @@ PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후
 
 프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
 
-현재 설정은 개발용이며 인증·공고 등록·문서 업로드·Gmail 연동·운영 배포는 포함하지 않는다. 기동 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
+현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회 코드를 포함하지만 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문서 업로드·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.

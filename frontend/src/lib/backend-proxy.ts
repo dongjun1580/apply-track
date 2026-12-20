@@ -3,7 +3,8 @@ import "server-only";
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 
 export async function proxyBackend(request: Request, path: string) {
-  if (!paths.has(path)) return new Response(null, { status: 404 });
+  const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
+  if (!paths.has(path) && !applicationPath) return new Response(null, { status: 404 });
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
   if (request.method === "POST" && request.headers.get("origin") !== expectedOrigin) {
     return Response.json({ detail: "요청 출처를 확인할 수 없습니다." }, { status: 403 });
@@ -25,7 +26,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > 8192) return new Response(null, { status: 413 });
+          if (size > (applicationPath ? 262144 : 8192)) return new Response(null, { status: 413 });
           body += decoder.decode(value, { stream: true });
         }
         body += decoder.decode();
@@ -50,7 +51,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > 262144) throw new Error("response too large");
+          if (size > (applicationPath ? 1048576 : 262144)) throw new Error("response too large");
           chunks.push(value);
         }
       } finally { await reader.cancel(); }

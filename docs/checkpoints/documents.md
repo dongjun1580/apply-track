@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-19T20:41:47Z
-- Work item: F06
-- Branch: feature/posting-review
-- Worktree: H:/apply-track-ui
-- Existing commit before this checkpoint: 381136e
+- Updated (UTC): 2026-12-19T21:10:03Z
+- Work item: F01
+- Branch: feature/application-storage-ui
+- Worktree: H:/apply-track-storage-ui
+- Existing commit before this checkpoint: 31c2035
 
 ## Progress
 
-로그인 사용자 로그아웃 버튼·CSRF POST 중계와 204 Set-Cookie 전달 추가. 입력 내용 유지.
+통합리뷰보완: 저장중입력잠금·메모·응답검증·stale조회방지·루트목록링크·UUID검증 완료.
 
 ## Validation
 
-lint/typecheck 통과. 실제 Google 로그인/로그아웃 브라우저 미검증.
+프론트9테스트·lint/typecheck/build통과. 실제브라우저/서버통합은root담당.
 
 ## Running commands / sessions
 
@@ -24,10 +24,13 @@ None
 
 ## Next action
 
-통합 HTTP 검증 및 저장 흐름 후속
+추가커밋을통합브랜치에반영하고실제저장조회검증
 
 ## Changes before this checkpoint write
 
--  M frontend/src/app/api/auth/[action]/route.ts
+-  M frontend/src/app/applications/[id]/page.tsx
+-  M frontend/src/app/applications/application-view.tsx
 -  M frontend/src/app/applications/new/posting-review.tsx
--  M frontend/src/lib/backend-proxy.ts
+-  M frontend/src/app/page.tsx
+- ?? frontend/src/lib/application-response.ts
+- ?? frontend/tests/application-response.test.mjs
