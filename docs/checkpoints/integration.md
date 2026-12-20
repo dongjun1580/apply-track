@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:15:21Z
+- Updated (UTC): 2026-12-20T15:27:14Z
 - Work item: F07
-- Branch: feature/preparation-questions
+- Branch: feature/preparation-sources
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: dc98642
+- Existing commit before this checkpoint: ec9e144
 
 ## Progress
 
-feature/preparation-questions PR#8 OPEN/DRAFT(base feature/document-library). 세Cursor담당 통합/검토/검증 완료. PNG/JPG10MB 확정반영. 실행JARtmp격리 및 손상이미지종료검사 보완.
+feature/preparation-sources 분기. 문서선택/직접작성초안 계약과 V9/V10 및 공유SourceView/SelectedSourceQuery ec9e144 저장. Cursor3담당 source35557/letter17108/GrokUI8294 실행. AI미연결/직접작성DRAFT중간저장범위 명시.
 
 ## Validation
 
-backend129실패오류스킵0+bootJar,frontend55+lint/typecheck/build,런타임준비16+문서23+지원27=66 및health/HTML 성공. V1~V8success/임시V6데이터보존확인. 합성fixture정리/업무테이블count0,3서비스중지/볼륨유지. 실제Google/사람인/브라우저/판독/AI미검증.
+기존설계/DDL/공유포트 대조. 새기능 미검증.
 
 ## Running commands / sessions
 
-None
+Cursor35557/17108/8294
 
 ## Blockers
 
@@ -24,9 +24,8 @@ None
 
 ## Next action
 
-기본문서버전선택과생성입력/초안검토계약. 독립API저장과화면 병렬분담가능
+결합HTTP 테스트작성, 세담당결과검토/통합/실제DB 파일검증
 
 ## Changes before this checkpoint write
 
--  M docs/checkpoints/documents.md
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
