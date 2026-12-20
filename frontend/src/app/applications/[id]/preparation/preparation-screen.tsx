@@ -438,7 +438,11 @@ export default function PreparationScreen({
           {dirty && <p className="note">문항을 먼저 저장한 뒤 캡처를 올리거나 제거할 수 있습니다.</p>}
           {view.captures.length >= MAX_CAPTURES && <p className="note">캡처는 최대 20개까지 보관할 수 있습니다.</p>}
           {captureFile && <p>선택한 파일: {captureFile.name} · {formatCaptureSize(captureFile.size)}</p>}
-          {previewUrl && <p><img src={previewUrl} alt="선택한 캡처 미리보기" style={{ maxWidth: "100%", height: "auto" }} /></p>}
+          {previewUrl && <p>
+            {/* This short-lived local object URL must stay in the browser and bypass image optimization. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewUrl} alt="선택한 캡처 미리보기" style={{ maxWidth: "100%", height: "auto" }} />
+          </p>}
           {uploadedName && <p>올린 파일: {uploadedName}</p>}
           <button type="submit" disabled={captureLocked}>{busy ? "보관 중" : "캡처 보관"}</button>
         </form>}

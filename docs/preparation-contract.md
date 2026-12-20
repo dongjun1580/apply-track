@@ -14,6 +14,8 @@
 
 준비 JSON 요청/응답은1MiB로 제한한다. 문항30개·각5000자의 한글·JSON 이스케이프를 수용하기 위한 상한이다. 다른 기존 JSON 요청 제한은 유지한다.
 
+이미지 파일은 확장자·실제 시그니처·Java 표준 ImageIO 디코더 형식과 픽셀 데이터를 검사한다. 디코딩 전에 가로/세로 각각30000픽셀 이하·총40000000화소 이하를 확인한다. 원본 바이트와 checksum을 그대로 보관하며 이미지 변환/문자 판독은 하지 않는다. 검사 자원은 닫고 임시 이미지는 해제한다. [JDK ImageReader](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html)와 메모리 이미지 스트림을 사용하므로 새 이미지 라이브러리는 추가하지 않는다.
+
 - GET 공통 경로 →200 PreparationView. 없는/타인/휴지통 지원404 APPLICATION_NOT_FOUND. 캡처/문항이 없으면 빈 배열, revision0.
 - POST `.../captures` `{requestId,fileId,revision}` →201 `{captureId,preparation:PreparationView}`. READY 캡처 이미지만 허용한다. 최대20개, 순서는 서버에서 마지막+1. `(application_id,request_id)` 유일. 같은 키/같은 파일 재시도는 같은 captureId와 현재 view, 다른 파일409 REQUEST_CONFLICT. 재시도는 예상 revision보다 먼저 검사하며 제거된 캡처를 복원하지 않는다. 같은 파일을 새 키로 중복 연결하면409 CAPTURE_EXISTS.
 - DELETE `.../captures/{captureId}?revision=N` →200 PreparationView. 소유자·같은 지원 검사 후 숨김. 이미 숨긴 같은 캡처는 현재 view(다시 숨김/증가 없음). 타인/다른 지원/미존재404 CAPTURE_NOT_FOUND. 파일 자체 삭제 없음.
