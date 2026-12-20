@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T20:49:15Z
-- Work item: F02 모든 코드 검사 통과·HTTP대기
+- Updated (UTC): 2026-12-20T20:52:03Z
+- Work item: F02 수정·휴지통·복구 완료
 - Branch: feature/application-edit-trash
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 9eea41e
+- Existing commit before this checkpoint: cff4c1a
 
 ## Progress
 
-설정 변경 없이 BigInt 생성자와 명시적 unknown타입 좁히기로 기존 ES2017 대상에 맞췄다. PUT1MiB와 생성POST256KiB 한도를 계약에 구분했다. frontend재시작 후 최종HTTP를 수행한다.
+Cursor 병렬 구현/문서 초안 및 Grok UI 후속 리뷰를 검토·통합했다. 현재 정보 수정·확인 후 휴지통 이동·요약 목록/복구와 이력 보존을 연결했다. 최초 HTTP테스트와 lint/typecheck 실패는 보완 후 실제 종료0으로 검증했다.
 
 ## Validation
 
-backend221 실패/오류/스킵0/bootJar 통과. frontend전체112 테스트 통과, 보완 관련11 테스트 재통과, lint/typecheck/productionbuild 실제 종료코드0 확인. HTTP아직대기, 실제브라우저조작미검증.
+backend221 실패/오류/스킵0 및 bootJar; frontend112 및 보완 관련11건 재검사/lint/typecheck/build; HTTP157조건/health/HTML 통과. 실제 PG 수정→휴지통→자식404→복구 후 snapshot/확정본/제출참조/PDF바이트 유지. DB V1~V11 success·13테이블0. 실제 Google/사람인/로그인브라우저 미검증. 모든CLI/검사종료, compose중단·볼륨보존.
 
 ## Running commands / sessions
 
-frontend재기동/healthy대기; 모든Cursor/코드검사종료
+None
 
 ## Blockers
 
@@ -24,8 +24,13 @@ None
 
 ## Next action
 
-서비스healthy 후 신규30+기존127HTTP/health 확인, 문서/인수인계/PR.
+초안PR 검토. 다음 키 없는 기능은 전형 단계·결과 직접 기록 계약/구현. 실제 키 준비 시 로그인/사람인·AI연결검증.
 
 ## Changes before this checkpoint write
 
--  M docs/application-management-contract.md
+-  M README.md
+-  M docs/api-contract.md
+-  M docs/data-model.md
+-  M docs/development.md
+-  M docs/implementation-map.md
+-  M docs/project-context.md

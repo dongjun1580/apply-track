@@ -6,6 +6,18 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F02 지원 내용 수정·휴지통·복구 완료 (2026-12-21)
+
+- 통합 브랜치 `feature/application-edit-trash`, base=`feature/application-list-filters`. [관리 계약](application-management-contract.md)에 PUT 현재 공고/메모 수정, DELETE revision 기반 휴지통, POST 복구, GET 휴지통 요약 목록과 화면/BFF를 구현했다. 준비 중/지원 완료 모두 수정·휴지통·복구 가능하며 제출 상태/제출일 정정과 영구 삭제/자동 비우기는 포함하지 않는다. 기존 V1~V11의 revision/trashed_at을 재사용해 새 스키마·의존성은 없다.
+- 실제 변경은 지원 행 잠금/현재 revision에서 원자 처리한다. 같은 정규화 내용의 수정, 이미 휴지통인 삭제, 이미 활성인 복구는 유효한 stale revision에도 변경 없이 반환한다. 실제 변경은 지원 revision/updatedAt만 바꾸고 준비 revision·등록 requestId/원래 fingerprint/createdAt·제출 당시 공고·초안/확정본/파일/제출 참조를 유지한다. 휴지통에서는 정상 상세/자식 API/등록 키 재시도가404이며 복구하면 같은 참조가 다시 보인다. 기본 문서/공통 파일 라이브러리는 별도 자원으로 유지한다.
+- 화면: 상세의 수정/확인 후 휴지통 이동, `/applications/{id}/edit`, `/applications/trash` 요약·복구/페이지 URL/정상 목록 링크를 연결했다. 실패/충돌은 입력과 기준 revision을 유지하고 명시적인 최신값 재조회 전 폐기를 확인한다. 동일 지원의 재조회 실패는 입력을 지우지 않는다. 지원/페이지 전환 시 이전 요청을 abort/무효화하고 busy 상태를 초기화해 버튼이 잠기지 않게 했다. 실제 로그인 브라우저 조작은 미검증이다.
+- Cursor3담당: `H:/apply-track-management-api`/`feature/application-management-api`(API/JPA/테스트), `H:/apply-track-management-ui`/`feature/application-management-ui`(Grok UI/BFF/테스트), `H:/apply-track-management-docs`/`docs/application-management`(문서 초안). UI 담당에 Java.strip 공백 동등성·offset/연도/마이크로초 비교·pending 범위 변경·PUT 한도 후속 리뷰를 추가 위임했다. 루트는 계약·diff 검토·결합 이력 보존 테스트·통합·실행 검증·타입/테스트 보완과 최종 기록을 담당했다. 모든 CLI는 종료됐고 최종 수정은 통합 브랜치를 기준으로 한다.
+- 마감 DATE_TIME은 원래 ISO offset/초/소수 초를 유지하고 같은 UTC 순간/마이크로초로 응답을 비교한다. 문자열 공백은 Java.strip과 동일하게 정규화해 NBSP/BOM 등을 조용히 제거하지 않는다. 지원 PUT 요청/지원 응답은1MiB, 기존 생성 POST 요청은256KiB를 유지한다. 기존 ES2017 설정을 바꾸지 않고 BigInt 생성자와 명시적인 타입 좁히기를 사용했다.
+- 최종 검증: 백엔드221건(실패/오류/스킵0)/bootJar, 프론트 전체112건 통과 및 후속 보완 관련11건 재통과, lint/typecheck/프로덕션 build 실제 종료0 확인. 실제 PostgreSQL·보안 필터·테스트 인증 주체로 동일 내용 재시도/충돌/소유권/동시성·등록 키 지문 보존·수정→휴지통→자식404→복구→당시 공고/확정 답변/제출 참조/원본 PDF 바이트 보존을 검증했다. HTTP 관리30+목록26+초안/확정35+준비16+문서23+기존27=157조건과 health/HTML 통과. 실제 Google/사람인/브라우저 검증의 대체가 아니다.
+- 검증 중 정정: 최초 backend221건 중3 HTTP 실패는 DELETE 테스트의 CSRF form 매개변수가 revision 전용 쿼리에 섞인 원인이어서 실제 UI와 같은 header로 맞췄다. 프론트 lint의 Buffer import/정규식과 타입 검사의 ES2017 BigInt literal/unknown 필드 오류를 보완했다. 타입 검사 종료 전 통과로 잘못 안내·체크포인트 기록한 것은 즉시 정정했고 이후 실제 종료코드0을 확인했다.
+- 기본 DB 관련13개 테이블 모두0, Flyway V1~V11 success. 각 테스트가 자기 fixture만 정리했으며 실제 사용자 데이터 삭제는 하지 않았다. backend/frontend/db 모두 중단, 볼륨/worktree 보존, 실행 중 검사/CLI 없음. main 병합·배포는 하지 않았다. 실제 로그인 브라우저의 편집/취소/이동/복구·Google/사람인 실호출·클립보드는 미검증이며 문항 판독/문서 추출/AI 생성은 미연결이다.
+- 다음 키 없는 작업은 지원별 전형 단계와 결과의 직접 기록이다. 제출 상태와 전형/결과를 구분한 기존 설계와 비교해 계약·스키마를 먼저 정하고, 전형/결과 API와 화면은 병렬 분담한다. 키 준비 시 실제 Google 로그인/사람인·추출/판독/맞춤 생성 검증도 진행한다. Gmail 자동 확인과 고급 편집기·자동 제출(B01/B02)은 후속으로 유지한다.
+
 ### F01/F02 지원 목록 마감 정렬·필터 완료 (2026-12-21)
 
 - 통합 브랜치 `feature/application-list-filters`, base=`feature/letter-confirmation`, [초안 PR #11](https://github.com/dongjun1580/apply-track/pull/11). [목록 계약](application-list-contract.md)에 기존 ‘준비 중 마감 가까운 순/지원 완료 별도 조회’를 구현했다. 화면 기본값은 PREPARING/DEADLINE/ALL/page0, API 생략 기본값은 기존 호환을 위해 ALL/NEWEST/ALL이다. 전체·준비 중·지원 완료, 오늘/내일~D-3/마감됨/상시/미확인 필터, 최근 등록/마감 순을 제공한다. URL에 필터·정렬·페이지를 보존하고 조건 변경 시 page0으로 돌아간다.
