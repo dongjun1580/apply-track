@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canCreateManualLetter, canStartOrRetryManualLetterCreate, confirmDiscardUnsavedLetterDraft,
-  createBlockedReason, isLetterDraftDirty, letterReadonlyFromParent, nextAnswersSaveBody,
-  nextLetterCreateAttempt, shouldApplyLetterFetch, shouldClearLetterEditorOnLoad,
+  canConfirmLetter, canCreateManualLetter, canStartOrRetryLetterFork, canStartOrRetryManualLetterCreate,
+  confirmDiscardUnsavedLetterDraft, confirmedAllCopyText, confirmedAnswerCopyText, createBlockedReason,
+  isLetterDraftDirty, letterEditorReadonly, letterReadonlyFromParent, nextAnswersSaveBody,
+  nextLetterCreateAttempt, nextLetterForkAttempt, shouldApplyLetterFetch, shouldClearLetterEditorOnLoad,
 } from "../src/lib/letter-draft.ts";
 import { draftsFromLetter } from "../src/lib/letter-request.ts";
 
@@ -33,6 +34,8 @@ const view = {
   status: "DRAFT",
   revision: 1,
   preparationRevision: 5,
+  confirmedAt: null,
+  parentLetterId: null,
   posting: {
     companyName: "테스트회사",
     postingTitle: "백엔드",
@@ -111,4 +114,42 @@ test("keeps an unresolved create command across preparation changes and resets o
   }, true), true);
   assert.equal(canStartOrRetryManualLetterCreate({ ...preparation, submissionStatus: "SUBMITTED" }, true), true);
   assert.equal(canStartOrRetryManualLetterCreate(null, true), false);
+});
+
+test("keeps confirmed answers readonly, copies only persisted confirmed text, and retries fork with the same request id", () => {
+  const confirmed = {
+    ...view,
+    status: "CONFIRMED",
+    revision: 2,
+    confirmedAt: "2026-12-21T03:00:00Z",
+    answers: [
+      { ...view.answers[0], text: "첫 답변" },
+      {
+        questionId: "42345678-1234-1234-1234-123456789012",
+        position: 2,
+        prompt: "성장 과정",
+        limitValue: null,
+        limitUnit: "UNKNOWN",
+        spacePolicy: "UNKNOWN",
+        text: "둘째 답변",
+      },
+    ],
+  };
+  assert.equal(letterEditorReadonly("PREPARING", "DRAFT"), false);
+  assert.equal(letterEditorReadonly("PREPARING", "CONFIRMED"), true);
+  assert.equal(letterEditorReadonly("SUBMITTED", "CONFIRMED"), true);
+  assert.equal(canConfirmLetter("PREPARING", "DRAFT", false), true);
+  assert.equal(canConfirmLetter("SUBMITTED", "DRAFT", false), false);
+  assert.equal(canConfirmLetter("SUBMITTED", "DRAFT", true), true);
+  assert.equal(canStartOrRetryLetterFork("PREPARING", "CONFIRMED", false), true);
+  assert.equal(canStartOrRetryLetterFork("SUBMITTED", "CONFIRMED", false), false);
+  assert.equal(canStartOrRetryLetterFork("SUBMITTED", "CONFIRMED", true), true);
+  assert.equal(canStartOrRetryLetterFork("PREPARING", "DRAFT", true), false);
+  assert.equal(confirmedAnswerCopyText(view, questionId), null);
+  assert.equal(confirmedAllCopyText(view), null);
+  assert.equal(confirmedAnswerCopyText(confirmed, questionId), "첫 답변");
+  assert.equal(confirmedAllCopyText(confirmed), "지원 동기\n첫 답변\n\n성장 과정\n둘째 답변");
+  const first = nextLetterForkAttempt(null, () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+  const retry = nextLetterForkAttempt(first, () => "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+  assert.equal(retry.requestId, first.requestId);
 });

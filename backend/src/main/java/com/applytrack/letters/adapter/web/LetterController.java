@@ -3,7 +3,9 @@ package com.applytrack.letters.adapter.web;
 import com.applytrack.auth.application.port.in.CurrentUser;
 import com.applytrack.files.application.FileFailure;
 import com.applytrack.letters.application.AnswerInput;
+import com.applytrack.letters.application.ConfirmLetterInput;
 import com.applytrack.letters.application.CreateLetterInput;
+import com.applytrack.letters.application.ForkLetterInput;
 import com.applytrack.letters.application.LetterFailure;
 import com.applytrack.letters.application.LetterOperations;
 import com.applytrack.letters.application.LetterPage;
@@ -90,6 +92,45 @@ public class LetterController {
         );
     }
 
+    @PostMapping("/{letterId}/confirmation")
+    public LetterView confirm(
+            @PathVariable UUID applicationId,
+            @PathVariable UUID letterId,
+            @RequestBody ConfirmLetterRequest body
+    ) {
+        if (body == null) {
+            throw new LetterFailure.Invalid();
+        }
+        List<AnswerInput> answers = body.answers() == null
+                ? null
+                : body.answers().stream().map(this::toInput).toList();
+        return letters.confirm(
+                user.requireUserId(),
+                applicationId,
+                letterId,
+                new ConfirmLetterInput(body.revision(), answers, body.reviewed(), body.siteLimitsReviewed())
+        );
+    }
+
+    @PostMapping("/{letterId}/fork")
+    public ResponseEntity<LetterView> fork(
+            @PathVariable UUID applicationId,
+            @PathVariable UUID letterId,
+            @RequestBody ForkLetterRequest body
+    ) {
+        if (body == null) {
+            throw new LetterFailure.Invalid();
+        }
+        var view = letters.fork(
+                user.requireUserId(),
+                applicationId,
+                letterId,
+                new ForkLetterInput(body.requestId())
+        );
+        return ResponseEntity.created(URI.create(
+                "/api/applications/" + applicationId + "/letters/" + view.id())).body(view);
+    }
+
     private AnswerInput toInput(AnswerRequest answer) {
         if (answer == null) {
             throw new LetterFailure.Invalid();
@@ -114,6 +155,9 @@ public class LetterController {
             LetterFailure.RevisionConflict.class,
             LetterFailure.Closed.class,
             LetterFailure.QuestionsNotConfirmed.class,
+            LetterFailure.Confirmed.class,
+            LetterFailure.NotConfirmed.class,
+            LetterFailure.AnswerLimitExceeded.class,
             FileFailure.class
     })
     public ResponseEntity<ProblemDetail> error(RuntimeException error) {

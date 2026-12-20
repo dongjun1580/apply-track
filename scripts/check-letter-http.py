@@ -55,6 +55,14 @@ def main():
     expect(detail + "/answers", 413, "PUT", b"x" * 8388609, trusted)
     expect(detail, 405, "POST", b"{}", trusted)
     expect(detail + "/answers/extra", 404, "PUT", b"{}", trusted)
+    for action in ["confirmation", "fork"]:
+        path = detail + "/" + action
+        expect(path, 403, "POST", b"{}", no_csrf)
+        expect(path, 401, "POST", b"{}", trusted)
+        expect(path, 403, "POST", b"{}", {**trusted, "Origin": "https://foreign.example"})
+        expect(path, 405)
+        expect(path + "/extra", 404, "POST", b"{}", trusted)
+    expect(detail + "/confirmation", 413, "POST", b"x" * 8388609, trusted)
     print(f"{checks} source/letter HTTP conditions passed; no authenticated application writes.")
 
 

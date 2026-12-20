@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다.
 
 ## 1. 중심 구조
 
@@ -221,15 +221,17 @@ erDiagram
     document ||--|{ document_version : versions
     file_asset ||--o{ document_version : stores_bytes
     job_application ||--o{ submitted_document : records
-    document_version ||--o{ submitted_document : fixes_version
+    document_version o|--o{ submitted_document : file_source
 ```
+
+V6 당시 제출본은 문서 버전만 참조했다. V11 이후 제출본은 파일 버전 또는 확정 자기소개서 중 정확히 하나를 참조하며, 상세는 13절에 둔다.
 
 | 실제 테이블 | 별도 저장 이유·키·수명 |
 |---|---|
 | `file_asset` | 실제 바이너리의 소유권·업로드 상태·저장 키·검증 정보. `(owner_id,request_id)` 유일. READY 이후 불변, 원문은 비공개 로컬 볼륨 |
 | `document` | 재사용 목록의 종류·표시명·숨김·revision. `(owner_id,request_id)` 유일. 파일 교체로 문서 정체성이 바뀌지 않음 |
 | `document_version` | 문서1:N의 불변 버전과 실제 파일 FK. `(document_id,version_no)` 및 `(document_id,request_id)` 유일. 기존 버전을 덮어쓰지 않음 |
-| `submitted_document` | 지원과 특정 문서 버전의 관계·실제 제출 종류·등록 시각. `(application_id,kind)` 및 `(owner_id,request_id)` 유일. 원본 교체/숨김 후에도 동일 버전을 참조 |
+| `submitted_document` | 지원과 실제 제출 출처의 관계·종류·등록 시각. `(application_id,kind)` 및 `(owner_id,request_id)` 유일. V6는 특정 문서 버전을 고정했고, V11은 파일 버전 또는 확정 자기소개서 중 하나를 고정한다. 원본 교체/숨김 후에도 동일 출처를 참조 |
 
 기존 지원 행의 현재 속성이 아니라 반복 파일·독립 업로드 수명·불변 이력·지원과 버전의 관계이므로 지원 테이블 컬럼이나 JSON에 합치지 않았다. 직접 올린 제출 전용 파일도 같은 파일/버전 구조를 사용하며 `document.in_library=false`로 기본 목록과 구별한다. 별도 화면용 저장소를 만들지 않는다.
 
@@ -267,10 +269,33 @@ erDiagram
 | 실제 테이블 | 별도 저장 이유·키·수명 |
 |---|---|
 | `preparation_source` | 지원의 현재 역할별 선택. PK `(application_id, kind)`, 역할은 `RESUME`/`COVER_LETTER`. 지원/소유자, 문서/소유자/종류, 버전/문서/소유자 복합 FK |
-| `letter_version` | 지원별 독립 초안. 서버 UUID, `(application_id, request_id)` 유일. 현재 구현은 `origin=MANUAL`, `status=DRAFT`만 허용. 생성 당시 공고5개 필드와 준비 revision·초안 revision을 보관 |
+| `letter_version` | 지원별 독립 초안. 서버 UUID, `(application_id, request_id)` 유일. V10은 `origin=MANUAL`, `status=DRAFT`만 허용했다. 생성 당시 공고5개 필드와 준비 revision·초안 revision을 보관. 확정 상태와 부모 초안은 V11·13절에서 확장한다 |
 | `letter_input` | 초안 생성 당시 고정 입력. PK `(letter_version_id, kind)`. 정확한 문서 버전과 당시 표시명을 보관하며 이후 현재 선택 변경과 분리 |
 | `letter_answer` | 초안별 문항 스냅샷과 현재 답변. PK `(letter_version_id, question_id)`, 초안 안 순서 유일. 문항/지원/소유자 복합 FK로 같은 지원 문항만 연결. 답변 최대20000자, 생성 시 빈 문자열 |
 
 현재 선택인 `PREPARATION_SOURCE`와 생성 당시 입력인 `LETTER_INPUT`은 수명이 다르다. 현재 선택만 참조하면 나중에 선택을 바꾸거나 기본 문서를 교체·숨길 때 과거 초안의 근거가 달라지므로, 초안 생성 시 정확한 `DOCUMENT_VERSION`을 `letter_input`에 고정한다. 문항도 현재 `question` 행을 계속 읽지 않고 당시 문구·순서·제한을 `letter_answer`에 복사한다. 현재 문항을 숨겨도 초안 FK는 유지한다. 답변은 반복 값이므로 초안 JSON이나 고정 개수 컬럼에 합치지 않았다.
 
-선택 변경은 기존 `job_application.preparation_revision`과 지원 행 잠금으로 원자 저장한다. 초안 답변 편집은 초안 자체 revision으로 검사하며 지원 제출 revision·준비 revision과 수명을 나눈다. 참조 중 물리 삭제 API는 이번에 추가하지 않았고 FK는 기본 RESTRICT다. AI 생성 버전·확정본·제출 서류의 자기소개서 연결은 후속이다. 이 절의 스키마 적용·보존 검증은 진행 중이며 최신 결과는 인수인계에 기록한다.
+선택 변경은 기존 `job_application.preparation_revision`과 지원 행 잠금으로 원자 저장한다. 초안 답변 편집은 초안 자체 revision으로 검사하며 지원 제출 revision·준비 revision과 수명을 나눈다. 참조 중 물리 삭제 API는 이번에 추가하지 않았고 FK는 기본 RESTRICT다. AI 생성 버전은 후속이다. 확정본과 제출 서류의 자기소개서 연결은 13절의 V11로 확장한다. 이 절의 선택·초안 스키마 검증 결과는 인수인계에 기록한다.
+
+## 13. 자기소개서 확정과 제출본 출처의 물리 확장 (F07/F08, 2026-12-21)
+
+[확정·복사·제출본 연결 계약](letter-confirmation-contract.md)에 확정·fork·제출본 출처 규칙을 연결했다. V11은 기존 `letter_version`/`submitted_document`를 확장하며 새 화면 전용 테이블이나 파일 복제를 만들지 않는다. letters 확정/fork와 프론트 연결을 통합했다. 실제 PG/보안 필터 통합 테스트와 V10→V11 기존 데이터 보존·제약 검증을 통과했다.
+
+```mermaid
+erDiagram
+    job_application ||--o{ letter_version : drafts
+    letter_version o|--o{ letter_version : parent_of_fork
+    job_application ||--o{ submitted_document : records
+    document_version o|--o{ submitted_document : file_source
+    letter_version o|--o{ submitted_document : confirmed_text
+```
+
+| 실제 변경 | 이유와 제약 |
+|---|---|
+| `letter_version.status` | `DRAFT`/`CONFIRMED`. 확정본의 답변·문항·입력은 불변 |
+| `letter_version.confirmed_at` | DRAFT는 NULL, CONFIRMED는 시각. 상태와 시각 CHECK로 조합을 고정 |
+| `letter_version.parent_letter_id` | fork 원본. 같은 지원/소유자 복합 FK, 자기 자신 참조 금지. 일반 초안은 NULL |
+| `submitted_document.document_id`/`document_version_id` | 파일 출처일 때만 필수. 확정본 출처에서는 NULL |
+| `submitted_document.letter_version_id` | 같은 지원/소유자 복합 FK. 확정본 출처일 때만 사용하며 `kind=COVER_LETTER` |
+
+제출본은 파일 버전(`document_id`와 `document_version_id` 모두 있음, `letter_version_id` NULL) 또는 확정 자기소개서(`letter_version_id`만 있음, 문서 컬럼 NULL, `kind=COVER_LETTER`) 중 정확히 하나를 CHECK로 강제한다. 기존 파일 행은 그대로 유효하다. 확정 여부는 애플리케이션 트랜잭션에서 확인하고, 확정 후 변경 API는 허용하지 않는다. 확정은 답변 저장과 상태 고정을 한 트랜잭션으로 처리하고, fork는 원본의 고정 입력·문항·답변을 새 DRAFT로 복사한다. 제출본 연결은 지원 상태를 바꾸지 않는다. 참조 중 물리 삭제 API는 추가하지 않았고 FK는 기본 RESTRICT다.

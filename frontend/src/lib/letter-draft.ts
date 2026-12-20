@@ -1,13 +1,17 @@
 import { type PreparationView } from "./preparation-response.ts";
 import {
-  draftsFromLetter, letterAnswersSavePayload, normalizeAnswerText, sameNormalizedAnswers,
+  draftsFromLetter, letterAnswersSavePayload, letterConfirmationPayload, normalizeAnswerText, sameNormalizedAnswers,
   type LetterAnswerDraft,
 } from "./letter-request.ts";
-import { type LetterView } from "./letter-response.ts";
+import { type LetterStatus, type LetterView } from "./letter-response.ts";
 
 export type LetterCreateAttempt = {
   requestId: string;
   preparationRevision: number;
+};
+
+export type LetterForkAttempt = {
+  requestId: string;
 };
 
 export function canCreateManualLetter(preparation: PreparationView | null): boolean {
@@ -73,12 +77,54 @@ export function nextLetterCreateAttempt(
   return { requestId: createId(), preparationRevision };
 }
 
+export function nextLetterForkAttempt(
+  previous: LetterForkAttempt | null,
+  createId: () => string,
+): LetterForkAttempt {
+  if (previous) return previous;
+  return { requestId: createId() };
+}
+
 export function nextAnswersSaveBody(previous: string | null, body: string): string {
   return previous === body ? previous : body;
 }
 
 export function letterReadonlyFromParent(submissionStatus: unknown): boolean {
   return submissionStatus === "SUBMITTED";
+}
+
+export function letterEditorReadonly(submissionStatus: unknown, letterStatus: unknown): boolean {
+  return letterReadonlyFromParent(submissionStatus) || letterStatus === "CONFIRMED";
+}
+
+export function canStartOrRetryLetterFork(
+  submissionStatus: unknown,
+  letterStatus: unknown,
+  unresolvedFork: boolean,
+): boolean {
+  if (letterStatus !== "CONFIRMED") return false;
+  if (unresolvedFork) return true;
+  return submissionStatus === "PREPARING";
+}
+
+export function canConfirmLetter(
+  submissionStatus: unknown,
+  letterStatus: unknown,
+  unresolvedConfirm: boolean,
+): boolean {
+  if (letterStatus === "CONFIRMED") return unresolvedConfirm;
+  if (letterStatus !== "DRAFT") return false;
+  if (unresolvedConfirm) return true;
+  return submissionStatus === "PREPARING";
+}
+
+export function confirmationReady(
+  view: LetterView,
+  drafts: LetterAnswerDraft[],
+  reviewed: boolean,
+  siteLimitsReviewed: boolean,
+): boolean {
+  return letterConfirmationPayload(view.revision, drafts, view.answers, reviewed, siteLimitsReviewed) !== null;
 }
 
 export function applySavedLetter(view: LetterView): { view: LetterView; drafts: LetterAnswerDraft[] } {
@@ -101,4 +147,30 @@ export function normalizedDraftTexts(drafts: LetterAnswerDraft[]): { questionId:
     answers.push({ questionId: draft.questionId, text });
   }
   return answers;
+}
+
+export function confirmedAnswerCopyText(view: LetterView, questionId: string): string | null {
+  if (view.status !== "CONFIRMED") return null;
+  const answer = view.answers.find(item => item.questionId === questionId);
+  return answer ? answer.text : null;
+}
+
+export function confirmedAllCopyText(view: LetterView): string | null {
+  if (view.status !== "CONFIRMED") return null;
+  return [...view.answers]
+    .sort((left, right) => left.position - right.position)
+    .map(answer => `${answer.prompt}\n${answer.text}`)
+    .join("\n\n");
+}
+
+export function copyUsesPersistedConfirmedView(view: LetterView, drafts: LetterAnswerDraft[]): boolean {
+  if (view.status !== "CONFIRMED") return false;
+  return confirmedAllCopyText(view) !== null && drafts.every(draft => {
+    const persisted = view.answers.find(answer => answer.questionId === draft.questionId);
+    return persisted !== undefined;
+  });
+}
+
+export function letterStatusLabel(status: LetterStatus): string {
+  return status === "CONFIRMED" ? "확정본" : "직접 작성 초안";
 }

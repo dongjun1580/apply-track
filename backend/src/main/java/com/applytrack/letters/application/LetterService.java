@@ -55,6 +55,24 @@ public final class LetterService implements LetterOperations {
         return view(store.saveAnswers(owner, applicationId, letterId, input.revision(), answers, nowMicros()));
     }
 
+    public LetterView confirm(UUID owner, UUID applicationId, UUID letterId, ConfirmLetterInput input) {
+        if (applicationId == null || letterId == null || input == null) {
+            throw new LetterFailure.Invalid();
+        }
+        Map<UUID, String> answers = new LinkedHashMap<>();
+        for (AnswerInput answer : input.answers()) {
+            answers.put(answer.questionId(), answer.text());
+        }
+        return view(store.confirm(owner, applicationId, letterId, input.revision(), answers, nowMicros()));
+    }
+
+    public LetterView fork(UUID owner, UUID applicationId, UUID letterId, ForkLetterInput input) {
+        if (applicationId == null || letterId == null || input == null) {
+            throw new LetterFailure.Invalid();
+        }
+        return view(store.fork(owner, applicationId, letterId, input.requestId(), nowMicros()));
+    }
+
     private LetterView view(StoredLetter stored) {
         List<LetterInputView> inputs = stored.inputs().stream()
                 .map(input -> new LetterInputView(
@@ -71,6 +89,8 @@ public final class LetterService implements LetterOperations {
                 stored.applicationId(),
                 stored.origin(),
                 stored.status(),
+                stored.confirmedAt(),
+                stored.parentLetterId(),
                 stored.revision(),
                 stored.preparationRevision(),
                 stored.posting(),

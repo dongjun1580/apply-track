@@ -49,6 +49,7 @@ class LetterHttpTests {
         for (UUID owner : testUsers) {
             jdbc.update("delete from letter_answer where owner_id=?", owner);
             jdbc.update("delete from letter_input where owner_id=?", owner);
+            jdbc.update("update letter_version set parent_letter_id=null where owner_id=?", owner);
             jdbc.update("delete from letter_version where owner_id=?", owner);
             jdbc.update("delete from preparation_source where owner_id=?", owner);
             jdbc.update("delete from question where owner_id=?", owner);
@@ -89,6 +90,8 @@ class LetterHttpTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.origin").value("MANUAL"))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.confirmedAt").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.parentLetterId").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.revision").value(0))
                 .andExpect(jsonPath("$.answers[0].text").value(""))
                 .andExpect(jsonPath("$.posting.companyName").value("Example"))
@@ -102,6 +105,9 @@ class LetterHttpTests {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(letterId))
                 .andExpect(jsonPath("$.items[0].questionCount").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("DRAFT"))
+                .andExpect(jsonPath("$.items[0].confirmedAt").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].parentLetterId").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.items[0].posting").doesNotExist())
                 .andExpect(jsonPath("$.items[0].answers").doesNotExist());
 
@@ -156,6 +162,142 @@ class LetterHttpTests {
         mvc.perform(get("/api/applications/" + application + "/letters?page=-1").with(user))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+    }
+
+    @Test
+    void confirmationForkReplayAndSafeErrorCodesFollowContract() throws Exception {
+        var user = linkedUser();
+        UUID owner = testUsers.getLast();
+        UUID application = preparingApplication(owner);
+        UUID questionId = question(owner, application);
+
+        var created = mvc.perform(post("/api/applications/" + application + "/letters")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","preparationRevision":0}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String letterId = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/confirmation")
+                        .with(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정"}],"reviewed":true,"siteLimitsReviewed":true}
+                                """.formatted(questionId)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/confirmation")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"answers":[{"questionId":"%s","text":"   "}],"reviewed":true,"siteLimitsReviewed":true}
+                                """.formatted(questionId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/confirmation")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":true,"siteLimitsReviewed":false}
+                                """.formatted(questionId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/fork")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LETTER_NOT_CONFIRMED"));
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/confirmation")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":true,"siteLimitsReviewed":true}
+                                """.formatted(questionId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.confirmedAt").isNotEmpty())
+                .andExpect(jsonPath("$.answers[0].text").value("확정 답"));
+
+        mvc.perform(put("/api/applications/" + application + "/letters/" + letterId + "/answers")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":1,"answers":[{"questionId":"%s","text":"수정"}]}
+                                """.formatted(questionId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LETTER_CONFIRMED"));
+
+        UUID forkKey = UUID.randomUUID();
+        var forked = mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/fork")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s"}
+                                """.formatted(forkKey)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.parentLetterId").value(letterId))
+                .andExpect(jsonPath("$.confirmedAt").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.answers[0].text").value("확정 답"))
+                .andReturn();
+        String forkId = com.jayway.jsonpath.JsonPath.read(forked.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(post("/api/applications/" + application + "/letters/" + letterId + "/fork")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s"}
+                                """.formatted(forkKey)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(forkId));
+
+        mvc.perform(post("/api/applications/" + application + "/letters")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","preparationRevision":0}
+                                """.formatted(forkKey)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+
+        UUID limitedApp = preparingApplication(owner);
+        UUID limitedQuestion = question(owner, limitedApp);
+        jdbc.update("""
+                update question set limit_value=2, limit_unit='CHARACTERS', space_policy='INCLUDED'
+                where id=?
+                """, limitedQuestion);
+        var limited = mvc.perform(post("/api/applications/" + limitedApp + "/letters")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","preparationRevision":0}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String limitedId = com.jayway.jsonpath.JsonPath.read(limited.getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/applications/" + limitedApp + "/letters/" + limitedId + "/confirmation")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"answers":[{"questionId":"%s","text":"가가가"}],"reviewed":true,"siteLimitsReviewed":true}
+                                """.formatted(limitedQuestion)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ANSWER_LIMIT_EXCEEDED"));
+        mvc.perform(get("/api/applications/" + limitedApp + "/letters/" + limitedId).with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.answers[0].text").value(""));
     }
 
     private RequestPostProcessor linkedUser() {

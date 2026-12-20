@@ -10,6 +10,8 @@ public record StoredLetter(
         UUID ownerId,
         String origin,
         String status,
+        OffsetDateTime confirmedAt,
+        UUID parentLetterId,
         long revision,
         long preparationRevision,
         LetterPostingView posting,

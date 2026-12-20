@@ -23,13 +23,29 @@ public final class DocumentFingerprints {
             UUID documentVersionId,
             UUID fileId
     ) {
-        if ((documentVersionId == null) == (fileId == null)) {
+        return submitted(applicationId, kind, documentVersionId, fileId, null);
+    }
+
+    public static String submitted(
+            UUID applicationId,
+            DocumentKind kind,
+            UUID documentVersionId,
+            UUID fileId,
+            UUID letterVersionId
+    ) {
+        int sources = (documentVersionId == null ? 0 : 1)
+                + (fileId == null ? 0 : 1)
+                + (letterVersionId == null ? 0 : 1);
+        if (sources != 1) {
             throw new IllegalArgumentException("Exactly one submitted source is required");
         }
         if (documentVersionId != null) {
             return sha256(applicationId.toString(), kind.name(), "VERSION", documentVersionId.toString());
         }
-        return sha256(applicationId.toString(), kind.name(), "FILE", fileId.toString());
+        if (fileId != null) {
+            return sha256(applicationId.toString(), kind.name(), "FILE", fileId.toString());
+        }
+        return sha256(applicationId.toString(), kind.name(), "LETTER", letterVersionId.toString());
     }
 
     private static String sha256(String... values) {

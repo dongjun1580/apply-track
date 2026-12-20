@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T19:36:38Z
-- Work item: F07 기본 문서 선택·직접 작성 초안 완료
-- Branch: feature/preparation-sources
+- Updated (UTC): 2026-12-20T19:57:28Z
+- Work item: F07/F08 확정·복사·제출본 연결 완료
+- Branch: feature/letter-confirmation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 6a0b41f
+- Existing commit before this checkpoint: de709ef
 
 ## Progress
 
-선택 API·고정 입력/답변 DRAFT·화면/BFF와 Cursor 후속 리뷰를 검토·통합했다. 사용자 요청에 따라 큰 구현/분석/문서 초안은 Cursor 우선 위임 규칙을 기록했다. 인수인계와 구현 대응표를 실제 결과로 갱신했다.
+Cursor 병렬 구현·Grok UI 재시도 리뷰·문서 초안을 검토하고 통합했다. 확정본 불변/새 초안·원자 확정·클립보드 fallback·실제 제출 확정본 참조를 연결했다. 공통 계약/DDL·실DB 결합 검증과 최종 문서를 저장한다.
 
 ## Validation
 
-백엔드160건 실패/오류/스킵0 및 bootJar; 프론트75건/lint/typecheck/build 통과. PG/임시 비공개 파일 통합 테스트, V8→V10 기존 데이터 보존 검증, HTTP90조건 및 health/HTML 통과. 기본 DB V1~V10 success/관련13테이블0. 실제 Google/사람인/브라우저/OCR/AI 미검증. 모든 CLI/검사 종료, compose3서비스 중단/볼륨 보존.
+backend179 실패/오류/스킵0 및 bootJar; frontend82/lint/typecheck/build; HTTP101조건/health/HTML 통과. V10→V11 기존 초안/파일 보존/제약 확인 후 독립 스키마 롤백. 기본 DB V1~V11 success, 관련13테이블0. 실제 Google/사람인/브라우저 클립보드/AI는 미검증. 모든 CLI/검사 종료, compose3서비스 중단·볼륨 보존.
 
 ## Running commands / sessions
 
@@ -24,10 +24,16 @@ None
 
 ## Next action
 
-초안 PR 검토; 최종 확정/복사·제출본 연결 계약 정리 후 구현. 공급자/키 준비 시 추출·AI 어댑터 연결.
+초안 PR 검토. 키 준비 시 추출·판독·맞춤 생성/실제 로그인 브라우저 검증; 키 없이 마감 정렬/필터·일반 수정/휴지통을 독립 진행 가능.
 
 ## Changes before this checkpoint write
 
+-  M README.md
+-  M docs/api-contract.md
+-  M docs/architecture.md
+-  M docs/data-model.md
 -  M docs/development.md
+-  M docs/document-contract.md
 -  M docs/implementation-map.md
+-  M docs/letter-draft-contract.md
 -  M docs/project-context.md

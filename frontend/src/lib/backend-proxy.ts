@@ -42,6 +42,8 @@ function letterPathAllowed(path: string, method: string): boolean {
   if (list) return method === "GET" && validLetterPageQuery(list[1], list[2]);
   if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}$`).test(path)) return method === "GET";
   if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}/answers$`).test(path)) return method === "PUT";
+  if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}/confirmation$`).test(path)) return method === "POST";
+  if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}/fork$`).test(path)) return method === "POST";
   return false;
 }
 

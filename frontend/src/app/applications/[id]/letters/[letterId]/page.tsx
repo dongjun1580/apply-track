@@ -19,8 +19,8 @@ export default async function LetterDetailPage({
       <Link href={`/applications/${id}`}>지원 상세</Link>
       <Link href={`/applications/${id}/letters`}>초안 목록</Link>
     </p>
-    <h1>직접 작성 초안</h1>
-    <p className="intro">초안을 만들 당시의 공고, 문항, 선택한 파일 버전을 확인하고 답변을 중간 저장합니다. 최종 확정이나 복사는 아직 없습니다.</p>
+    <h1>자기소개서</h1>
+    <p className="intro">초안을 만들 당시의 공고, 문항, 선택한 파일 버전을 확인하고 답변을 중간 저장하거나 확정합니다. 확정본만 복사할 수 있으며 지원 상태는 바뀌지 않습니다.</p>
     <LetterScreen applicationId={id} letterId={letterId} loginUrl={loginUrl} />
   </main>;
 }

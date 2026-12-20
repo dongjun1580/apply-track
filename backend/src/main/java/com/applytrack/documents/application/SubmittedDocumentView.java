@@ -10,9 +10,34 @@ public record SubmittedDocumentView(
         String kind,
         UUID documentId,
         UUID documentVersionId,
-        int versionNo,
+        Integer versionNo,
         String documentTitle,
         FileInfo file,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        UUID letterVersionId
 ) {
+    public SubmittedDocumentView(
+            UUID id,
+            UUID applicationId,
+            String kind,
+            UUID documentId,
+            UUID documentVersionId,
+            int versionNo,
+            String documentTitle,
+            FileInfo file,
+            OffsetDateTime createdAt
+    ) {
+        this(
+                id,
+                applicationId,
+                kind,
+                documentId,
+                documentVersionId,
+                versionNo,
+                documentTitle,
+                file,
+                createdAt,
+                null
+        );
+    }
 }
