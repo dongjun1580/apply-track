@@ -6,10 +6,16 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
-### F07 기본 문서 버전 선택·직접 작성 초안 진행 중 (2026-12-21)
+### F07 기본 문서 버전 선택·직접 작성 초안 구현 결과 (2026-12-21)
 
-- `feature/preparation-sources`를 `feature/preparation-questions`에서 분기했다. [문서 선택·초안 계약](letter-draft-contract.md), V9/V10과 공유 선택 조회 포트를 저장했다. AI 자동 생성·문서 내용 추출·최종 확정/복사 없이 특정 문서 버전 선택과 직접 작성 DRAFT 검토·중간 저장까지 연결하는 범위다. 새 기능 실행 검증 전이다.
-- Cursor3담당: `H:/apply-track-source-selection`/`feature/source-selection-api`(문서 선택 저장), `H:/apply-track-letter-drafts`/`feature/manual-letter-api`(고정 입력·답변 초안), `H:/apply-track-letter-ui`/`feature/manual-letter-ui`(Grok 화면/BFF). 루트는 계약/DDL/결합 HTTP 검증과 통합을 담당한다. 원본 문서 교체/숨김 및 현재 문항/공고 변경 뒤에도 과거 초안의 입력이 유지되는지 확인할 예정이다.
+- 통합 브랜치 `feature/preparation-sources`, base=`feature/preparation-questions`. [문서 선택·초안 계약](letter-draft-contract.md), V9/V10, 선택 API와 직접 작성 DRAFT 생성/목록/상세/답변 중간 저장 및 화면/BFF를 구현했다. main 병합·배포는 하지 않았다. AI 자동 생성·문서 내용 추출·최종 확정/복사·제출본의 자기소개서 연결은 아직 없다.
+- 이력서/자기소개서는 역할별 특정 버전을 직접 선택하며 최신 버전으로 자동 교체하지 않는다. 숨긴 기존 선택을 유지하거나 해제할 수 있지만 새로 숨긴 버전을 선택할 수는 없다. 선택 저장은 준비 revision만 갱신한다. 초안은 당시 공고·확인 문항/제한·선택 버전/문서명을 고정하고 빈 답변으로 시작한다. 답변 중간 저장은 초안 revision만 갱신하며 지원/준비 revision과 고정 입력을 바꾸지 않는다. 소유권·CSRF·동시 수정·동일 요청 재시도·SUBMITTED 변경 차단을 적용했다. 선택 JSON은1MiB, 초안 JSON은8MiB다.
+- Cursor 병렬3담당: `H:/apply-track-source-selection`/`feature/source-selection-api`(선택 API), `H:/apply-track-letter-drafts`/`feature/manual-letter-api`(고정 입력·답변 초안), `H:/apply-track-letter-ui`/`feature/manual-letter-ui`(Grok 화면/BFF). 중단 후 Cursor에 `H:/apply-track-source-resume-fix`(테스트 기대값 수정), `H:/apply-track-letter-ui-review`(입력 유실·재시도 검토), `H:/apply-track-source-letter-docs`(문서 초안)를 추가 배정했다. 루트가 계약/DDL·결합 HTTP 테스트·diff 검토/통합·실행 검증을 맡았다. 최종 수정은 통합 브랜치를 기준으로 한다. CLI는 모두 종료됐다.
+- 사용자 요청에 따라 큰 구현·분석·초안 리뷰·문서 초안은 Cursor에 우선 위임하고 루트는 검토·통합·검증에 집중하는 규칙을 AGENTS.md에 기록했다. 개인 키트/비밀 설정은 CLI에 전달하지 않는다. Cursor 이용 가능 예상 기간은2027-01-08~09이며 사용량 절감률은 측정하지 않았다.
+- 검토 중 보완: 생성 응답 유실 시 같은 요청 ID/준비 revision을 유지하고 준비 상태가 바뀌어도 같은 명령으로 재시도한다. 확정 실패 응답에서만 새 시도를 허용한다. 명시적 재조회가 실패해도 작성 답변/문서 선택을 유지한다. 지원·초안 전환 시 이전 상태를 비우고 늦은 조회를 무시한다. 숨긴 선택을 유지하며 다른 역할을 해제하는 허용 동작에 맞게 테스트를 수정했다.
+- 최종 검증: 백엔드160건(실패/오류/스킵0)/bootJar, 프론트75건/lint/typecheck/프로덕션 build 통과. 실제 PostgreSQL·비공개 임시 파일·보안 필터를 거친 통합 테스트로 업로드→버전 선택→확인 문항→초안 생성→원본 교체/숨김/공고·문항 변경→과거 입력 보존→답변 저장/재시도→지원 완료 후 변경 차단을 확인했다. 테스트 인증 주체를 사용했으며 실제 Google 로그인/브라우저 검증은 아니다.
+- V8 합성 기존 데이터에 V9/V10을 적용해 지원 revision/문항/문서 버전 보존과 새 FK 연결을 확인하고 전체 임시 스키마 트랜잭션을 롤백했다. 기본 DB Flyway V1~V10 success, 사용자/계정연결/지원/파일/문서/제출본/문항/선택/초안 관련13개 테이블은 모두0이다. HTTP는 신규24+준비16+문서23+기존27=90조건 및 health/HTML 검사 통과. frontend 재시작 직후 준비 전 연결 종료가 있어 healthy 확인 후 전부 재실행해 통과했다.
+- 실제 Google·사람인·브라우저 조작·자동 판독·문서 내용 추출·AI 생성은 미검증/미연결이다. 다음은 초안 최종 확인·확정/복사와 실제 제출본 연결의 계약을 먼저 정하고, 공급자와 키 준비 시 문서 추출·문항 판독·맞춤 생성 어댑터를 연결한다. 고급 편집기·채용 사이트 자동 제출(B01/B02)은 후속으로 유지한다. 종료 시 컨테이너는 중단하고 볼륨/worktree를 보존한다.
 
 ### F07 문항 캡처·직접 입력/확인 구현 결과 (2026-12-21)
 
