@@ -4,7 +4,7 @@
 
 ## API와 상태
 
-기존 로그인 소유자/Origin/CSRF/1MiB JSON 규칙을 유지한다. 타인/없는 지원은404 APPLICATION_NOT_FOUND. 쓰기는 지원 행 잠금과 현재 revision으로 원자 처리해 준비/초안/제출 참조 작업의 지원 행 잠금과 직렬화한다. 기존 생성·상세·제출 확인 JPA 구조를 유지한다.
+기존 로그인 소유자/Origin/CSRF 규칙을 유지한다. 지원 PUT 요청과 지원 응답은1MiB, 기존 생성 POST 요청은256KiB 제한을 유지한다. 타인/없는 지원은404 APPLICATION_NOT_FOUND. 쓰기는 지원 행 잠금과 현재 revision으로 원자 처리해 준비/초안/제출 참조 작업의 지원 행 잠금과 직렬화한다. 기존 생성·상세·제출 확인 JPA 구조를 유지한다.
 
 - PUT `/api/applications/{id}` `{revision,companyName,postingTitle,sourceUrl,jobDescription,qualifications,memo,deadline}` →200 기존 ApplicationView. 현재 수정 가능한 필드 전체 교체. revision은0이상 필수, deadline은 명시한 유효 객체 필수. 회사/공고명 필수, 나머지 텍스트/URL은 null로 지울 수 있다. 정규화·길이·URL·시각 정밀도 규칙은 기존 등록과 동일하게 재사용한다. 요청의 owner/status/submittedPosting/requestId 등 서버 필드는 변경할 수 없다.
 - PREPARING/SUBMITTED 모두 현재 공고와 메모 수정 가능. 저장된 정규화 내용과 같으면 stale revision이어도 현재 view를 변경 없이 반환한다. 실제 변경은 정확한 revision 필수, 지원 revision+1/updatedAt만 갱신. 생성 requestId/registrationFingerprint/createdAt, 제출 상태/제출일/제출 당시 공고, 준비 revision, 문서/문항/초안/확정본/제출본 참조는 유지한다. 실패/충돌은 기존값 전체 유지. 휴지통 지원의 수정은404.

@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T20:48:02Z
-- Work item: F02 backend통과·frontend정적검사 재확인
+- Updated (UTC): 2026-12-20T20:49:15Z
+- Work item: F02 모든 코드 검사 통과·HTTP대기
 - Branch: feature/application-edit-trash
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 7ac6d26
+- Existing commit before this checkpoint: 9eea41e
 
 ## Progress
 
-backend221건 통과. frontend112건과 lint는 통과했으나 tsc 종료 결과를 수집하기 전 통과로 잘못 기록한 직전 체크포인트를 정정한다. 기존 ES2017 target에서 BigInt literal 및 unknown필드 좁히기 오류를 코드 수정으로 해결 중이며 설정은 바꾸지 않았다.
+설정 변경 없이 BigInt 생성자와 명시적 unknown타입 좁히기로 기존 ES2017 대상에 맞췄다. PUT1MiB와 생성POST256KiB 한도를 계약에 구분했다. frontend재시작 후 최종HTTP를 수행한다.
 
 ## Validation
 
-backend221 실패/오류/스킵0 및 bootJar 통과. frontend112 tests/lint 통과, typecheck 실패 후 코드 보완·재실행 전, productionbuild 미완료. HTTP대기.
+backend221 실패/오류/스킵0/bootJar 통과. frontend전체112 테스트 통과, 보완 관련11 테스트 재통과, lint/typecheck/productionbuild 실제 종료코드0 확인. HTTP아직대기, 실제브라우저조작미검증.
 
 ## Running commands / sessions
 
-3서비스 기동완료 결과 수집 전, Cursor/이전검사는 종료
+frontend재기동/healthy대기; 모든Cursor/코드검사종료
 
 ## Blockers
 
@@ -24,9 +24,8 @@ None
 
 ## Next action
 
-관련Node/정적검사/build 실제 종료 확인 후 frontend재시작/HTTP검증.
+서비스healthy 후 신규30+기존127HTTP/health 확인, 문서/인수인계/PR.
 
 ## Changes before this checkpoint write
 
--  M frontend/src/lib/application-edit-request.ts
--  M frontend/src/lib/application-trash-query.ts
+-  M docs/application-management-contract.md
