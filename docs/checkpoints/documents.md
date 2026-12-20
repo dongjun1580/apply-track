@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-20T14:35:47Z
-- Work item: F07/F08
-- Branch: feature/document-library
-- Worktree: H:/apply-track
-- Existing commit before this checkpoint: 167c5ee
+- Updated (UTC): 2026-12-20T15:15:34Z
+- Work item: F07
+- Branch: feature/preparation-ui
+- Worktree: H:/apply-track-preparation-ui
+- Existing commit before this checkpoint: 3ba259c
 
 ## Progress
 
-feature/document-library에 파일/문서/제출본 화면과 API 통합완료. PR#7초안. 기본파일 교체/숨김에도 실제제출 버전/바이너리 보존. 문항캡처/AI초안은 후속.
+Grok준비화면/BFF초안3ba259c. 최종통합에서 음수revision400/캡처연결/문항응답검증 보완. feature/preparation-questions가 기준이다.
 
 ## Validation
 
-backend108/frontend38,bootJar,lint/typecheck/build,실제HTTP 문서23+기존27,health/HTML 성공. V1~V6 적용 및 V4행보존 확인. 실제Google/브라우저미검증.
+통합backend129/frontend55/런타임66+healthHTML 통과. 원본브랜치독립실행검증과 구별. Cursor종료,사용자PNG/JPG10MB확정.
 
 ## Running commands / sessions
 
@@ -24,10 +24,8 @@ None
 
 ## Next action
 
-캡처 이미지 형식/크기·문항확인 계약 확정 후 파일/문항저장과 화면을 병렬분담
+통합 feature/preparation-questions의 최신인수인계를기준으로 재개
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/document-contract.md
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
