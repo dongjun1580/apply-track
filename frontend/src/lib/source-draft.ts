@@ -27,6 +27,10 @@ export function shouldApplySourceFetch(options: {
   return true;
 }
 
+export function shouldClearSourceEditorOnLoad(hasView: boolean, identityChanged: boolean): boolean {
+  return identityChanged || !hasView;
+}
+
 export function keepHiddenSelection(draft: SourceDraft, saved: SourceView[], kind: DocumentKind): SourceDraft {
   const hidden = sourceForKind(saved, kind);
   if (!hidden || hidden.inLibrary) return draft;

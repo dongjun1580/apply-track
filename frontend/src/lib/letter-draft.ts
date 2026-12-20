@@ -16,6 +16,15 @@ export function canCreateManualLetter(preparation: PreparationView | null): bool
   return preparation.questions.every(question => question.confirmed);
 }
 
+export function canStartOrRetryManualLetterCreate(
+  preparation: PreparationView | null,
+  unresolvedCreate: boolean,
+): boolean {
+  if (!preparation) return false;
+  if (unresolvedCreate) return true;
+  return canCreateManualLetter(preparation);
+}
+
 export function createBlockedReason(preparation: PreparationView | null): string | null {
   if (!preparation) return "준비 내용을 확인한 뒤 직접 작성 초안을 만들 수 있습니다.";
   if (preparation.submissionStatus !== "PREPARING") {
@@ -49,6 +58,10 @@ export function shouldApplyLetterFetch(options: {
   if (options.aborted || options.generation !== options.currentGeneration) return false;
   if (options.dirty && !options.explicitReload) return false;
   return true;
+}
+
+export function shouldClearLetterEditorOnLoad(hasView: boolean, identityChanged: boolean): boolean {
+  return identityChanged || !hasView;
 }
 
 export function nextLetterCreateAttempt(

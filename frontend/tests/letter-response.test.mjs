@@ -91,6 +91,9 @@ test("rejects generated claims, body-bearing summaries, capture files, and misma
   assert.equal(isLetterView({ ...view, id: otherApplicationId }, applicationId, letterId), false);
   assert.equal(isLetterAnswerView({ ...answer, text: "첫줄\r\n둘째줄" }), false);
   assert.equal(isLetterAnswerView({ ...answer, text: "숨은\u0000문자" }), false);
+  assert.equal(isLetterAnswerView({ ...answer, text: "숨은\u007f문자" }), false);
+  assert.equal(isLetterAnswerView({ ...answer, text: "숨은\u0085문자" }), false);
+  assert.equal(isLetterAnswerView({ ...answer, text: "숨은\u009f문자" }), false);
   assert.equal(isLetterView({
     ...view,
     inputs: [{ ...input, file: { ...file, mediaType: "image/png", originalName: "q.png" } }],

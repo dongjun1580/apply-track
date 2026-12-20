@@ -11,6 +11,7 @@ import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
   applySavedSources, clearSourceKind, confirmDiscardUnsavedSourceDraft, hiddenSelectionMustStay,
   isSourceDraftDirty, nextSourceSaveBody, selectVisibleVersion, shouldApplySourceFetch,
+  shouldClearSourceEditorOnLoad,
 } from "@/lib/source-draft";
 import { sourceDraftFromView, sourcesSavePayload, type SourceDraft } from "@/lib/source-request";
 import {
@@ -86,10 +87,17 @@ export default function SourcesScreen({
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const loadGeneration = useRef(0);
+  const dirtyRef = useRef(false);
+  const viewRef = useRef<SourceSelectionView | null>(null);
+  const loadedApplicationId = useRef<string | null>(null);
+  const explicitReload = useRef(false);
+  const [reloading, setReloading] = useState(false);
 
   const readonly = view?.submissionStatus === "SUBMITTED";
   const dirty = view ? isSourceDraftDirty(draft, view.sources) : false;
   const signedIn = login?.kind === "signed-in";
+  dirtyRef.current = dirty;
+  viewRef.current = view;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -114,8 +122,23 @@ export default function SourcesScreen({
   useEffect(() => {
     const abort = new AbortController();
     const current = ++loadGeneration.current;
-    setView(null); setDraft({ RESUME: null, COVER_LETTER: null }); setLoadFailed(false); setNotFound(false);
-    setLoadMessage("불러오는 중입니다."); setConflict(false);
+    const identityChanged = loadedApplicationId.current !== null && loadedApplicationId.current !== applicationId;
+    const firstLoad = loadedApplicationId.current === null;
+    loadedApplicationId.current = applicationId;
+    if (identityChanged) {
+      dirtyRef.current = false;
+      saveAttempt.current = null;
+      explicitReload.current = false;
+    }
+    const clearEditor = shouldClearSourceEditorOnLoad(viewRef.current !== null, identityChanged || firstLoad);
+    if (clearEditor) {
+      setView(null); setDraft({ RESUME: null, COVER_LETTER: null }); setLoadFailed(false); setNotFound(false);
+      setLoadMessage("불러오는 중입니다."); setConflict(false);
+    } else {
+      setLoadFailed(false); setNotFound(false);
+      setLoadMessage("최신 선택을 불러오는 중입니다. 선택한 내용은 유지됩니다.");
+    }
+    setReloading(true);
     async function load() {
       try {
         const response = await fetch(`/api/applications/${applicationId}/preparation/sources`, {
@@ -123,10 +146,13 @@ export default function SourcesScreen({
         });
         if (!response.ok) {
           if (response.status === 404) {
-            if (!abort.signal.aborted) {
+            if (!abort.signal.aborted && current === loadGeneration.current) {
+              explicitReload.current = false;
               setNotFound(true);
               setLoadFailed(true);
-              setLoadMessage("지원 정보를 찾지 못했습니다.");
+              setLoadMessage(clearEditor
+                ? "지원 정보를 찾지 못했습니다."
+                : "지원 정보를 찾지 못했습니다. 선택한 내용은 유지됩니다.");
             }
             return;
           }
@@ -136,18 +162,31 @@ export default function SourcesScreen({
         }
         const data: unknown = await response.json();
         if (!shouldApplySourceFetch({
-          dirty: false, explicitReload: true, generation: current, currentGeneration: loadGeneration.current,
+          dirty: dirtyRef.current,
+          explicitReload: explicitReload.current || clearEditor,
+          generation: current,
+          currentGeneration: loadGeneration.current,
           aborted: abort.signal.aborted,
         })) return;
         if (!isSourceSelectionView(data, applicationId)) throw new Error("기본 문서 선택 응답을 확인하지 못했습니다.");
+        dirtyRef.current = false;
+        explicitReload.current = false;
         setView(data);
         setDraft(sourceDraftFromView(data));
         setLoadMessage("");
+        setLoadFailed(false);
+        setConflict(false);
       } catch (error) {
         if (!abort.signal.aborted && current === loadGeneration.current) {
+          explicitReload.current = false;
           setLoadFailed(true);
-          setLoadMessage(koreanError(error, "기본 문서 선택을 불러오지 못했습니다."));
+          const text = koreanError(error, "기본 문서 선택을 불러오지 못했습니다.");
+          setLoadMessage(!clearEditor && !text.includes("유지")
+            ? `${text} 선택한 내용은 유지됩니다.`
+            : text);
         }
+      } finally {
+        if (current === loadGeneration.current) setReloading(false);
       }
     }
     void load();
@@ -235,6 +274,7 @@ export default function SourcesScreen({
 
   function requestReload() {
     if (!confirmDiscardUnsavedSourceDraft(dirty, message => window.confirm(message))) return;
+    explicitReload.current = true;
     setReload(value => value + 1);
   }
 
@@ -248,7 +288,7 @@ export default function SourcesScreen({
 
   async function saveSources(event: FormEvent) {
     event.preventDefault();
-    if (!view || busy) return;
+    if (!view || busy || reloading) return;
     if (readonly) {
       setFailed(true); setMessage("지원 완료된 지원의 기본 문서 선택은 읽기만 할 수 있습니다.");
       return;
@@ -327,9 +367,9 @@ export default function SourcesScreen({
     </section>
 
     <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
-    {loadFailed && !notFound && <button type="button" onClick={requestReload}>기본 문서 선택 다시 불러오기</button>}
+    {loadFailed && !notFound && <button type="button" disabled={reloading} onClick={requestReload}>기본 문서 선택 다시 불러오기</button>}
     {conflict && <p>
-      <button type="button" disabled={busy} onClick={requestReload}>최신 선택 내용 다시 확인</button>
+      <button type="button" disabled={busy || reloading} onClick={requestReload}>최신 선택 내용 다시 확인</button>
     </p>}
 
     {view && <>
@@ -343,10 +383,10 @@ export default function SourcesScreen({
         <SelectedFacts source={source} />
         <p className="note">숨긴 문서는 목록에서 찾을 수 없습니다. 다른 버전을 고르거나 해제하기 전까지 현재 선택을 유지합니다.</p>
         {!readonly && <p className="actions">
-          <button type="button" disabled={busy} onClick={() => changeDraft({
+          <button type="button" disabled={busy || reloading} onClick={() => changeDraft({
             ...draft, [source.kind]: source.documentVersionId,
           })}>현재 선택 유지</button>
-          <button type="button" disabled={busy} onClick={() => changeDraft(clearSourceKind(draft, source.kind))}>선택 해제</button>
+          <button type="button" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, source.kind))}>선택 해제</button>
         </p>}
         {hiddenSelectionMustStay(view.sources, draft, source.kind) && <p>현재 숨긴 버전을 유지합니다.</p>}
       </section>)}
@@ -362,7 +402,7 @@ export default function SourcesScreen({
               : selected && selected.documentVersionId === selectedId ? <SelectedFacts source={selected} />
               : <p>저장하지 않은 {kindLabel(kind)} 버전을 선택했습니다.</p>}
             {!readonly && selectedId && <p>
-              <button type="button" disabled={busy} onClick={() => changeDraft(clearSourceKind(draft, kind))}>
+              <button type="button" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, kind))}>
                 {kindLabel(kind)} 선택 해제
               </button>
             </p>}
@@ -371,7 +411,7 @@ export default function SourcesScreen({
               <h3>{document.title}</h3>
               <p className="note">목록의 최신 버전 번호는 {document.latestVersion.versionNo}입니다. 사용할 버전은 이력에서 직접 고르세요.</p>
               <p className="actions">
-                <button type="button" disabled={busy} onClick={() => {
+                <button type="button" disabled={busy || reloading} onClick={() => {
                   setOpenDocumentId(current => current === document.id ? null : document.id);
                   setVersionPage(0);
                 }}>{openDocumentId === document.id ? "버전 이력 닫기" : "버전 이력에서 선택"}</button>
@@ -387,7 +427,7 @@ export default function SourcesScreen({
                       {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
                       {chosen ? " · 선택됨" : ""}</p>
                     {!readonly && <p>
-                      <button type="button" disabled={busy} onClick={() => {
+                      <button type="button" disabled={busy || reloading} onClick={() => {
                         const next = selectVisibleVersion(draft, kind, document, version);
                         if (!next) {
                           setFailed(true);
@@ -416,7 +456,7 @@ export default function SourcesScreen({
           <button type="button" disabled={libraryPage + 1 >= libraryPages} onClick={() => setLibraryPage(libraryPage + 1)}>다음</button>
         </nav>
         {!readonly && <p>
-          <button type="submit" disabled={busy || !signedIn}>{busy ? "저장 중" : "기본 문서 선택 저장"}</button>
+          <button type="submit" disabled={busy || reloading || !signedIn}>{busy ? "저장 중" : "기본 문서 선택 저장"}</button>
         </p>}
         <p className="note">이력서와 자기소개서는 각각 없거나 하나만 고를 수 있습니다. 저장 실패 시 선택한 내용은 유지됩니다.</p>
       </form>
