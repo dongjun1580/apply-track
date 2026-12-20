@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isApplication, isApplicationSummary, isApplicationPage, deadlineDate } from "../src/lib/application-response.ts";
+import { isApplication, isApplicationSummary, isApplicationPage, deadlineDate, isTrashedApplicationSummary, isTrashedApplicationPage } from "../src/lib/application-response.ts";
 
 const summary = {
   id: "12345678-1234-1234-1234-123456789012",
@@ -51,4 +51,27 @@ test("validates pages and converts precise deadlines to Seoul dates", () => {
   assert.equal(isApplicationPage({ items: [item], page: 0, size: 20, totalElements: 1, totalPages: 1 }), true);
   assert.equal(isApplicationPage({ items: [summary], page: 0, size: 20, totalElements: 1, totalPages: -1 }), false);
   assert.equal(deadlineDate({ kind: "DATE_TIME", closesAt: "2027-01-01T18:00:00Z" }), "2027-01-02");
+});
+test("accepts trash summaries without bodies and rejects invalid submittedOn, revision, or trashedAt", () => {
+  const trashed = {
+    id: summary.id,
+    companyName: "Example",
+    postingTitle: "Engineer",
+    submissionStatus: "PREPARING",
+    submittedOn: null,
+    revision: 3,
+    trashedAt: "2026-12-21T01:02:03.123456Z",
+  };
+  assert.equal(isTrashedApplicationSummary(trashed), true);
+  assert.equal(isTrashedApplicationPage({ items: [trashed], page: 0, size: 20, totalElements: 1, totalPages: 1 }), true);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, submittedOn: "2026-12-20" }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, submissionStatus: "SUBMITTED", submittedOn: "2026-12-20" }), true);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, submissionStatus: "SUBMITTED", submittedOn: null }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, revision: -1 }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, revision: 1.5 }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, trashedAt: "2026-12-21" }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, jobDescription: "secret" }), false);
+  assert.equal(isTrashedApplicationSummary({ ...trashed, memo: "note" }), false);
+  assert.equal(isApplicationSummary(trashed), false);
+  assert.equal(isApplication(trashed), false);
 });
