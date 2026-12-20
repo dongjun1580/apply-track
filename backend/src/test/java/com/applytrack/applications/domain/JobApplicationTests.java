@@ -67,6 +67,18 @@ class JobApplicationTests {
     }
 
     @Test
+    void restoreKeepsSubmittedStateForLaterConfirmationRules() {
+        var submittedOn = LocalDate.of(2026, 12, 19);
+        var application = JobApplication.restore(
+                UUID.randomUUID(), UUID.randomUUID(), "Example Company", "Backend Engineer",
+                Deadline.unknown(), JobApplication.SubmissionStatus.SUBMITTED, submittedOn, null);
+        application.confirmSubmission(submittedOn);
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+        assertThat(application.submittedOn()).isEqualTo(submittedOn);
+        assertThatIllegalStateException().isThrownBy(() -> application.confirmSubmission(submittedOn.plusDays(1)));
+    }
+
+    @Test
     void blankCompanyAndPostingAreRejected() {
         assertThatIllegalArgumentException().isThrownBy(() -> JobApplication.prepare(
                 UUID.randomUUID(), UUID.randomUUID(), "  ", "Backend Engineer", Deadline.unknown()));

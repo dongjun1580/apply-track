@@ -21,7 +21,12 @@ public class ApplicationEntity {
     public OffsetDateTime deadlineClosesAt;
     @Column(length=16) public String submissionStatus;
     public LocalDate submittedOn;
-    public long revision;
+    @Column(length=200) public String submittedCompanyName;
+    @Column(length=300) public String submittedPostingTitle;
+    @Column(length=4096) public String submittedSourceUrl;
+    @Column(columnDefinition="text") public String submittedJobDescription;
+    @Column(columnDefinition="text") public String submittedQualifications;
+    @Version public Long revision;
     public OffsetDateTime trashedAt;
     public OffsetDateTime createdAt;
     public OffsetDateTime updatedAt;
