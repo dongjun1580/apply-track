@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:33:14Z
+- Updated (UTC): 2026-12-20T19:27:42Z
 - Work item: F07
 - Branch: feature/preparation-sources
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 6b29525
+- Existing commit before this checkpoint: d513809
 
 ## Progress
 
-문서선택 API0910b8e/수동초안API 통합, GrokUI28aefa6 통합. Null선택결과를빈선택으로숨기는fallback 제거·테스트스텁 제거·생성응답유실키유지 보완. 프론트75건통과,테스트Buffer import누락lint보완후재검증중.
+재개가능상태확인: d513809 원격저장/작업트리정상. 사용자Cursor적극활용선호AGENTS반영. 원래3담당구현통합완료. backend160중159통과/숨긴기존선택해제 테스트1건실패. Cursor수정39406/UI재검토71634,문서초안추가위임.
 
 ## Validation
 
-backend9772 전체실행중. frontend후속정적/빌드검사실행중. 새기능완료아님.
+frontend75/lint/typecheck/build통과,마이그레이션임시V8→V10보존검사성공. backend아직실패1건,최종런타임미실행.
 
 ## Running commands / sessions
 
-backend9772,frontend lint/type/build
+None
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-전체결과확인,실서비스신규24+기존HTTP검증,마이그레이션보존검사/PR/인수인계
+Cursor수정/검토/문서결과수집·통합검증·PR 및 인수인계
 
 ## Changes before this checkpoint write
 
--  M frontend/tests/letter-request.test.mjs
+-  M AGENTS.md
