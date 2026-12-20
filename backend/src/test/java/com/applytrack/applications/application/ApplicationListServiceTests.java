@@ -100,5 +100,25 @@ class ApplicationListServiceTests {
         public ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, long revision) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public ApplicationView edit(UUID owner, UUID id, ApplicationEditInput input, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void trash(UUID owner, UUID id, long revision, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public ApplicationView restore(UUID owner, UUID id, long revision, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public TrashResults listTrash(UUID owner, ApplicationTrashQuery query) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

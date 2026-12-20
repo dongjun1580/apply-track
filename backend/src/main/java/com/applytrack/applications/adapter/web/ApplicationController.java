@@ -1,8 +1,10 @@
 package com.applytrack.applications.adapter.web;
 
+import com.applytrack.applications.application.ApplicationEditInput;
 import com.applytrack.applications.application.ApplicationFailure;
 import com.applytrack.applications.application.ApplicationInput;
 import com.applytrack.applications.application.ApplicationOperations;
+import com.applytrack.applications.application.ApplicationRestoreInput;
 import com.applytrack.applications.application.ApplicationStore;
 import com.applytrack.applications.application.ApplicationView;
 import com.applytrack.auth.application.port.in.CurrentUser;
@@ -13,10 +15,12 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,6 +42,11 @@ public class ApplicationController {
         return ResponseEntity.created(URI.create("/api/applications/" + view.id())).body(view);
     }
 
+    @GetMapping("/trash")
+    public ApplicationStore.TrashResults trashList(HttpServletRequest request) {
+        return store.listTrash(user.requireUserId(), ApplicationTrashQueryParser.parse(request));
+    }
+
     @GetMapping("/{id}")
     public ApplicationView detail(@PathVariable UUID id) {
         return store.detail(user.requireUserId(), id);
@@ -46,6 +55,28 @@ public class ApplicationController {
     @GetMapping
     public ApplicationStore.Results list(HttpServletRequest request) {
         return store.list(user.requireUserId(), ApplicationListQueryParser.parse(request));
+    }
+
+    @PutMapping("/{id}")
+    public ApplicationView edit(@PathVariable UUID id, @RequestBody ApplicationEditInput body) {
+        if (body == null) {
+            throw new IllegalArgumentException("Invalid request");
+        }
+        return store.edit(user.requireUserId(), id, body);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> trash(@PathVariable UUID id, HttpServletRequest request) {
+        store.trash(user.requireUserId(), id, ApplicationRevisionQueryParser.parse(request));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApplicationView restore(@PathVariable UUID id, @RequestBody ApplicationRestoreInput body) {
+        if (body == null) {
+            throw new IllegalArgumentException("Invalid request");
+        }
+        return store.restore(user.requireUserId(), id, body.revision());
     }
 
     @PostMapping("/{id}/submission")
