@@ -1,4 +1,5 @@
 import { isUuid } from "./application-response.ts";
+import { isBlankAnswerText, knownCharacterLimitExceeded } from "./letter-count.ts";
 import {
   hasDisallowedAnswerControl, isNormalizedAnswerText, MAX_ANSWER_LENGTH, MAX_LETTER_QUESTIONS,
   type LetterAnswerView, type LetterView,
@@ -17,6 +18,17 @@ export type LetterAnswerInput = {
 export type LetterAnswersSaveRequest = {
   revision: number;
   answers: LetterAnswerInput[];
+};
+
+export type LetterConfirmationRequest = {
+  revision: number;
+  answers: LetterAnswerInput[];
+  reviewed: true;
+  siteLimitsReviewed: true;
+};
+
+export type LetterForkRequest = {
+  requestId: string;
 };
 
 export type LetterAnswerDraft = {
@@ -40,6 +52,10 @@ export function letterCreatePayload(requestId: string, preparationRevision: numb
   return { requestId, preparationRevision };
 }
 
+export function letterForkPayload(requestId: string): LetterForkRequest | null {
+  return isUuid(requestId) ? { requestId } : null;
+}
+
 export function letterAnswersSavePayload(
   revision: number,
   drafts: LetterAnswerDraft[],
@@ -60,6 +76,37 @@ export function letterAnswersSavePayload(
   }
   if (seen.size !== snapshot.size) return null;
   return { revision, answers };
+}
+
+export function confirmationAnswersIssue(
+  answers: LetterAnswerInput[],
+  snapshot: LetterAnswerView[],
+): string | null {
+  if (answers.length !== snapshot.length) return "문항과 답변 수가 맞지 않습니다.";
+  const byId = new Map(snapshot.map(answer => [answer.questionId, answer]));
+  for (const answer of answers) {
+    const question = byId.get(answer.questionId);
+    if (!question) return "문항과 답변이 맞지 않습니다.";
+    if (isBlankAnswerText(answer.text)) return "모든 문항에 공백만이 아닌 답변이 있어야 확정할 수 있습니다.";
+    if (knownCharacterLimitExceeded(answer.text, question.limitValue, question.limitUnit, question.spacePolicy)) {
+      return "글자 수 제한을 초과한 답변이 있어 확정할 수 없습니다. 작성 중인 답변은 유지됩니다.";
+    }
+  }
+  return null;
+}
+
+export function letterConfirmationPayload(
+  revision: number,
+  drafts: LetterAnswerDraft[],
+  snapshot: LetterAnswerView[],
+  reviewed: boolean,
+  siteLimitsReviewed: boolean,
+): LetterConfirmationRequest | null {
+  if (reviewed !== true || siteLimitsReviewed !== true) return null;
+  const saved = letterAnswersSavePayload(revision, drafts, snapshot.map(answer => answer.questionId));
+  if (!saved) return null;
+  if (confirmationAnswersIssue(saved.answers, snapshot)) return null;
+  return { revision: saved.revision, answers: saved.answers, reviewed: true, siteLimitsReviewed: true };
 }
 
 export function sameNormalizedAnswers(left: LetterAnswerInput[], right: LetterAnswerView[] | LetterAnswerInput[]): boolean {

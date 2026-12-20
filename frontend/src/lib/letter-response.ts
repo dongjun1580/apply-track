@@ -1,5 +1,6 @@
 import { isUuid } from "./application-response.ts";
 import { isDocumentKind, isFileInfo, isPage, type DocumentKind, type FileInfo, type PageResult } from "./document-response.ts";
+import { isBlankAnswerText } from "./letter-count.ts";
 import {
   isLimitUnit, isSpacePolicy, MAX_LIMIT_VALUE, MAX_PROMPT_LENGTH, MAX_QUESTIONS,
   type LimitUnit, type SpacePolicy,
@@ -11,7 +12,7 @@ export const MAX_LETTER_QUESTIONS = MAX_QUESTIONS;
 export const LETTER_JSON_BYTES = 8388608;
 
 export type LetterOrigin = "MANUAL";
-export type LetterStatus = "DRAFT";
+export type LetterStatus = "DRAFT" | "CONFIRMED";
 
 export type LetterPosting = {
   companyName: string;
@@ -47,6 +48,8 @@ export type LetterView = {
   status: LetterStatus;
   revision: number;
   preparationRevision: number;
+  confirmedAt: string | null;
+  parentLetterId: string | null;
   posting: LetterPosting;
   inputs: LetterInputView[];
   answers: LetterAnswerView[];
@@ -61,6 +64,8 @@ export type LetterSummary = {
   status: LetterStatus;
   revision: number;
   preparationRevision: number;
+  confirmedAt: string | null;
+  parentLetterId: string | null;
   questionCount: number;
   inputCount: number;
   createdAt: string;
@@ -87,12 +92,16 @@ function isDocumentTitle(value: unknown): value is string {
   return typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 200;
 }
 
+function isNullableUuid(value: unknown): value is string | null {
+  return value === null || isUuid(value);
+}
+
 export function isLetterOrigin(value: unknown): value is LetterOrigin {
   return value === "MANUAL";
 }
 
 export function isLetterStatus(value: unknown): value is LetterStatus {
-  return value === "DRAFT";
+  return value === "DRAFT" || value === "CONFIRMED";
 }
 
 export function hasDisallowedAnswerControl(text: string): boolean {
@@ -162,11 +171,18 @@ function uniqueAnswerIdsAndPositions(answers: LetterAnswerView[]): boolean {
   return true;
 }
 
+function isLetterLifecycle(item: Record<string, unknown>, letterId: string): boolean {
+  if (!isLetterStatus(item.status) || !isNullableUuid(item.parentLetterId)) return false;
+  if (item.parentLetterId === letterId) return false;
+  if (item.status === "DRAFT") return item.confirmedAt === null;
+  return isTimestamp(item.confirmedAt) && isPositiveInt(item.revision);
+}
+
 export function isLetterView(value: unknown, applicationId: string, letterId?: string): value is LetterView {
   if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
   const item = value as Record<string, unknown>;
   if (!isUuid(item.id) || (letterId !== undefined && item.id !== letterId) || item.applicationId !== applicationId
-    || !isUuid(item.applicationId) || !isLetterOrigin(item.origin) || !isLetterStatus(item.status)
+    || !isUuid(item.applicationId) || !isLetterOrigin(item.origin) || !isLetterLifecycle(item, item.id)
     || !isNonNegativeInt(item.revision) || !isNonNegativeInt(item.preparationRevision)
     || !isLetterPosting(item.posting) || !Array.isArray(item.inputs) || !Array.isArray(item.answers)
     || !isTimestamp(item.createdAt) || !isTimestamp(item.updatedAt)) {
@@ -176,11 +192,13 @@ export function isLetterView(value: unknown, applicationId: string, letterId?: s
     return false;
   }
   if (!item.inputs.every(isLetterInputView) || !item.answers.every(isLetterAnswerView)) return false;
-  return uniqueKinds(item.inputs as LetterInputView[]) && uniqueAnswerIdsAndPositions(item.answers as LetterAnswerView[]);
+  const answers = item.answers as LetterAnswerView[];
+  if (item.status === "CONFIRMED" && answers.some(answer => isBlankAnswerText(answer.text))) return false;
+  return uniqueKinds(item.inputs as LetterInputView[]) && uniqueAnswerIdsAndPositions(answers);
 }
 
 export function letterAnswersAreBlank(view: LetterView): boolean {
-  return view.answers.every(answer => answer.text === "");
+  return view.answers.every(answer => isBlankAnswerText(answer.text));
 }
 
 function summaryHasBody(item: Record<string, unknown>): boolean {
@@ -190,9 +208,9 @@ function summaryHasBody(item: Record<string, unknown>): boolean {
 export function isLetterSummary(value: unknown, applicationId: string): value is LetterSummary {
   if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
   const item = value as Record<string, unknown>;
-  if (summaryHasBody(item)) return false;
-  return isUuid(item.id) && item.applicationId === applicationId && isUuid(item.applicationId)
-    && isLetterOrigin(item.origin) && isLetterStatus(item.status)
+  if (summaryHasBody(item) || !isUuid(item.id) || !isLetterLifecycle(item, item.id)) return false;
+  return item.applicationId === applicationId && isUuid(item.applicationId)
+    && isLetterOrigin(item.origin)
     && isNonNegativeInt(item.revision) && isNonNegativeInt(item.preparationRevision)
     && isPositiveInt(item.questionCount) && item.questionCount <= MAX_LETTER_QUESTIONS
     && isNonNegativeInt(item.inputCount) && item.inputCount <= MAX_LETTER_INPUTS
@@ -219,4 +237,25 @@ export function answersMatchNormalized(
 
 export function snapshotQuestionIds(view: LetterView): string[] {
   return view.answers.map(answer => answer.questionId);
+}
+
+export function confirmedLetterDetailPath(applicationId: unknown, letterVersionId: unknown): string | null {
+  return isUuid(applicationId) && isUuid(letterVersionId)
+    ? `/applications/${applicationId}/letters/${letterVersionId}`
+    : null;
+}
+
+export function isCreatedManualLetterView(value: unknown, applicationId: string): value is LetterView {
+  return isLetterView(value, applicationId) && value.parentLetterId === null;
+}
+
+export function isForkedLetterView(
+  value: unknown,
+  applicationId: string,
+  parentLetterId: string,
+): value is LetterView {
+  return isUuid(parentLetterId)
+    && isLetterView(value, applicationId)
+    && value.parentLetterId === parentLetterId
+    && value.id !== parentLetterId;
 }
