@@ -62,6 +62,34 @@ export function isApplicationPage(value:unknown):value is {items:ApplicationSumm
   const item = value as Record<string,unknown>;
   return Array.isArray(item.items) && item.items.every(isApplicationSummary) && ["page","size","totalPages","totalElements"].every(key=>Number.isSafeInteger(item[key]) && Number(item[key]) >= 0) && Number(item.size) >= 1;
 }
+export type TrashedApplicationSummary = {
+  id: string;
+  companyName: string;
+  postingTitle: string;
+  submissionStatus: "PREPARING" | "SUBMITTED";
+  submittedOn: string | null;
+  revision: number;
+  trashedAt: string;
+};
+export function isIsoDateTime(value:unknown):value is string {
+  return typeof value === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
+}
+export function isTrashedApplicationSummary(value: unknown): value is TrashedApplicationSummary {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string,unknown>;
+  if ("jobDescription" in item || "qualifications" in item || "memo" in item || "sourceUrl" in item || "submittedPosting" in item) {
+    return false;
+  }
+  return isUuid(item.id) && typeof item.companyName === "string" && typeof item.postingTitle === "string"
+    && ["PREPARING", "SUBMITTED"].includes(String(item.submissionStatus))
+    && validSubmittedOn(item.submissionStatus, item.submittedOn) && validRevision(item.revision)
+    && isIsoDateTime(item.trashedAt);
+}
+export function isTrashedApplicationPage(value:unknown):value is {items:TrashedApplicationSummary[];page:number;size:number;totalPages:number;totalElements:number} {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string,unknown>;
+  return Array.isArray(item.items) && item.items.every(isTrashedApplicationSummary) && ["page","size","totalPages","totalElements"].every(key=>Number.isSafeInteger(item[key]) && Number(item[key]) >= 0) && Number(item.size) >= 1;
+}
 export function deadlineDate(deadline:ApplicationDetail["deadline"]):string|null {
   return deadline.kind === "DATE" ? deadline.date ?? null : deadline.kind === "DATE_TIME" && deadline.closesAt ? new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date(deadline.closesAt)) : null;
 }
