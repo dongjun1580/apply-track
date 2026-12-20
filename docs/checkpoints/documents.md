@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-19T21:10:03Z
-- Work item: F01
-- Branch: feature/application-storage-ui
-- Worktree: H:/apply-track-storage-ui
-- Existing commit before this checkpoint: 31c2035
+- Updated (UTC): 2026-12-20T14:34:00Z
+- Work item: F07/F08
+- Branch: feature/document-ui
+- Worktree: H:/apply-track-document-ui
+- Existing commit before this checkpoint: 630d028
 
 ## Progress
 
-통합리뷰보완: 저장중입력잠금·메모·응답검증·stale조회방지·루트목록링크·UUID검증 완료.
+Cursor Grok 화면/BFF초안 및 통합담당 확인체크 초기화/제출조회상태 검토수정 630d028 원격저장. 모듈경로/다운로드길이/로그인상태 후속수정은 통합브랜치에 있다.
 
 ## Validation
 
-프론트9테스트·lint/typecheck/build통과. 실제브라우저/서버통합은root담당.
+통합브랜치 backend108/frontend38 및 lint/typecheck/build 성공. 이 담당 스냅샷의 독립 실행 검증과 구별. Cursor 프로세스 종료.
 
 ## Running commands / sessions
 
@@ -24,13 +24,8 @@ None
 
 ## Next action
 
-추가커밋을통합브랜치에반영하고실제저장조회검증
+화면 후속 작업은 feature/document-library 최신 기준 사용. 실제브라우저 검증은 아직 미실행.
 
 ## Changes before this checkpoint write
 
--  M frontend/src/app/applications/[id]/page.tsx
--  M frontend/src/app/applications/application-view.tsx
--  M frontend/src/app/applications/new/posting-review.tsx
--  M frontend/src/app/page.tsx
-- ?? frontend/src/lib/application-response.ts
-- ?? frontend/tests/application-response.test.mjs
+- No uncommitted changes at the time of capture.
