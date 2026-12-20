@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-20. 아래 전체 ERD는 개념·논리 검토안이다. 그중 계정/지원 등록의 실제 물리 구현은 이 문서 마지막 절에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 나머지 문서·메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다.
 
 ## 1. 중심 구조
 
@@ -247,4 +247,30 @@ erDiagram
 
 새 UI별 저장소를 만들지 않고 기존 파일·지원 테이블을 재사용했다. 문항은 반복되는 업무 데이터이므로 지원 JSON/고정 문항 컬럼에 합치지 않았다. 별도 준비 상태 테이블 대신 기존 지원 행의 준비 revision과 행 잠금으로 문항/캡처를 원자 저장한다. 전체 문항 교체는 이전 활성 행 숨김 후 같은 ID를 갱신하므로 순서 교환 시 유일성 충돌과 ID 재발급을 피한다.
 
-문항 내용/제한이 현재와 동일한 PUT은 읽기 재시도로 현재 결과를 반환한다. 이후 다른 편집이 있으면 오래된 입력은409로 거부한다. 캡처 요청 키는 지원별로 파일과 함께 비교하고, 숨김 후 재시도로 복원하지 않는다. SUBMITTED에서는 실제 변경을 거부하고 같은 내용/이미 처리된 작업 재시도만 허용한다. 자동 판독·기본 문서 선택 PREPARATION_SOURCE·AI 작성/입력 스냅샷은 아직 후속이다.
+문항 내용/제한이 현재와 동일한 PUT은 읽기 재시도로 현재 결과를 반환한다. 이후 다른 편집이 있으면 오래된 입력은409로 거부한다. 캡처 요청 키는 지원별로 파일과 함께 비교하고, 숨김 후 재시도로 복원하지 않는다. SUBMITTED에서는 실제 변경을 거부하고 같은 내용/이미 처리된 작업 재시도만 허용한다. 자동 판독은 후속이다. 기본 문서 선택과 직접 작성 초안의 물리 구현은 12절에 구분한다.
+
+## 12. 기본 문서 선택·직접 작성 초안의 실제 물리 구현 (F07, 2026-12-21)
+
+[문서 선택·초안 계약](letter-draft-contract.md)에 현재 선택과 초안 생성·중간 저장 규칙을 연결했다. 목표 ERD의 `PREPARATION_SOURCE`는 V9 `preparation_source`, `LETTER_VERSION`/`LETTER_INPUT`/`LETTER_ANSWER`는 V10 `letter_version`/`letter_input`/`letter_answer`로 구체화했다. 기존 지원·문서 버전·문항을 재사용하며 화면용 별도 저장소나 파일 사본을 만들지 않는다.
+
+```mermaid
+erDiagram
+    job_application ||--o{ preparation_source : selects
+    document_version ||--o{ preparation_source : current_choice
+    job_application ||--o{ letter_version : drafts
+    letter_version ||--o{ letter_input : fixes_inputs
+    document_version ||--o{ letter_input : frozen_version
+    letter_version ||--o{ letter_answer : contains
+    question ||--o{ letter_answer : snapshot_of
+```
+
+| 실제 테이블 | 별도 저장 이유·키·수명 |
+|---|---|
+| `preparation_source` | 지원의 현재 역할별 선택. PK `(application_id, kind)`, 역할은 `RESUME`/`COVER_LETTER`. 지원/소유자, 문서/소유자/종류, 버전/문서/소유자 복합 FK |
+| `letter_version` | 지원별 독립 초안. 서버 UUID, `(application_id, request_id)` 유일. 현재 구현은 `origin=MANUAL`, `status=DRAFT`만 허용. 생성 당시 공고5개 필드와 준비 revision·초안 revision을 보관 |
+| `letter_input` | 초안 생성 당시 고정 입력. PK `(letter_version_id, kind)`. 정확한 문서 버전과 당시 표시명을 보관하며 이후 현재 선택 변경과 분리 |
+| `letter_answer` | 초안별 문항 스냅샷과 현재 답변. PK `(letter_version_id, question_id)`, 초안 안 순서 유일. 문항/지원/소유자 복합 FK로 같은 지원 문항만 연결. 답변 최대20000자, 생성 시 빈 문자열 |
+
+현재 선택인 `PREPARATION_SOURCE`와 생성 당시 입력인 `LETTER_INPUT`은 수명이 다르다. 현재 선택만 참조하면 나중에 선택을 바꾸거나 기본 문서를 교체·숨길 때 과거 초안의 근거가 달라지므로, 초안 생성 시 정확한 `DOCUMENT_VERSION`을 `letter_input`에 고정한다. 문항도 현재 `question` 행을 계속 읽지 않고 당시 문구·순서·제한을 `letter_answer`에 복사한다. 현재 문항을 숨겨도 초안 FK는 유지한다. 답변은 반복 값이므로 초안 JSON이나 고정 개수 컬럼에 합치지 않았다.
+
+선택 변경은 기존 `job_application.preparation_revision`과 지원 행 잠금으로 원자 저장한다. 초안 답변 편집은 초안 자체 revision으로 검사하며 지원 제출 revision·준비 revision과 수명을 나눈다. 참조 중 물리 삭제 API는 이번에 추가하지 않았고 FK는 기본 RESTRICT다. AI 생성 버전·확정본·제출 서류의 자기소개서 연결은 후속이다. 이 절의 스키마 적용·보존 검증은 진행 중이며 최신 결과는 인수인계에 기록한다.

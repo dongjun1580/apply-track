@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-20. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -109,10 +109,31 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
 3. 실제 제출 확인은 아래 계약으로 구현했다. 일반 수정/휴지통·제출일 정정 API, 마감 정렬·필터는 후속이다. 제출 확인의 낙관적 잠금이 향후 수정 API 검증까지 대신하지 않는다.
-4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·AI 자기소개서·Gmail은 후속 연결한다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
+4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. AI 자기소개서·최종 확정/복사·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
-파일 보관 확장 후 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 최신 런타임 HTTP 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
+이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
 
 ## F07 문항 준비 확장 (2026-12-21)
 
-`GET /api/applications/{id}/preparation`, `POST .../captures`, `DELETE .../captures/{captureId}?revision=N`, `PUT .../questions`를 연결했다. 상세 DTO/상한/준비 중·읽기 전용/재시도·소유권 규칙은 [문항 준비 계약](preparation-contract.md)을 기준으로 한다. 준비 JSON 요청/응답은1MiB이며 기존 다른 JSON 제한은 유지한다. 준비 편집은 지원 제출 revision·상태·당시 공고를 바꾸지 않는다. 기본 문서 등록/실제 제출 파일은 PDF/DOCX만, 캡처는 PNG/JPEG 구현 기본값을 사용한다. 실제 이미지 판독·AI 응답 생성 API는 아직 없다. 최신 검증 결과는 인수인계에 기록한다.
+`GET /api/applications/{id}/preparation`, `POST .../captures`, `DELETE .../captures/{captureId}?revision=N`, `PUT .../questions`를 연결했다. 상세 DTO/상한/준비 중·읽기 전용/재시도·소유권 규칙은 [문항 준비 계약](preparation-contract.md)을 기준으로 한다. 준비 JSON 요청/응답은1MiB이며 기존 다른 JSON 제한은 유지한다. 준비 편집은 지원 제출 revision·상태·당시 공고를 바꾸지 않는다. 기본 문서 등록/실제 제출 파일은 PDF/DOCX만, 캡처는 PNG/JPEG 구현 기본값을 사용한다. 실제 이미지 판독 API는 아직 없다. 기본 문서 선택과 직접 작성 초안은 아래 절에 연결했다. 최신 검증 결과는 인수인계에 기록한다.
+
+## F07 기본 문서 선택·직접 작성 초안 (2026-12-21)
+
+상세 입력·재시도·충돌 규칙은 [문서 선택·초안 계약](letter-draft-contract.md)을 따른다. 로그인·서버 소유자, 쓰기 CSRF/Origin은 기존과 같다. 기존 `PreparationView`는 바꾸지 않는다.
+
+| 요청 | 성공 | 주요 실패 |
+|---|---|---|
+| `GET /api/applications/{id}/preparation/sources` | 200 `SourceSelectionView` | 미인증, 타인/휴지통404 |
+| `PUT /api/applications/{id}/preparation/sources` | 200, 역할별 특정 버전 선택 저장 | 400 `INVALID_SOURCE_SELECTION`, 404, 409 `REVISION_CONFLICT`/`PREPARATION_CLOSED` |
+| `GET /api/applications/{applicationId}/letters?page=0&size=20` | 200 요약 페이지, 긴 본문 제외 | 잘못된 페이지400, 404 |
+| `POST /api/applications/{applicationId}/letters` | 201 `LetterView`, 빈 답변 DRAFT/MANUAL | 409 `QUESTIONS_NOT_CONFIRMED`/`REQUEST_CONFLICT`/`REVISION_CONFLICT`/`PREPARATION_CLOSED` |
+| `GET /api/applications/{applicationId}/letters/{letterId}` | 200, 고정 공고·입력·답변 | 타 지원/타인/미존재404 `LETTER_NOT_FOUND` |
+| `PUT /api/applications/{applicationId}/letters/{letterId}/answers` | 200, 초안 답변 중간 저장 | 400 `INVALID_LETTER`, 409 초안 revision 충돌 |
+
+선택 GET의 `revision`은 기존 `preparation_revision`이다. PUT은 역할별 최대1개, 전체0~2개이며 빠진 역할은 해제한다. 현재 선택과 같으면 오래된 revision이나 SUBMITTED에서도 변경 없이 현재 값을 반환한다. 실제 변경은 준비 중+정확한 준비 revision이 필요하고, 지원 행 잠금 아래 선택을 원자 교체한 뒤 준비 revision만1회 올린다. 지원 제출 revision·상태·당시 공고는 유지한다. 새 선택은 소유한 보이는 기본 문서의 같은 종류·READY PDF/DOCX만 허용한다. 문서를 나중에 교체해도 선택 버전은 자동으로 바뀌지 않는다. 숨긴 문서의 기존 선택은 `inLibrary=false`로 유지·다운로드할 수 있고, 숨긴 문서의 새 버전 선택은404다.
+
+초안 생성은 준비 중+정확한 준비 revision과 활성 문항1~30개 전부 확인이 필요하다. 문서 선택은0~2개여도 된다. 같은 트랜잭션에서 현재 공고5개 필드, 문항 문구/순서/제한, 선택한 정확한 문서 버전과 당시 표시명을 고정하고 답변은 빈 문자열로 둔다. `(application_id, request_id)`가 같고 준비 revision도 같으면 기존 초안을 반환하며, 이후 문항/선택/공고가 바뀌어도 새 스냅샷을 만들지 않는다. 같은 키에 다른 준비 revision은409다. 생성은 지원 제출/준비 revision을 바꾸지 않는다.
+
+답변 PUT은 스냅샷 문항 ID 전체와 같고 중복이 없어야 한다. 빈 문자열을 허용하고 문항당 최대20000자다. CRLF/CR은 LF로 맞추고 나머지 공백은 보존한다. 같은 답변이면 오래된 초안 revision이나 SUBMITTED에서도 현재 값을 반환한다. 실제 변경은 준비 중+현재 초안 revision이 필요하고, 지원 행→초안 행 순서로 잠근 뒤 답변과 초안 revision만 갱신한다. 고정 공고·문항·문서 참조와 지원 제출/준비 revision은 유지한다. 중간 저장은 공고별 글자/바이트 제한 초과도 허용한다.
+
+화면 경로는 `/applications/{id}/preparation/sources`, `/applications/{id}/letters`, `/applications/{id}/letters/{letterId}`다. 선택 JSON은 준비와 같이1MiB, 초안 JSON은8MiB로 중계하고 다른 경로의 기존 제한은 유지한다. 백엔드 초안 요청도8MiB를 넘으면 거부한다. AI 공급자·문서 내용 추출·자동 문항 판독·최종 확정/복사·실제 제출본 연결 API는 아직 없다. 이 확장의 검증은 진행 중이며 최신 결과는 인수인계에 기록한다.
