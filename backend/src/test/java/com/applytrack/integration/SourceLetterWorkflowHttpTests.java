@@ -124,6 +124,80 @@ class SourceLetterWorkflowHttpTests {
                 "reviewed", reviewed, "siteLimitsReviewed", reviewed));
     }
 
+    @Test void editingAndReversibleTrashPreserveFilesConfirmedLettersAndSubmittedSnapshots() throws Exception {
+        var owner = user();
+        var registration = Map.of("requestId", UUID.randomUUID(), "companyName", "Original company",
+                "postingTitle", "Original title", "jobDescription", "Original duties", "deadline", Map.of("kind", "UNKNOWN"));
+        String app = create(owner, "/api/applications", registration).path("id").asText();
+        String base = "/api/applications/" + app;
+        String file = upload(owner, "preserved.pdf", "preserved resume");
+        String version = document(owner, file).path("latestVersion").path("id").asText();
+        sources(owner, app, 0, version, 1);
+        UUID questionId = UUID.randomUUID();
+        question(owner, app, questionId, 1, "당시 문항", true);
+        String letterId = create(owner, base + "/letters", Map.of("requestId", UUID.randomUUID(), "preparationRevision", 2))
+                .path("id").asText();
+        String letterPath = base + "/letters/" + letterId;
+        mvc.perform(post(letterPath + "/confirmation").with(owner).with(csrf()).contentType("application/json")
+                .content(confirmation(0, questionId, "보존 답변", true))).andExpect(status().isOk());
+        mvc.perform(post(base + "/submission").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 0, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))))
+                .andExpect(status().isOk());
+        String resumeReference = create(owner, base + "/submitted-documents", Map.of("requestId", UUID.randomUUID(),
+                "kind", "RESUME", "documentVersionId", version)).path("id").asText();
+        String letterReference = create(owner, base + "/submitted-documents", Map.of("requestId", UUID.randomUUID(),
+                "kind", "COVER_LETTER", "letterVersionId", letterId)).path("id").asText();
+        String edit = json.writeValueAsString(Map.of("revision", 1, "companyName", "Changed company", "postingTitle", "Changed title",
+                "jobDescription", "Changed duties", "memo", "Changed memo", "deadline", Map.of("kind", "OPEN")));
+        mvc.perform(put(base).with(owner).with(csrf()).contentType("application/json").content(edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.companyName").value("Changed company"))
+                .andExpect(jsonPath("$.submissionStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.submittedPosting.companyName").value("Original company"));
+        mvc.perform(put(base).with(owner).with(csrf()).contentType("application/json").content(edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        assertThat(create(owner, "/api/applications", registration).path("id").asText()).isEqualTo(app);
+        mvc.perform(get(letterPath).with(owner)).andExpect(jsonPath("$.posting.companyName").value("Original company"))
+                .andExpect(jsonPath("$.answers[0].prompt").value("당시 문항"))
+                .andExpect(jsonPath("$.answers[0].text").value("보존 답변"));
+        mvc.perform(delete(base + "?revision=2").with(owner).with(csrf())).andExpect(status().isNoContent());
+        for (String suffix : List.of("", "/letters", "/letters/" + letterId, "/preparation", "/preparation/sources", "/submitted-documents")) {
+            mvc.perform(get(base + suffix).with(owner)).andExpect(status().isNotFound());
+        }
+        mvc.perform(post("/api/applications").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(registration))).andExpect(status().isNotFound());
+        JsonNode trash = json.readTree(mvc.perform(get("/api/applications/trash").with(owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(trash.path("items").size()).isEqualTo(1);
+        assertThat(trash.path("items").get(0).path("id").asText()).isEqualTo(app);
+        assertThat(trash.path("items").get(0).path("revision").asLong()).isEqualTo(3);
+        String trashedAt = trash.path("items").get(0).path("trashedAt").asText();
+        mvc.perform(delete(base + "?revision=0").with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/applications/trash").with(owner)).andExpect(jsonPath("$.items[0].revision").value(3))
+                .andExpect(jsonPath("$.items[0].trashedAt").value(trashedAt));
+        mvc.perform(post(base + "/restore").with(owner).with(csrf()).contentType("application/json").content("{\"revision\":0}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(base + "/restore").with(owner).with(csrf()).contentType("application/json").content("{\"revision\":3}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(4))
+                .andExpect(jsonPath("$.submittedPosting.postingTitle").value("Original title"));
+        mvc.perform(post(base + "/restore").with(owner).with(csrf()).contentType("application/json").content("{\"revision\":3}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(4));
+        mvc.perform(get(base).with(owner)).andExpect(jsonPath("$.postingTitle").value("Changed title"));
+        mvc.perform(get(prep(app)).with(owner)).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].documentVersionId").value(version));
+        mvc.perform(get(letterPath).with(owner)).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.inputs[0].file.id").value(file)).andExpect(jsonPath("$.answers[0].text").value("보존 답변"));
+        JsonNode submitted = json.readTree(mvc.perform(get(base + "/submitted-documents").with(owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        List<String> referenceIds = new ArrayList<>();
+        submitted.path("items").forEach(item -> referenceIds.add(item.path("id").asText()));
+        assertThat(referenceIds).containsExactlyInAnyOrder(resumeReference, letterReference);
+        byte[] downloaded = mvc.perform(get("/api/files/" + file).with(owner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(downloaded, StandardCharsets.UTF_8)).isEqualTo("%PDF-1.7\npreserved resume\n%%EOF\n");
+        mvc.perform(get("/api/applications/trash").with(owner)).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     @Test void confirmedLetterForkAndActualSubmissionKeepExactContentAndSeparateRevisions() throws Exception {
         var owner = user();
         var stranger = user();
