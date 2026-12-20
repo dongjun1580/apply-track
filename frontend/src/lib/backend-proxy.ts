@@ -23,15 +23,40 @@ function preparationPathAllowed(path: string, method: string): boolean {
   return false;
 }
 
+function sourcePathAllowed(path: string, method: string): boolean {
+  if (new RegExp(`^/api/applications/${uuid}/preparation/sources$`).test(path)) {
+    return method === "GET" || method === "PUT";
+  }
+  return false;
+}
+
+function validLetterPageQuery(page: string, size: string): boolean {
+  if (!/^\d+$/.test(page) || !/^\d+$/.test(size)) return false;
+  const sizeValue = Number(size);
+  return Number.isSafeInteger(Number(page)) && Number.isSafeInteger(sizeValue) && sizeValue >= 1 && sizeValue <= 100;
+}
+
+function letterPathAllowed(path: string, method: string): boolean {
+  if (new RegExp(`^/api/applications/${uuid}/letters$`).test(path)) return method === "GET" || method === "POST";
+  const list = path.match(new RegExp(`^/api/applications/${uuid}/letters\\?page=(\\d+)&size=(\\d+)$`));
+  if (list) return method === "GET" && validLetterPageQuery(list[1], list[2]);
+  if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^/api/applications/${uuid}/letters/${uuid}/answers$`).test(path)) return method === "PUT";
+  return false;
+}
+
 export async function proxyBackend(request: Request, path: string) {
   const applicationPath = /^\/api\/applications(?:\/[0-9a-fA-F-]{36})?(?:\?page=\d+&size=\d+)?$/.test(path);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
   const submittedDocumentsPath = new RegExp(`^/api/applications/${uuid}/submitted-documents$`).test(path);
   const documentPath = documentPathAllowed(path, request.method);
   const preparationPath = preparationPathAllowed(path, request.method);
+  const sourcePath = sourcePathAllowed(path, request.method);
+  const letterPath = letterPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
-  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath && !preparationPath) {
+  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
+    && !preparationPath && !sourcePath && !letterPath) {
     return new Response(null, { status: 404 });
   }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
@@ -46,8 +71,9 @@ export async function proxyBackend(request: Request, path: string) {
       if (value) headers.set(name, value);
     }
     let body: string | undefined;
-    const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath || preparationPath;
-    const requestLimit = preparationPath ? 1048576 : largePayload ? 262144 : 8192;
+    const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath
+      || preparationPath || sourcePath;
+    const requestLimit = letterPath ? 8388608 : (preparationPath || sourcePath) ? 1048576 : largePayload ? 262144 : 8192;
     if (request.method === "POST" || request.method === "PUT") {
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();
@@ -83,7 +109,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (largePayload ? 1048576 : 262144)) throw new Error("response too large");
+          if (size > (letterPath ? 8388608 : largePayload ? 1048576 : 262144)) throw new Error("response too large");
           chunks.push(value);
         }
       } finally { await reader.cancel(); }
