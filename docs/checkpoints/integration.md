@@ -1,34 +1,31 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T14:35:47Z
-- Work item: F07/F08
-- Branch: feature/document-library
+- Updated (UTC): 2026-12-20T14:55:53Z
+- Work item: F07
+- Branch: feature/preparation-questions
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 167c5ee
+- Existing commit before this checkpoint: 49096e9
 
 ## Progress
 
-파일/문서/지원별실제제출본 통합 및 원격저장. PR#7 OPEN/DRAFT,base feature/submission-confirmation. 인수인계에 이번결과추가. 세Cursor담당종료/각담당체크포인트push완료.
+feature/preparation-questions 분기, 문항/캡처 공통계약과 V7 작성(49096e9). API25919/UI Grok79039 별도worktree Cursor병렬 시작. 이미지 허용범위 질문은 답변대기이며 파일형식확장은 아직 미실행.
 
 ## Validation
 
-backend108실패오류스킵0+bootJar,frontend38+lint/typecheck/build,문서HTTP23+기존HTTP27와health/HTML 성공. V1~V6success/V4데이터보존,테스트fixture정리후7개업무테이블count0. 실제Google/사람인/브라우저미검증. 3컨테이너중지/볼륨유지.
+기존설계 대조 및 staged diff확인. 새기능 미검증.
 
 ## Running commands / sessions
 
-None
+Cursor25919/79039
 
 ## Blockers
 
-None
+캡처 이미지 허용범위 사용자 답변대기
 
 ## Next action
 
-F07/F08문항캡처 등록·문항확인화면. 계약결정후저장/API와화면병렬가능. 실제OAuth준비시브라우저검증별도
+파일형식답변 확인, 독립 문항통합테스트작성. 담당결과검토 및 이미지파일검증/DDL을 연결
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/checkpoints/documents.md
--  M docs/document-contract.md
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
