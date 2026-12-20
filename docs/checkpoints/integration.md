@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T20:16:05Z
-- Work item: F01/F02 목록 정렬·필터 검사 통과
+- Updated (UTC): 2026-12-20T20:18:16Z
+- Work item: F01/F02 지원 목록 정렬·필터 완료
 - Branch: feature/application-list-filters
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 896170c
+- Existing commit before this checkpoint: ebbc531
 
 ## Progress
 
-Cursor API·Grok UI·추가 쿼리 호환 리뷰·문서 초안을 통합했다. 지원 목록 URL 조건/60초·focus 갱신/공통 마감표시 및 DB 요약 projection을 연결했다.
+Cursor API·Grok UI·문서 초안과 UI 추가 리뷰를 검토/통합했다. 마감 정렬·상태/마감 필터·URL 보존·공통 오늘/임박/마감됨 표시·시간 경과 갱신을 구현했다. 스키마/의존성 변경 없이 DB 요약 projection으로 페이지를 조회한다.
 
 ## Validation
 
-backend197 실패/오류/스킵0 및 bootJar; frontend96 테스트 및 lint/typecheck/build 통과. 초기 lint 테스트 URLSearchParams 누락은 node:url import로 수정했다. 새 HTTP26조건 및 기존101조건 실행 전이다.
+backend197 실패/오류/스킵0 및 bootJar; frontend96/lint/typecheck/build; HTTP127조건 및 health/HTML 통과. 실제 PG KST/offset/동률/전역페이지·개수·소유자/휴지통 검증. DB V1~V11 success 및 관련13테이블0. 실제 Google/사람인/브라우저 필터·자동갱신 조작 미검증. 모든 CLI/검사 종료, compose중단/볼륨보존.
 
 ## Running commands / sessions
 
-compose up --wait53586; Cursor와 빌드/테스트는 종료
+None
 
 ## Blockers
 
@@ -24,9 +24,12 @@ None
 
 ## Next action
 
-3서비스 healthy 확인 후 HTTP/health 검증, 인수인계·문서·PR 최종 저장.
+초안 PR 검토. 다음 키 없는 작업은 지원 일반 수정·휴지통/복구 계약과 이력 보존 구현. 키 준비 시 실제 연동/브라우저 검증.
 
 ## Changes before this checkpoint write
 
--  M docs/architecture.md
--  M docs/service-flow.md
+-  M README.md
+-  M docs/api-contract.md
+-  M docs/development.md
+-  M docs/implementation-map.md
+-  M docs/project-context.md
