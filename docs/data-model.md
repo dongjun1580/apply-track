@@ -209,3 +209,28 @@ erDiagram
 - 목록은 nullable `submittedOn`만 추가하고 당시 본문은 상세의 nullable `submittedPosting`으로 반환한다. 제출일 정정·일반 수정·휴지통 API·실제 제출 서류 연결은 후속이다.
 
 JPA 신규 판정 근거: [Spring Data JPA entity persistence](https://docs.spring.io/spring-data/jpa/reference/jpa/entity-persistence.html). 실제 동작은 PostgreSQL과 HTTP 테스트로 함께 검증한다.
+
+## 10. 파일·문서 버전·실제 제출 참조 (F07/F08)
+
+PDF·DOCX 최대10MiB, 기본 문서 숨김 후 과거 제출본 보존을 사용자가 확정했다. 목표 ERD의 `FILE_ASSET`·`DOCUMENT`·`DOCUMENT_VERSION`·`SUBMITTED_DOCUMENT`를 V5/V6로 구체화했다. 상세 입력·재전송·충돌 규칙은 [파일·문서 계약](document-contract.md)을 따른다. 문항 캡처·AI 생성 버전·자동 삭제/백업은 별도 후속이다.
+
+```mermaid
+erDiagram
+    app_user ||--o{ file_asset : owns
+    app_user ||--o{ document : owns
+    document ||--|{ document_version : versions
+    file_asset ||--o{ document_version : stores_bytes
+    job_application ||--o{ submitted_document : records
+    document_version ||--o{ submitted_document : fixes_version
+```
+
+| 실제 테이블 | 별도 저장 이유·키·수명 |
+|---|---|
+| `file_asset` | 실제 바이너리의 소유권·업로드 상태·저장 키·검증 정보. `(owner_id,request_id)` 유일. READY 이후 불변, 원문은 비공개 로컬 볼륨 |
+| `document` | 재사용 목록의 종류·표시명·숨김·revision. `(owner_id,request_id)` 유일. 파일 교체로 문서 정체성이 바뀌지 않음 |
+| `document_version` | 문서1:N의 불변 버전과 실제 파일 FK. `(document_id,version_no)` 및 `(document_id,request_id)` 유일. 기존 버전을 덮어쓰지 않음 |
+| `submitted_document` | 지원과 특정 문서 버전의 관계·실제 제출 종류·등록 시각. `(application_id,kind)` 및 `(owner_id,request_id)` 유일. 원본 교체/숨김 후에도 동일 버전을 참조 |
+
+기존 지원 행의 현재 속성이 아니라 반복 파일·독립 업로드 수명·불변 이력·지원과 버전의 관계이므로 지원 테이블 컬럼이나 JSON에 합치지 않았다. 직접 올린 제출 전용 파일도 같은 파일/버전 구조를 사용하며 `document.in_library=false`로 기본 목록과 구별한다. 별도 화면용 저장소를 만들지 않는다.
+
+소유권은 파일/문서/버전/지원의 복합 FK로 일치시키고, 참조 중 물리 삭제는 기본 RESTRICT다. READY 검사는 애플리케이션 포트에서 수행한다. DB/파일시스템은 분산 트랜잭션이 아니므로 UPLOADING 예약→파일 검증/원자 이동→READY 게시와 일반 실패 보상으로 처리한다. 강제 종료 후 오래된 UPLOADING/미참조 파일 정리는 후속 운영 작업이며 자동 정리가 구현된 것으로 간주하지 않는다.

@@ -60,7 +60,7 @@ docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 ./scripts/check-foundation.ps1
 ```
 
-빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 도메인 저장·조회 기능 테스트가 아니다. 현재 DB 스키마는 자동 생성하지 않고 `ddl-auto=validate`를 사용한다. 업무 테이블·마이그레이션은 다음 기능에서 설계와 함께 도입한다.
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서 저장/조회를 포함한다. V1~V6는 Flyway로 적용하고 `ddl-auto=validate`를 사용한다.
 
 지원 도메인 규칙만 검사하려면 DB 없이 다음 명령을 사용할 수 있다. 이 검사는 위 Spring/DB 통합 테스트를 포함하지 않는다.
 
@@ -86,7 +86,7 @@ docker compose logs --tail 80 backend frontend
 
 ## 외부 키 없이 개발하기 (2026-12-20)
 
-`.env.example`의 `SARAMIN_ACCESS_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`은 비워 둘 수 있다. 실제 값은 Git에서 제외된 로컬 `.env`로만 공급한다. 키가 없는 사람인 조회는 성공으로 위장하지 않고 설정 미완료 안내를 반환한다. 화면에서는 직접 정보를 입력할 수 있지만 지원 건 저장은 아직 연결하지 않았다.
+`.env.example`의 `SARAMIN_ACCESS_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`은 비워 둘 수 있다. 실제 값은 Git에서 제외된 로컬 `.env`로만 공급한다. 키가 없는 사람인 조회는 성공으로 위장하지 않고 설정 미완료 안내를 반환한다. 화면에서 공고 정보를 직접 입력할 수 있고 지원 건·문서 저장은 로그인 후 가능하다.
 
 Google 로그인은 두 설정값이 모두 있을 때 활성화한다. 로컬 콜백 기본값은 `http://localhost:8080/login/oauth2/code/google`, 로그인 완료 목적지는 `FRONTEND_URL`의 `/applications/new`다. Google 설정이 없는 상태의 서버 기동과 보안 처리는 검증할 수 있지만 실제 로그인 성공 검증을 대신하지 않는다.
 
@@ -114,4 +114,18 @@ PostgreSQL은 `postgres-data` 볼륨을 사용하며, 컨테이너 재생성 후
 
 프로젝트 이름은 기본 `apply-track`이다. 병렬 worktree에서는 `.env`의 `COMPOSE_PROJECT_NAME`과 호스트 포트를 각각 다르게 설정하여 DB·캐시 볼륨과 포트가 충돌하지 않게 한다. 모든 명령은 해당 worktree의 루트에서 실행한다.
 
-현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회 코드를 포함하지만 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문서 업로드·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
+현재 설정은 개발용이다. 인증/내부 계정 연결·공고 등록/조회·PDF/DOCX 파일과 문서 버전/제출본 보관 코드를 포함한다. 실제 Google·사람인 연결은 로컬 외부 설정이 필요하다. 문항 캡처·AI 초안·Gmail·운영 배포는 후속이다. 검증 결과와 남은 작업은 [인수인계](project-context.md)에 기록한다.
+
+## 5. 비공개 파일 보관
+
+`document-files` 볼륨을 백엔드의 `/var/lib/apply-track/files`에 연결한다. 원본 파일명 대신 서버 UUID를 저장 경로에 사용하며 웹 공개 정적 경로로 제공하지 않는다. 다운로드는 로그인한 소유자의 READY 파일만 attachment로 반환한다. DB에는 메타데이터와 버전/제출 참조만 보관한다. PostgreSQL과 파일 볼륨을 함께 유지해야 제출 서류를 복원할 수 있다.
+
+PDF·DOCX 파일당10MiB를 허용한다. 기본 서류 목록에서 제거하면 숨김으로 처리하고 과거 제출본과 파일은 유지한다. 자동 만료/영구 삭제·백업·강제 종료 후 UPLOADING/미참조 파일 자동 정리는 아직 없다. 저장/DB 커밋 응답이 불명확하면 파일을 보존하고 확인 가능한 재시도로 처리한다. 파일 검증은 PDF 헤더/DOCX ZIP 구조·크기 검사이며 문서 전체 내용 해석이나 악성코드 검사를 의미하지 않는다.
+
+실행 중인 로컬 서비스의 미인증/CSRF/경로·업로드 중계 검사는 Python 표준 라이브러리만 사용한다. 합성 multipart는 미인증 상태로 보내므로 파일을 저장하지 않는다.
+
+```powershell
+py -3 scripts/check-document-http.py
+```
+
+로그인한 파일 업로드→문서 등록→제출본 연결→원본 교체/숨김 후 옛 파일 다운로드는 `DocumentWorkflowHttpTests`에서 실제 PostgreSQL·전용 임시 파일 저장소와 테스트용 검증 principal로 확인한다. 실제 Google 브라우저 로그인 검증을 대신하지 않는다.

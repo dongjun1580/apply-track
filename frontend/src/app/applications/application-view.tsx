@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deadlineDate, isApplication, isApplicationPage, type ApplicationDetail, type ApplicationSummary } from "@/lib/application-response";
 import SubmissionForm from "./submission-form";
+import SubmittedDocuments from "./submitted-documents";
 
 function snapshotText(value: string | null): string {
   return value && value.trim() ? value : "확인할 수 없습니다.";
@@ -74,6 +75,7 @@ export default function ApplicationView({ id }: { id?: string }) {
               <h4>자격 요건</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(item.submittedPosting.qualifications)}</p>
             </> : <p>제출 당시 공고 정보를 확인할 수 없습니다.</p>}
           </>}
+          <SubmittedDocuments applicationId={item.id} submissionStatus={item.submissionStatus} />
         </>}
       </article>;
     })}

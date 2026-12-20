@@ -18,6 +18,9 @@ h2 { margin-top: 0; font-size: 18px; }
 .note { color: #5b6662; font-size: 14px; line-height: 1.7; }
 input, textarea, select, button { max-width: 100%; font: inherit; }
 button, input, select { min-height: 44px; }
+.nav-links, .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.nav-links a, .actions button { min-height: 44px; }
+label { display: inline-block; margin-bottom: 4px; }
 :focus-visible { outline: 3px solid #21604d; outline-offset: 3px; }
 @media (max-width: 600px) {
   .shell { padding: 32px 16px; }

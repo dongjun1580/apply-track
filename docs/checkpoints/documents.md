@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-19T21:10:03Z
-- Work item: F01
-- Branch: feature/application-storage-ui
-- Worktree: H:/apply-track-storage-ui
-- Existing commit before this checkpoint: 31c2035
+- Updated (UTC): 2026-12-20T14:35:47Z
+- Work item: F07/F08
+- Branch: feature/document-library
+- Worktree: H:/apply-track
+- Existing commit before this checkpoint: 167c5ee
 
 ## Progress
 
-통합리뷰보완: 저장중입력잠금·메모·응답검증·stale조회방지·루트목록링크·UUID검증 완료.
+feature/document-library에 파일/문서/제출본 화면과 API 통합완료. PR#7초안. 기본파일 교체/숨김에도 실제제출 버전/바이너리 보존. 문항캡처/AI초안은 후속.
 
 ## Validation
 
-프론트9테스트·lint/typecheck/build통과. 실제브라우저/서버통합은root담당.
+backend108/frontend38,bootJar,lint/typecheck/build,실제HTTP 문서23+기존27,health/HTML 성공. V1~V6 적용 및 V4행보존 확인. 실제Google/브라우저미검증.
 
 ## Running commands / sessions
 
@@ -24,13 +24,10 @@ None
 
 ## Next action
 
-추가커밋을통합브랜치에반영하고실제저장조회검증
+캡처 이미지 형식/크기·문항확인 계약 확정 후 파일/문항저장과 화면을 병렬분담
 
 ## Changes before this checkpoint write
 
--  M frontend/src/app/applications/[id]/page.tsx
--  M frontend/src/app/applications/application-view.tsx
--  M frontend/src/app/applications/new/posting-review.tsx
--  M frontend/src/app/page.tsx
-- ?? frontend/src/lib/application-response.ts
-- ?? frontend/tests/application-response.test.mjs
+-  M README.md
+-  M docs/document-contract.md
+-  M docs/project-context.md
