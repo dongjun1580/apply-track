@@ -17,15 +17,19 @@ def main():
         except urllib.error.HTTPError as failure:
             response = failure
         with response:
-            response.read(1048576)
+            content = response.read(1048576)
             assert response.status == expected, (path, response.status, expected)
         checks += 1
         print(f'PASS GET {path}: {expected}', flush=True)
+        return content
 
     expect('/applications', 200)
     expect('/applications?submissionStatus=SUBMITTED&sort=NEWEST&deadline=ALL&page=0', 200)
     expect('/api/applications?submissionStatus=PREPARING&sort=DEADLINE&deadline=TODAY&page=0&size=20', 401)
     expect('/api/applications?submissionStatus=ALL&sort=NEWEST&deadline=SOON', 401)
+    expect('/api/applications?page=00000000000&size=00000000000000000020', 401)
+    invalid_page = expect('/applications?sort=INVALID', 200)
+    assert '주소의 조회 조건을 확인할 수 없습니다.'.encode('utf-8') in invalid_page
     for query in [
         'submissionStatus=INVALID', 'submissionStatus=', 'sort=INVALID', 'sort=', 'deadline=INVALID', 'deadline=',
         'sort=NEWEST&sort=DEADLINE', 'submissionStatus=PREPARING&submissionStatus=SUBMITTED',

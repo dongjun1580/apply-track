@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { URLSearchParams } from "node:url";
 import {
   API_LIST_DEFAULTS,
   UI_LIST_DEFAULTS,
