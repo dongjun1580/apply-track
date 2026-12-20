@@ -79,6 +79,27 @@ class JobApplicationTests {
     }
 
     @Test
+    void currentPostingCanBeReplacedWithoutChangingSubmissionOrTrashState() {
+        var application = preparing();
+        var submittedOn = LocalDate.of(2026, 12, 19);
+        application.confirmSubmission(submittedOn);
+        application.replaceCurrentPosting(" Edited Company ", " Edited Title ", Deadline.onDate(LocalDate.of(2027, 1, 15)));
+        assertThat(application.companyName()).isEqualTo("Edited Company");
+        assertThat(application.postingTitle()).isEqualTo("Edited Title");
+        assertThat(application.deadline()).isEqualTo(Deadline.onDate(LocalDate.of(2027, 1, 15)));
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+        assertThat(application.submittedOn()).isEqualTo(submittedOn);
+        application.moveToTrash(Instant.parse("2026-12-19T10:00:00Z"));
+        assertThatIllegalStateException().isThrownBy(() -> application.replaceCurrentPosting(
+                "Other", "Title", Deadline.unknown()));
+        assertThat(application.companyName()).isEqualTo("Edited Company");
+        application.restoreFromTrash();
+        application.replaceCurrentPosting("Restored Company", "Restored Title", Deadline.open());
+        assertThat(application.companyName()).isEqualTo("Restored Company");
+        assertThat(application.submissionStatus()).isEqualTo(JobApplication.SubmissionStatus.SUBMITTED);
+    }
+
+    @Test
     void blankCompanyAndPostingAreRejected() {
         assertThatIllegalArgumentException().isThrownBy(() -> JobApplication.prepare(
                 UUID.randomUUID(), UUID.randomUUID(), "  ", "Backend Engineer", Deadline.unknown()));

@@ -16,6 +16,17 @@ public interface ApplicationStore {
 
     ApplicationView confirmSubmission(UUID owner, UUID id, LocalDate submittedOn, long revision);
 
+    ApplicationView edit(UUID owner, UUID id, ApplicationEditInput input, Instant now);
+
+    void trash(UUID owner, UUID id, long revision, Instant now);
+
+    ApplicationView restore(UUID owner, UUID id, long revision, Instant now);
+
+    TrashResults listTrash(UUID owner, ApplicationTrashQuery query);
+
     record Results(List<ApplicationSummary> items, int page, int size, long totalElements, int totalPages) {
+    }
+
+    record TrashResults(List<TrashedApplicationSummary> items, int page, int size, long totalElements, int totalPages) {
     }
 }

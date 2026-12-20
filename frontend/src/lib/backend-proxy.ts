@@ -1,5 +1,6 @@
 import "server-only";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
+import { isAsciiLongRevision, isCanonicalTrashListPath } from "./application-trash-query.ts";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -7,7 +8,12 @@ const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 function applicationPathAllowed(path: string, method: string): boolean {
   if (path === "/api/applications") return method === "POST";
   if (isCanonicalApiListPath(path)) return method === "GET";
-  return method === "GET" && new RegExp(`^/api/applications/${uuid}$`).test(path);
+  if (isCanonicalTrashListPath(path)) return method === "GET";
+  if (new RegExp(`^/api/applications/${uuid}$`).test(path)) return method === "GET" || method === "PUT";
+  const trashDelete = path.match(new RegExp(`^/api/applications/${uuid}\\?revision=(\\d+)$`));
+  if (trashDelete) return method === "DELETE" && isAsciiLongRevision(trashDelete[1]);
+  if (new RegExp(`^/api/applications/${uuid}/restore$`).test(path)) return method === "POST";
+  return false;
 }
 
 function documentPathAllowed(path: string, method: string): boolean {
@@ -82,7 +88,10 @@ export async function proxyBackend(request: Request, path: string) {
     let body: string | undefined;
     const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath
       || preparationPath || sourcePath;
-    const requestLimit = letterPath ? 8388608 : (preparationPath || sourcePath) ? 1048576 : largePayload ? 262144 : 8192;
+    const applicationPut = request.method === "PUT" && new RegExp(`^/api/applications/${uuid}$`).test(path);
+    const requestLimit = letterPath ? 8388608
+      : (preparationPath || sourcePath || applicationPut) ? 1048576
+      : largePayload ? 262144 : 8192;
     if (request.method === "POST" || request.method === "PUT") {
       const reader = request.body?.getReader();
       const decoder = new TextDecoder();

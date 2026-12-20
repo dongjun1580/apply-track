@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -49,5 +50,37 @@ public final class ApplicationService implements ApplicationOperations {
             throw new ApplicationFailure.InvalidSubmission();
         }
         return store.confirmSubmission(owner, id, submittedOn, revision);
+    }
+
+    public ApplicationView edit(UUID owner, UUID id, ApplicationEditInput input) {
+        if (input == null) {
+            throw new IllegalArgumentException("Invalid application edit");
+        }
+        return store.edit(owner, id, input, now());
+    }
+
+    public void trash(UUID owner, UUID id, long revision) {
+        if (revision < 0) {
+            throw new IllegalArgumentException("Invalid revision");
+        }
+        store.trash(owner, id, revision, now());
+    }
+
+    public ApplicationView restore(UUID owner, UUID id, long revision) {
+        if (revision < 0) {
+            throw new IllegalArgumentException("Invalid revision");
+        }
+        return store.restore(owner, id, revision, now());
+    }
+
+    public ApplicationStore.TrashResults listTrash(UUID owner, ApplicationTrashQuery query) {
+        if (query == null) {
+            throw new IllegalArgumentException("Invalid trash query");
+        }
+        return store.listTrash(owner, query);
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 }
