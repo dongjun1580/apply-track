@@ -38,9 +38,15 @@ import org.springframework.data.domain.*;
         if(page<0||size<1||size>100||status!=null&&!Set.of("PREPARING","SUBMITTED").contains(status))throw new IllegalArgumentException("Invalid page or status");
         var paging=PageRequest.of(page,size,Sort.by(Sort.Order.desc("createdAt"),Sort.Order.asc("id")));
         var result=status==null?repository.findByOwnerIdAndTrashedAtIsNull(owner,paging):repository.findByOwnerIdAndTrashedAtIsNullAndSubmissionStatus(owner,status,paging);
-        return new Results(result.stream().map(JpaApplicationStore::view).toList(),page,size,result.getTotalElements(),result.getTotalPages());
+        return new Results(result.stream().map(JpaApplicationStore::summary).toList(),page,size,result.getTotalElements(),result.getTotalPages());
     }
     private static ApplicationView view(ApplicationEntity e){
         return new ApplicationView(e.id,e.companyName,e.postingTitle,e.sourceUrl,e.jobDescription,e.qualifications,e.memo,e.input().deadline(),e.submissionStatus,e.revision,e.createdAt,e.updatedAt);
+    }
+    private static ApplicationSummary summary(ApplicationEntity e){
+        return new ApplicationSummary(e.id,e.companyName,e.postingTitle,deadline(e),e.submissionStatus,e.revision,e.createdAt,e.updatedAt);
+    }
+    private static com.applytrack.applications.domain.Deadline deadline(ApplicationEntity e){
+        return new com.applytrack.applications.domain.Deadline(com.applytrack.applications.domain.Deadline.Kind.valueOf(e.deadlineKind),e.deadlineDate,e.deadlineClosesAt);
     }
 }
