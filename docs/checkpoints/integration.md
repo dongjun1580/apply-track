@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:11:03Z
+- Updated (UTC): 2026-12-20T15:13:09Z
 - Work item: F07
 - Branch: feature/preparation-questions
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 9340373
+- Existing commit before this checkpoint: b667185
 
 ## Progress
 
-실제HTTP 준비GET502 원인확인: 서비스가 bind mount의 build/libs JAR을 실행하는중 테스트bootJar가같은파일을재작성해 Boot loader ZIP오류발생. backend중지,실행용JAR을컨테이너tmp에복사하는개발기동보완진행. 사용자 PNG/JPG10MB 선택수신 확정.
+backend129실패오류0/bootJar,frontend55/lint/typecheck/build 성공. 실행JARtmp격리후 서비스기동 및 bootJar재생성중health/API정상 확인. 실제HTTP에서음수revision BFF응답404/계약400 차이를수정,Nextdev캐시 반영확인을위해frontend재시작.
 
 ## Validation
 
-frontend55/lint/typecheck/build성공. backend74012재검증실행중. runtime16검사 초반502로실패,완료아님.
+최종준비HTTP는재시도대기. 사용자PNG/JPG10MB확정수신. 동작중JAR별도inode/실행경로확인,Jar재빌드성공.
 
 ## Running commands / sessions
 
-backendtest74012
+None
 
 ## Blockers
 
@@ -24,10 +24,8 @@ None
 
 ## Next action
 
-개발JAR실행경로격리·이미지재빌드 후 backend재기동, 전체HTTP재검증
+새frontend에서준비16조건/기존파일23조건과health 확인후정리/PR/인수인계
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/api-contract.md
--  M docs/development.md
+-  M frontend/src/app/api/applications/[id]/preparation/captures/[captureId]/route.ts
