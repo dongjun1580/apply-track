@@ -1,0 +1,132 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  API_LIST_DEFAULTS,
+  UI_LIST_DEFAULTS,
+  apiListPath,
+  applicationsHref,
+  parseListQuery,
+  parseUiPageSearchParams,
+  uiListSearch,
+  withListFilters,
+  withListPage,
+} from "../src/lib/application-list-query.ts";
+
+function parse(search, defaults = API_LIST_DEFAULTS) {
+  return parseListQuery(new URLSearchParams(search), defaults);
+}
+
+test("omitted API query uses ALL/NEWEST/ALL and omitted UI query uses PREPARING/DEADLINE/ALL", () => {
+  assert.deepEqual(parse(""), { ok: true, query: API_LIST_DEFAULTS });
+  assert.deepEqual(parseUiPageSearchParams({}), { ok: true, query: UI_LIST_DEFAULTS });
+  assert.equal(applicationsHref(UI_LIST_DEFAULTS), "/applications");
+  assert.equal(apiListPath(API_LIST_DEFAULTS), "/api/applications?page=0&size=20&submissionStatus=ALL&sort=NEWEST&deadline=ALL");
+});
+
+test("decodes and encodes explicit list conditions including ALL and paging", () => {
+  const parsed = parse("page=2&size=10&submissionStatus=SUBMITTED&sort=DEADLINE&deadline=SOON");
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.query, {
+    page: 2, size: 10, submissionStatus: "SUBMITTED", sort: "DEADLINE", deadline: "SOON",
+  });
+  assert.equal(apiListPath(parsed.query), "/api/applications?page=2&size=10&submissionStatus=SUBMITTED&sort=DEADLINE&deadline=SOON");
+  const ui = parseUiPageSearchParams({
+    submissionStatus: "ALL", sort: "NEWEST", deadline: "TODAY", page: "1",
+  });
+  assert.equal(ui.ok, true);
+  if (!ui.ok) return;
+  assert.equal(uiListSearch(ui.query), "page=1&submissionStatus=ALL&sort=NEWEST&deadline=TODAY");
+  assert.equal(applicationsHref(ui.query), "/applications?page=1&submissionStatus=ALL&sort=NEWEST&deadline=TODAY");
+});
+
+test("filter changes reset page and page links keep the other conditions", () => {
+  const current = {
+    page: 3, size: 20, submissionStatus: "PREPARING", sort: "DEADLINE", deadline: "OPEN",
+  };
+  assert.deepEqual(withListFilters(current, { submissionStatus: "ALL" }), {
+    page: 0, size: 20, submissionStatus: "ALL", sort: "DEADLINE", deadline: "OPEN",
+  });
+  assert.equal(
+    applicationsHref(withListPage(current, 4)),
+    "/applications?page=4&deadline=OPEN",
+  );
+});
+
+test("accepts API keys in any order and fills omitted API defaults", () => {
+  const parsed = parse("deadline=CLOSED&sort=DEADLINE&submissionStatus=ALL&size=20&page=0");
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(apiListPath(parsed.query), "/api/applications?page=0&size=20&submissionStatus=ALL&sort=DEADLINE&deadline=CLOSED");
+  assert.deepEqual(parse("page=1&size=20"), {
+    ok: true,
+    query: { page: 1, size: 20, submissionStatus: "ALL", sort: "NEWEST", deadline: "ALL" },
+  });
+});
+
+test("rejects empty, invalid, duplicate, unknown, and non-ASCII page values", () => {
+  const invalid = [
+    "page=",
+    "size=",
+    "submissionStatus=",
+    "page=-1",
+    "page=1.5",
+    "page=01a",
+    "page=2147483648",
+    "size=0",
+    "size=101",
+    "size=20.0",
+    "submissionStatus=preparing",
+    "submissionStatus=READY",
+    "sort=OLDEST",
+    "deadline=WEEK",
+    "page=0&page=1",
+    "deadline=ALL&deadline=TODAY",
+    "ownerId=1",
+    "now=1",
+    "page=0&foo=1",
+    "page=１",
+  ];
+  for (const search of invalid) {
+    assert.equal(parse(search).ok, false, search);
+  }
+  assert.equal(parseUiPageSearchParams({ page: ["0", "1"] }).ok, false);
+  assert.equal(parseUiPageSearchParams({ extra: "1" }).ok, false);
+  assert.equal(parse("page=2147483647&size=100&submissionStatus=ALL&sort=NEWEST&deadline=UNKNOWN").ok, true);
+});
+
+test("accepts long leading-zero page and size and forwards canonical numbers", () => {
+  const parsed = parse("page=00000000000&size=00000000000000000020&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL");
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.query, {
+    page: 0, size: 20, submissionStatus: "PREPARING", sort: "DEADLINE", deadline: "ALL",
+  });
+  assert.equal(
+    apiListPath(parsed.query),
+    "/api/applications?page=0&size=20&submissionStatus=PREPARING&sort=DEADLINE&deadline=ALL",
+  );
+  const maxPage = parse("page=00000000002147483647&size=00000000000000000100");
+  assert.equal(maxPage.ok, true);
+  if (!maxPage.ok) return;
+  assert.equal(maxPage.query.page, 2147483647);
+  assert.equal(maxPage.query.size, 100);
+  assert.equal(
+    apiListPath(maxPage.query),
+    "/api/applications?page=2147483647&size=100&submissionStatus=ALL&sort=NEWEST&deadline=ALL",
+  );
+});
+
+test("rejects oversized numeric page and size even with long leading zeros", () => {
+  const invalid = [
+    "page=2147483648",
+    "page=99999999999",
+    "page=00000000002147483648",
+    "size=101",
+    "size=00000000000000000101",
+    "size=1000",
+  ];
+  for (const search of invalid) {
+    assert.equal(parse(search).ok, false, search);
+  }
+});

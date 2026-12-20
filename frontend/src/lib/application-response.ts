@@ -57,7 +57,7 @@ export function isApplication(value: unknown): value is ApplicationDetail {
   if (item.submissionStatus === "PREPARING") return item.submittedPosting === null;
   return item.submittedPosting === null || isSubmittedPosting(item.submittedPosting);
 }
-export function isApplicationPage(value:unknown):value is {items:ApplicationSummary[];totalPages:number} {
+export function isApplicationPage(value:unknown):value is {items:ApplicationSummary[];page:number;size:number;totalPages:number;totalElements:number} {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string,unknown>;
   return Array.isArray(item.items) && item.items.every(isApplicationSummary) && ["page","size","totalPages","totalElements"].every(key=>Number.isSafeInteger(item[key]) && Number(item[key]) >= 0) && Number(item.size) >= 1;
