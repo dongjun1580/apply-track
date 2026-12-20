@@ -41,6 +41,72 @@ class FileContentInspectorTests {
         assertThatThrownBy(() -> OriginalFileName.requireSafe("folder/resume.pdf")).hasMessage("INVALID_FILE");
         assertThatThrownBy(() -> OriginalFileName.requireSafe("")).hasMessage("INVALID_FILE");
         assertThatThrownBy(() -> OriginalFileName.requireSupportedExtension("notes.txt")).hasMessage("UNSUPPORTED_FILE");
+        assertThatThrownBy(() -> OriginalFileName.requireSupportedExtension("capture.webp")).hasMessage("UNSUPPORTED_FILE");
+        assertThatThrownBy(() -> OriginalFileName.requireSupportedExtension("capture.gif")).hasMessage("UNSUPPORTED_FILE");
+        assertThatThrownBy(() -> OriginalFileName.requireSupportedExtension(".png")).hasMessage("UNSUPPORTED_FILE");
+        assertThatThrownBy(() -> OriginalFileName.requireSupportedExtension(".jpeg")).hasMessage("UNSUPPORTED_FILE");
+    }
+
+    @Test
+    void acceptsRealPngAndJpegIncludingJpegExtension() throws Exception {
+        byte[] png = FileFixtures.png();
+        var pngHash = FileContentInspector.readAndHash(new ByteArrayInputStream(png));
+        assertThat(OriginalFileName.requireSupportedExtension("문항.PNG")).isEqualTo(FileKind.PNG);
+        assertThat(FileContentInspector.verifyType(FileKind.PNG, new ByteArrayInputStream(png), pngHash))
+                .isEqualTo(FileKind.PNG);
+        assertThat(pngHash.size()).isEqualTo(png.length);
+        assertThat(FileKind.PNG.mediaType()).isEqualTo("image/png");
+
+        byte[] jpeg = FileFixtures.jpeg();
+        var jpegHash = FileContentInspector.readAndHash(new ByteArrayInputStream(jpeg));
+        assertThat(OriginalFileName.requireSupportedExtension("문항.jpg")).isEqualTo(FileKind.JPEG);
+        assertThat(OriginalFileName.requireSupportedExtension("문항.jpeg")).isEqualTo(FileKind.JPEG);
+        assertThat(FileContentInspector.verifyType(FileKind.JPEG, new ByteArrayInputStream(jpeg), jpegHash))
+                .isEqualTo(FileKind.JPEG);
+        assertThat(jpegHash.sha256()).hasSize(64);
+        assertThat(FileKind.JPEG.mediaType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void rejectsMismatchedHeaderOnlyMalformedTruncatedAndHugeImages() throws Exception {
+        byte[] png = FileFixtures.png();
+        var pngHash = FileContentInspector.readAndHash(new ByteArrayInputStream(png));
+        assertThatThrownBy(() -> FileContentInspector.verifyType(
+                FileKind.JPEG, new ByteArrayInputStream(png), pngHash))
+                .hasMessage("UNSUPPORTED_FILE");
+        assertThatThrownBy(() -> FileContentInspector.verifyType(
+                FileKind.PDF, new ByteArrayInputStream(png), pngHash))
+                .hasMessage("UNSUPPORTED_FILE");
+
+        byte[] jpeg = FileFixtures.jpeg();
+        var jpegHash = FileContentInspector.readAndHash(new ByteArrayInputStream(jpeg));
+        assertThatThrownBy(() -> FileContentInspector.verifyType(
+                FileKind.PNG, new ByteArrayInputStream(jpeg), jpegHash))
+                .hasMessage("UNSUPPORTED_FILE");
+
+        assertUnsupported(FileKind.PNG, FileFixtures.pngSignatureOnly());
+        assertUnsupported(FileKind.JPEG, FileFixtures.jpegSignatureOnly());
+        assertUnsupported(FileKind.PNG, FileFixtures.malformedPng());
+        assertUnsupported(FileKind.PNG, FileFixtures.truncatedPng());
+        assertUnsupported(FileKind.JPEG, FileFixtures.truncatedJpeg());
+
+        byte[] hugePng = FileFixtures.pngWithClaimedSize(30_001, 1);
+        assertThat(hugePng.length).isLessThan(128);
+        assertUnsupported(FileKind.PNG, hugePng);
+
+        byte[] hugePixels = FileFixtures.pngWithClaimedSize(10_000, 4_001);
+        assertThat((long) 10_000 * 4_001).isGreaterThan(FileLimits.MAX_IMAGE_PIXELS);
+        assertUnsupported(FileKind.PNG, hugePixels);
+
+        byte[] hugeJpeg = FileFixtures.jpegWithClaimedSize(30_001, 1);
+        assertUnsupported(FileKind.JPEG, hugeJpeg);
+    }
+
+    private static void assertUnsupported(FileKind expected, byte[] content) throws Exception {
+        var hashed = FileContentInspector.readAndHash(new ByteArrayInputStream(content));
+        assertThatThrownBy(() -> FileContentInspector.verifyType(expected, new ByteArrayInputStream(content), hashed))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("UNSUPPORTED_FILE");
     }
 
     @Test

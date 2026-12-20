@@ -64,6 +64,10 @@ public final class FileContentInspector {
             inspectDocx(content);
             return FileKind.DOCX;
         }
+        if (expected == FileKind.PNG || expected == FileKind.JPEG) {
+            ImageContentInspector.verify(expected, content, hashed);
+            return expected;
+        }
         throw new IllegalArgumentException("UNSUPPORTED_FILE");
     }
 
