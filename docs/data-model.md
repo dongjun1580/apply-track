@@ -237,7 +237,7 @@ erDiagram
 
 ## 11. 문항 준비·캡처의 실제 물리 구현 (F07, 2026-12-21)
 
-[문항 준비 계약](preparation-contract.md)에 현재 입력/상태/재시도·충돌 규칙을 연결했다. 목표 ERD의 QUESTION_CAPTURE/QUESTION을 V7으로 구현하고, 공유 FILE_ASSET의 이미지 형식 범위는 V8로 확장한다. PDF/DOCX 기본 문서와 PNG/JPEG 문항 캡처는 각각 유스케이스에서 형식을 제한한다. 이미지 형식은 구현 추천 기본값이며 별도 사용자 확정 응답은 아직 없다.
+[문항 준비 계약](preparation-contract.md)에 현재 입력/상태/재시도·충돌 규칙을 연결했다. 목표 ERD의 QUESTION_CAPTURE/QUESTION을 V7으로 구현하고, 공유 FILE_ASSET의 이미지 형식 범위는 V8로 확장한다. PDF/DOCX 기본 문서와 PNG/JPEG 문항 캡처는 각각 유스케이스에서 형식을 제한한다. 사용자가 PNG/JPG·이미지당10MB를 확정했다.
 
 | 실제 변경 | 이유와 제약 |
 |---|---|

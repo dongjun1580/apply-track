@@ -7,4 +7,4 @@ RUN apt-get update \
 WORKDIR /workspace
 COPY . .
 EXPOSE 8080
-CMD ["sh", "-c", "sh ./gradlew bootJar --no-daemon && exec java -jar build/libs/apply-track-0.0.1-SNAPSHOT.jar"]
+CMD ["sh", "-c", "sh ./gradlew bootJar --no-daemon && cp build/libs/apply-track-0.0.1-SNAPSHOT.jar /tmp/apply-track-runtime.jar && exec java -jar /tmp/apply-track-runtime.jar"]

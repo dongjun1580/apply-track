@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T15:08:18Z
+- Updated (UTC): 2026-12-20T15:11:03Z
 - Work item: F07
 - Branch: feature/preparation-questions
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 5987203
+- Existing commit before this checkpoint: 9340373
 
 ## Progress
 
-전체backend129건중128통과/1실패: JDK PNG디코더가 종료부분누락을허용하는케이스 발견. PNG IEND/JPEG EOI 실제종료검사 추가(테스트기준완화안함). frontend55/lint/typecheck/build성공, V6→V8 임시스키마보존검증성공.
+실제HTTP 준비GET502 원인확인: 서비스가 bind mount의 build/libs JAR을 실행하는중 테스트bootJar가같은파일을재작성해 Boot loader ZIP오류발생. backend중지,실행용JAR을컨테이너tmp에복사하는개발기동보완진행. 사용자 PNG/JPG10MB 선택수신 확정.
 
 ## Validation
 
-수정후backend재검증전. 서비스19365기동중이므로최신런타임성공미확정.
+frontend55/lint/typecheck/build성공. backend74012재검증실행중. runtime16검사 초반502로실패,완료아님.
 
 ## Running commands / sessions
 
-compose기동19365
+backendtest74012
 
 ## Blockers
 
@@ -24,8 +24,10 @@ None
 
 ## Next action
 
-이미지종료검사포함전체backend 재검증 후 최신backend재시작,실제HTTP검사
+개발JAR실행경로격리·이미지재빌드 후 backend재기동, 전체HTTP재검증
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/files/domain/ImageContentInspector.java
+-  M README.md
+-  M docs/api-contract.md
+-  M docs/development.md
