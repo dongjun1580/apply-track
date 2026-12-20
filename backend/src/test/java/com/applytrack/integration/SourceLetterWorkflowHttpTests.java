@@ -60,8 +60,8 @@ class SourceLetterWorkflowHttpTests {
     }
     @AfterEach void cleanupOnlyThisTestsFixtures() {
         for (UUID owner : users) {
-            for (String table : List.of("letter_answer", "letter_input", "letter_version", "preparation_source",
-                    "submitted_document", "question_capture", "question", "document_version", "document", "file_asset", "job_application")) {
+            for (String table : List.of("submitted_document", "letter_answer", "letter_input", "letter_version", "preparation_source",
+                    "question_capture", "question", "document_version", "document", "file_asset", "job_application")) {
                 jdbc.update("delete from " + table + " where owner_id=?", owner);
             }
             jdbc.update("delete from external_identity where user_id=?", owner);
@@ -117,6 +117,79 @@ class SourceLetterWorkflowHttpTests {
     }
     private String answers(long revision, UUID question, String text) {
         return json.writeValueAsString(Map.of("revision", revision, "answers", List.of(Map.of("questionId", question, "text", text))));
+    }
+
+    private String confirmation(long revision, UUID question, String text, boolean reviewed) {
+        return json.writeValueAsString(Map.of("revision", revision, "answers", List.of(Map.of("questionId", question, "text", text)),
+                "reviewed", reviewed, "siteLimitsReviewed", reviewed));
+    }
+
+    @Test void confirmedLetterForkAndActualSubmissionKeepExactContentAndSeparateRevisions() throws Exception {
+        var owner = user();
+        var stranger = user();
+        String app = application(owner);
+        UUID questionId = UUID.randomUUID();
+        question(owner, app, questionId, 0, "확인한 문항", true);
+        String base = "/api/applications/" + app;
+        String letters = base + "/letters";
+        String letterId = create(owner, letters, Map.of("requestId", UUID.randomUUID(), "preparationRevision", 1)).path("id").asText();
+        String detail = letters + "/" + letterId;
+        String good = confirmation(0, questionId, "가😀\r\n답변", true);
+        mvc.perform(post(detail + "/confirmation").with(owner).contentType("application/json").content(good))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(detail + "/confirmation").with(stranger).with(csrf()).contentType("application/json").content(good))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(detail + "/confirmation").with(owner).with(csrf()).contentType("application/json")
+                .content(confirmation(0, questionId, "너무긴답변입니다열글자를넘습니다", true)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ANSWER_LIMIT_EXCEEDED"));
+        mvc.perform(post(detail + "/confirmation").with(owner).with(csrf()).contentType("application/json")
+                .content(confirmation(0, questionId, "답변", false))).andExpect(status().isBadRequest());
+        mvc.perform(get(detail).with(owner)).andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.revision").value(0)).andExpect(jsonPath("$.answers[0].text").value(""));
+        mvc.perform(post(detail + "/confirmation").with(owner).with(csrf()).contentType("application/json").content(good))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.confirmedAt").isNotEmpty()).andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.answers[0].text").value("가😀\n답변"));
+        mvc.perform(get(base).with(owner)).andExpect(jsonPath("$.submissionStatus").value("PREPARING"))
+                .andExpect(jsonPath("$.revision").value(0));
+        mvc.perform(get(prep(app)).with(owner)).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(put(detail + "/answers").with(owner).with(csrf()).contentType("application/json")
+                .content(answers(1, questionId, "변경"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LETTER_CONFIRMED"));
+        UUID forkRequest = UUID.randomUUID();
+        JsonNode fork = create(owner, detail + "/fork", Map.of("requestId", forkRequest));
+        String forkId = fork.path("id").asText();
+        assertThat(forkId).isNotEqualTo(letterId);
+        assertThat(fork.path("parentLetterId").asText()).isEqualTo(letterId);
+        assertThat(fork.path("status").asText()).isEqualTo("DRAFT");
+        assertThat(fork.path("answers").get(0).path("text").asText()).isEqualTo("가😀\n답변");
+        assertThat(create(owner, detail + "/fork", Map.of("requestId", forkRequest)).path("id").asText()).isEqualTo(forkId);
+        mvc.perform(post(letters).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("requestId", forkRequest, "preparationRevision", 1))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+        String submitted = base + "/submitted-documents";
+        var link = Map.of("requestId", UUID.randomUUID(), "kind", "COVER_LETTER", "letterVersionId", letterId);
+        mvc.perform(post(submitted).with(owner).with(csrf()).contentType("application/json").content(json.writeValueAsString(link)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPLICATION_NOT_SUBMITTED"));
+        mvc.perform(post(base + "/submission").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 0, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))))
+                .andExpect(status().isOk());
+        mvc.perform(post(submitted).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("requestId", UUID.randomUUID(), "kind", "COVER_LETTER", "letterVersionId", forkId))))
+                .andExpect(status().isConflict());
+        JsonNode saved = create(owner, submitted, link);
+        assertThat(saved.path("letterVersionId").asText()).isEqualTo(letterId);
+        assertThat(saved.path("file").isNull()).isTrue();
+        assertThat(create(owner, submitted, link).path("id").asText()).isEqualTo(saved.path("id").asText());
+        mvc.perform(get(submitted).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].letterVersionId").value(letterId));
+        mvc.perform(post(detail + "/confirmation").with(owner).with(csrf()).contentType("application/json").content(good))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(post(detail + "/fork").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("requestId", UUID.randomUUID())))).andExpect(status().isConflict());
+        assertThat(create(owner, detail + "/fork", Map.of("requestId", forkRequest)).path("id").asText()).isEqualTo(forkId);
+        mvc.perform(get(detail).with(owner)).andExpect(jsonPath("$.answers[0].text").value("가😀\n답변"))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 
     @Test void selectedVersionAndLetterInputsStayFixedAfterCurrentPreparationChanges() throws Exception {
