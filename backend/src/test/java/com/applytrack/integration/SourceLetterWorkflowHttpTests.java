@@ -2,6 +2,8 @@ package com.applytrack.integration;
 
 import com.applytrack.auth.adapter.web.LinkedOidcUser;
 import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import com.applytrack.extraction.application.ExtractionWorker;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,7 +42,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "applytrack.extraction.polling-enabled=false")
 class SourceLetterWorkflowHttpTests {
     private static final Path STORAGE = storageRoot();
     private static Path storageRoot() {
@@ -52,6 +55,7 @@ class SourceLetterWorkflowHttpTests {
     @Autowired WebApplicationContext context;
     @Autowired LinkExternalIdentity identities;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ExtractionWorker extractionWorker;
     private MockMvc mvc;
     private final JsonMapper json = JsonMapper.builder().build();
     private final List<UUID> users = new ArrayList<>();
@@ -60,7 +64,7 @@ class SourceLetterWorkflowHttpTests {
     }
     @AfterEach void cleanupOnlyThisTestsFixtures() {
         for (UUID owner : users) {
-            for (String table : List.of("application_schedule", "review_task", "application_stage", "submitted_document", "letter_answer", "letter_input", "letter_version", "preparation_source",
+            for (String table : List.of("content_extraction", "application_schedule", "review_task", "application_stage", "submitted_document", "letter_answer", "letter_input", "letter_version", "preparation_source",
                     "question_capture", "question", "document_version", "document", "file_asset", "job_application")) {
                 jdbc.update("delete from " + table + " where owner_id=?", owner);
             }
@@ -102,6 +106,88 @@ class SourceLetterWorkflowHttpTests {
     }
     private JsonNode document(RequestPostProcessor user, String file) throws Exception {
         return create(user, "/api/documents", Map.of("requestId", UUID.randomUUID(), "kind", "RESUME", "title", "기본 이력서", "fileId", file));
+    }
+    private byte[] docx(String text) throws Exception {
+        try (var source = new XWPFDocument(); var out = new ByteArrayOutputStream()) {
+            source.createParagraph().createRun().setText(text);
+            source.write(out);
+            return out.toByteArray();
+        }
+    }
+    private String uploadDocx(RequestPostProcessor owner, byte[] bytes) throws Exception {
+        return json.readTree(mvc.perform(multipart("/api/files")
+                .file(new MockMultipartFile("file", "synthetic.docx",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes))
+                .param("requestId", UUID.randomUUID().toString()).with(owner).with(csrf()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText();
+    }
+
+    @Test void realLocalParserKeepsTheExactSubmittedVersionAfterReplacementHideAndTrash() throws Exception {
+        var owner = user();
+        var stranger = user();
+        byte[] original = docx("합성 원본 경력: 백엔드 개발과 데이터 처리");
+        String file = uploadDocx(owner, original);
+        JsonNode baseDocument = document(owner, file);
+        String documentId = baseDocument.path("id").asText();
+        String version = baseDocument.path("latestVersion").path("id").asText();
+        String app = application(owner);
+        String base = "/api/applications/" + app;
+        sources(owner, app, 0, version, 1);
+        UUID questionId = UUID.randomUUID();
+        question(owner, app, questionId, 1, "지원 동기", true);
+        String letter = create(owner, base + "/letters", Map.of("requestId", UUID.randomUUID(), "preparationRevision", 2))
+                .path("id").asText();
+        mvc.perform(post(base + "/letters/" + letter + "/confirmation").with(owner).with(csrf()).contentType("application/json")
+                .content(confirmation(0, questionId, "보존 답변", true))).andExpect(status().isOk());
+        mvc.perform(post(base + "/submission").with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 0, "submittedOn", LocalDate.now(ZoneId.of("Asia/Seoul")).toString()))))
+                .andExpect(status().isOk());
+        String reference = create(owner, base + "/submitted-documents", Map.of("requestId", UUID.randomUUID(),
+                "kind", "RESUME", "documentVersionId", version)).path("id").asText();
+        String collection = "/api/document-versions/" + version + "/extractions";
+        String request = json.writeValueAsString(Map.of("requestId", UUID.randomUUID()));
+        String extraction = json.readTree(mvc.perform(post(collection).with(owner).with(csrf().asHeader())
+                .contentType("application/json").content(request)).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString()).path("id").asText();
+        String newerFile = uploadDocx(owner, docx("새 버전 내용은 이전 추출에 사용하면 안 됩니다"));
+        create(owner, "/api/documents/" + documentId + "/versions", Map.of("requestId", UUID.randomUUID(),
+                "fileId", newerFile, "revision", 0));
+        mvc.perform(delete("/api/documents/" + documentId).with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
+        extractionWorker.runOnce();
+        String jobPath = "/api/extractions/" + extraction;
+        mvc.perform(get(jobPath).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.documentVersionId").value(version))
+                .andExpect(jsonPath("$.file.id").value(file)).andExpect(jsonPath("$.engine").value("poi-6.0.1"))
+                .andExpect(jsonPath("$.reviewed").value(false));
+        String preview = mvc.perform(get(jobPath + "/preview").with(owner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(preview).contains("합성 원본 경력").doesNotContain("새 버전 내용");
+        mvc.perform(get(jobPath).with(stranger)).andExpect(status().isNotFound());
+        mvc.perform(post(collection).with(owner).with(csrf().asHeader()).contentType("application/json").content(request))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(extraction));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(jobPath + "/review").with(owner).with(csrf().asHeader()).contentType("application/json")
+                    .content("{\"revision\":0,\"reviewed\":true}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        }
+        mvc.perform(get(base).with(owner)).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(prep(app)).with(owner)).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(delete(base + "?revision=1").with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
+        mvc.perform(get(base + "/submitted-documents").with(owner)).andExpect(status().isNotFound());
+        mvc.perform(get(jobPath).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.reviewed").value(true));
+        mvc.perform(post(base + "/restore").with(owner).with(csrf().asHeader()).contentType("application/json")
+                .content("{\"revision\":2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(3));
+        mvc.perform(get(base + "/submitted-documents").with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(reference))
+                .andExpect(jsonPath("$.items[0].documentVersionId").value(version))
+                .andExpect(jsonPath("$.items[0].file.id").value(file));
+        mvc.perform(get(base + "/letters/" + letter).with(owner)).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.inputs[0].file.id").value(file));
+        var download = mvc.perform(get("/api/files/" + file).with(owner)).andExpect(request().asyncStarted()).andReturn();
+        assertThat(mvc.perform(asyncDispatch(download)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray())
+                .isEqualTo(original);
     }
     private String prep(String app) { return "/api/applications/" + app + "/preparation"; }
     private void sources(RequestPostProcessor owner, String app, long revision, String version, long expected) throws Exception {

@@ -6,6 +6,23 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F07/F08 로컬 PDF/DOCX 내용 추출·미리보기·검토 완료 (2026-12-21)
+
+- 통합 `feature/local-document-extraction`, base=`design/content-extraction`. 사용자에게 PDFBox3.0.8/POI6.0.1 도입안을 제시한 뒤 “다음 진행해”로 승인받아 설치·구현했다. [구현 계약](local-document-extraction-contract.md)이 실제 기준이다. 이번은 DOCUMENT_TEXT만이며 캡처 OCR·AI/Gmail·Tesseract/외부 전송은 미연결이다. 기존 automaticExtractionAvailable=false와 문항 직접 입력을 유지한다.
+- 소유한 정확한 documentVersionId의 READY 원본으로 작업을 예약하고 상태·미리보기·사용자 검토를 제공한다. 숨긴 기본 문서/제출 전용 과거 버전도 허용한다. 기존 문서 교체/숨김·지원 휴지통/복구 후에도 고정한 옛 파일·추출·제출 참조를 유지한다. 문항·자기소개서/확정본·지원/준비/전체 revision은 추출·검토로 바꾸지 않는다. SUCCEEDED도 완전성을 뜻하지 않으며 LAYOUT_UNVERIFIED/OCR_NOT_PERFORMED와 UNVERIFIED를 표시한다. 검토는 명시적 사용자 확인일 뿐 AI/문항 적용이 아니다.
+- V14는 content_extraction과 document_version의 정확 파일 식별 복합 유일키를 추가한다. FK가 소유자/문서/버전/정확한 파일, retryOf의 동일 원본을 강제한다. 같은 owner/kind/requestId 재전송은 비활성 검사보다 먼저 현재 작업을 반환한다. 새 행202/재전송200, 동일 키 다른 입력409. 같은 버전 미종료1개·소유자 미종료3개, 실패 재시도는 새 키/행과 retryOf로 연결하며 과거 결과를 덮지 않는다. 검토 metadata revision만 독립 증가·동일 완료 재전송 무변경.
+- 기존 backend worker1/poll1초와 PostgreSQL 지속 큐, claimToken/세대·60초lease·최대3claim, 유효 lease CAS로 늦은 완료를 막는다. 파싱 동안 DB 잠금이 없고 재시작/만료 작업을 회복한다. 운영 applytrack.extraction.enabled=false는 새 예약/claim만 끄며 기존 조회/재전송 유지. 파서는 입력10MiB·PDF100페이지·본문100000 UTF-16자·DOCX해제40MiB/1000항목·중첩표10단계와 soft30초를 검사한다. hard CPU/메모리 종료를 보장하지 않는다. SDK 원문 진단 로그는 OFF, 안전한 실패 코드만 기록한다.
+- 화면 `/document-versions/{versionId}/extractions`와 `/extractions/{id}` 및 BFF를 구현했다. 문서 현재/버전·준비 선택·초안 고정 입력·파일형 제출본에서 진입한다. letter형 제출본은 버전 링크가 없다. 폴링은 직전 요청 종료 뒤 예약/종료 시 중단, 미리보기 페이지 전환은 조회만 취소, 미해결 등록/실패 재시도 키는 유지한다. 검토 체크와 이미 저장한 revision을 늦은 조회가 되돌리지 않는다. 원문은 React 텍스트로만 표시한다. 실제 로그인 브라우저 조작은 미검증이다.
+- Cursor 병렬: `H:/apply-track-extraction-api`/`feature/extraction-api`(작업/API/영속/worker·테스트), `H:/apply-track-extraction-parser`/`feature/extraction-parser`(PDFBox/POI 어댑터·합성 테스트), `H:/apply-track-extraction-ui`/`feature/extraction-ui`(Grok 화면/BFF·테스트). UI 오류 코드·검토 경합 후속 리뷰, 별도 `H:/apply-track-extraction-docs`/`docs/local-extraction` 문서 초안을 병행했다. 루트는 공유 포트/V14·의존성·diff 검토/불필요 원문 projection·중복 ZIP검사 제거·결합/마이그레이션/실행검증·기동 충돌/테스트 설정 보완·최종 기록을 담당했다. 모든 CLI는 종료했다.
+- 최종 검증: 전체 백엔드279건(실패/오류/스킵0)/bootJar, 프론트168건(실패/취소/스킵0)/lint/typecheck/프로덕션 build 종료0. 실제 PDF/DOCX 파서 합성9건은 표·중첩·한국어DOCX·공백/개행·보호/무텍스트/손상·입력/페이지/본문/ZIP 한도·스트림 닫힘/시간 예산을 포함한다. 실제 PG는 동시 등록/요청 지문·소유권·정확 버전/숨김·quota·재시도·lease fencing/만료3회·검토 충돌/오버플로·미리보기 페이지를 검증했다.
+- 실제 파서 결합: 합성 DOCX 업로드→기본 버전/문항/확정본/실제 제출 참조→옛 버전 추출 예약→새 파일 버전 추가·기본 문서 숨김→실제 로컬 파서→옛 내용 미리보기→사용자 검토/재전송→지원 휴지통/복구 뒤 옛 버전·확정본/제출 파일 원본 바이트 보존을 확인했다. 작업/API 단독 테스트의 가짜 파서 검증과 실제 SDK 검증을 구별했다.
+- 검사 중 보완: 최초 compileTestJava의 잘못된 Consumer 생성자 참조를 수정했다. 다음279건 중159건은 기존 공고 추출과 문서 추출 Controller/Configuration 기본 빈이름 충돌로 기동 실패, 새 문서 컴포넌트명을 구분했다. 이후279건 중5건은 캐시 Spring 컨텍스트별 기본 pool10 누적으로 DB too many clients already가 되어 테스트 전용 pool최대4/min-idle0과 전체 테스트 자동poll 비활성/수동worker 실행을 적용했다. 운영 pool/DB 환경은 바꾸지 않았으며 수정 뒤 전체279건을 재검증했다.
+- V13 데이터를 넣은 독립 임시 스키마에서 V14 적용 후 기존 지원 stamp·전형2·일정/할 일·확정본/제출 참조2 보존, 원본과 다른 같은 소유자 파일 거부·retry 원본 버전 불일치 거부·미종료 중복·상태/claim/검토 CHECK를 검증하고 롤백했다. 기본 DB Flyway V1~V14 success와 관련17개 테이블 fixture0을 확인했다. 실제 사용자 데이터 삭제는 하지 않았다.
+- 런타임 HTTP: 새 추출33+일정/할 일60+전형32+관리30+목록26+초안/확정35+준비16+문서23+기존27=282조건, health/HTML 통과. 미인증 경로·쿼리/메서드·CSRF/Origin·1MiB 중계 제한 검사이며 Google 실로그인이나 브라우저 조작을 대신하지 않는다. 실제 사용자 문서 정확도·전체 성능/메모리 벤치마크·hard parser 격리는 별도다.
+- 중단 후 재개: Docker 엔진을 다시 시작해 런타임 검사를 수행했다. 새 추출 보안 검사에는 형식이 맞는 생성/검토 본문을 사용하도록 보완했고, 개별 GET/POST의 불필요한 쿼리를 계약대로400으로 맞췄다. 변경 후 프론트168건/lint/typecheck/build와 새 추출33조건·health를 다시 통과했다. 기존249조건은 독립 경로 회귀 검사로 통과했다.
+- 종료 상태: backend/frontend/db 모두 중단, 볼륨/worktree 보존, 실행 중 검사·Cursor CLI 없음. main 병합·배포는 수행하지 않았다.
+- 다음은 PNG/JPEG 문항 캡처의 실제 OCR 엔진 선택·연결이다. 무료 로컬 Tesseract(새 바이너리/한국어 데이터·환경)와 외부 OCR/비전(키/전송/비용) 도입안을 구체적으로 비교·확인한 뒤 기존 캡처 판독 설계에 연결한다. 키가 준비되면 Google/사람인 실제 연동 검증을 병행할 수 있다. AI 맞춤 생성·Gmail 승인 반영·고급 편집기/자동 제출(B01/B02)은 후속 유지하며 전체 MVP 완료로 표시하지 않는다.
+
 ### F07/F08 문서 내용 추출·캡처 판독 설계 완료 / 구현 전 (2026-12-21)
 
 - 작업 브랜치 `design/content-extraction`, base=`feature/manual-schedules-tasks`, [초안 PR #15](https://github.com/dongjun1580/apply-track/pull/15). [통합 설계](content-extraction-plan.md)가 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)는 세부 검토안이다. 코드·DDL·의존성 설치·서비스 실행·OCR/AI 호출은 하지 않았다. 설계 완료를 제품 기능 완료로 표시하지 않는다.

@@ -1,6 +1,6 @@
 # 문서 추출·캡처 판독 통합 설계 (F07/F08)
 
-2026-12-21. **설계안이며 미구현·미검증이다.** 기존 업로드/문서 버전/캡처/직접 문항/직접 작성·확정 흐름은 그대로 구현돼 있다. 이 문서는 후속 구현의 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)와 충돌하면 이 문서를 우선한다. 검토 문서의 추가 테이블·API·자원 수치는 여기서 채택한 범위 외에는 제안이다. V14 이후 DDL·실행 코드·의존성은 아직 추가하지 않는다.
+2026-12-21. **DOCUMENT_TEXT의 로컬 PDF/DOCX 추출 첫 단위는 구현·검증했다. 캡처 OCR·AI는 후속 설계다.** 실제 구현은 [로컬 추출 계약](local-document-extraction-contract.md)과 인수인계의 최신 결과를 따른다. 아래는 설계 배경과 후속 범위다. 기존 업로드/문서 버전/캡처/직접 문항/직접 작성·확정 흐름은 그대로 구현돼 있다. 이 문서는 후속 구현의 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)와 충돌하면 이 문서를 우선한다. 검토 문서의 추가 테이블·API·자원 수치는 여기서 채택한 범위 외에는 제안이다. V14와 로컬 파서·작업 API·미리보기/검토 화면을 구현했다. 캡처 OCR 출처 확장·엔진은 아직 추가하지 않았다.
 
 ## 사용자 흐름과 구현 순서
 
@@ -25,14 +25,14 @@ flowchart LR
 
 ## 라이브러리 도입 제안
 
-2026-12-21 공식 배포 페이지와 Maven POM 메타데이터를 읽어 아래 후보를 확인했다. JAR 다운로드·의존성 설치·Gradle 변경·Java25 통합 실행은 하지 않았다. 공식 최소 Java 요구를 충족하는 것과 실제 현재 Spring Boot/전이 의존성 호환성 통과는 구별한다.
+2026-12-21 설계 당시 공식 배포 페이지와 Maven POM을 읽어 아래 후보를 확인했다. 이후 사용자 진행 승인으로 두 라이브러리를 설치하고 Java25/Spring Boot4.2에서 컴파일·실제 파서·통합 검증했다. 공식 최소 Java 요구를 충족하는 것과 실제 현재 Spring Boot/전이 의존성 호환성 통과는 구별한다.
 
 | 대상 | 도입 후보 | 범위·비용·확인 상태 |
 |---|---|---|
-| PDF | `org.apache.pdfbox:pdfbox:3.0.8` | 텍스트 추출. Apache 2.0 오픈소스, API 호출 과금 없음. 최소 Java8. 공식 배포/POM 존재 확인, 현재 Java25 앱과 실행 검증 대기 |
-| DOCX | `org.apache.poi:poi-ooxml:6.0.1` | XWPF 기반 문단·표 텍스트. Apache 2.0 오픈소스, API 호출 과금 없음. 6계열은 Java17 이상. 공식 배포/POM 존재 확인, 현재 의존성 충돌/실행 검증 대기 |
+| PDF | `org.apache.pdfbox:pdfbox:3.0.8` | 텍스트 추출. Apache 2.0 오픈소스, API 호출 과금 없음. 최소 Java8. 공식 배포/POM 존재 확인, 현재 Java25 앱에서 실제 파서·통합 검증 통과 |
+| DOCX | `org.apache.poi:poi-ooxml:6.0.1` | XWPF 기반 문단·표 텍스트. Apache 2.0 오픈소스, API 호출 과금 없음. 6계열은 Java17 이상. 공식 배포/POM 존재 확인, 현재 의존성 해석·실제 파서·통합 검증 통과 |
 
-설치 전 이 구체적인 도입안을 사용자와 확인한다. 기존 Java/Spring/Next/PostgreSQL 버전과 Compose 환경은 바꾸지 않는다. 사용료는 없지만 기존 PC의 CPU/RAM/디스크는 사용하며 사용량은 합성 파일로 측정해야 한다. PDF 이미지 렌더링·전체 Apache Tika·추가 OCR 이미지 코덱·문서 변환 서버는 첫 단위에서 도입하지 않는다. 암호화·권한 제한 문서는 읽기 지원 대상에서 제외하고 보호를 해제하거나 우회하지 않는다.
+사용자가 이 구체적 도입안에 진행을 요청해 PDFBox3.0.8/POI6.0.1을 추가했다. 기존 Java/Spring/Next/PostgreSQL 버전과 Compose 환경은 바꾸지 않는다. 사용료는 없지만 기존 PC의 CPU/RAM/디스크는 사용하며 사용량은 합성 파일로 측정해야 한다. PDF 이미지 렌더링·전체 Apache Tika·추가 OCR 이미지 코덱·문서 변환 서버는 첫 단위에서 도입하지 않는다. 암호화·권한 제한 문서는 읽기 지원 대상에서 제외하고 보호를 해제하거나 우회하지 않는다.
 
 출처: [PDFBox 배포](https://pdfbox.apache.org/download.html), [PDFBox Java/로딩 변경](https://pdfbox.apache.org/3.0/migration.html), [POI 배포·라이선스](https://poi.apache.org/download.html), [POI Java 요구](https://poi.apache.org/), [XWPF 텍스트 추출](https://poi.apache.org/components/document/quick-guide-xwpf.html), [PDF 텍스트 순서·스캔 제약](https://pdfbox.apache.org/2.0/faq.html), [POI 설정](https://poi.apache.org/components/configuration.html). FAQ는 2계열 설명이므로 3.0.8 API 사용 예제로 복사하지 않는다. 동적 최신 API 문서를 고정 버전과 동일하다고 단정하지 않는다.
 
