@@ -23,7 +23,9 @@ public class ExtractionRequestSizeFilter extends OncePerRequestFilter {
             return true;
         }
         return !path.matches("/api/document-versions/[^/]+/extractions")
-                && !path.matches("/api/extractions(?:/.*)?");
+                && !path.matches("/api/extractions(?:/.*)?")
+                && !path.matches("/api/applications/[^/]+/preparation/captures/[^/]+/extractions")
+                && !path.matches("/api/applications/[^/]+/preparation/extractions(?:/.*)?");
     }
 
     @Override

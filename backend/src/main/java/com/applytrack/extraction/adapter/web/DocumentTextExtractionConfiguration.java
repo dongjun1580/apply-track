@@ -1,13 +1,20 @@
 package com.applytrack.extraction.adapter.web;
 
+import com.applytrack.extraction.application.CaptureExtractionOperations;
+import com.applytrack.extraction.application.CaptureExtractionService;
+import com.applytrack.extraction.application.CaptureExtractionStore;
+import com.applytrack.extraction.application.CaptureImageProbe;
 import com.applytrack.extraction.application.ExtractionOperations;
 import com.applytrack.extraction.application.ExtractionService;
 import com.applytrack.extraction.application.ExtractionStore;
 import com.applytrack.extraction.application.ExtractionWorker;
 import com.applytrack.extraction.application.ExtractionWorkerService;
+import com.applytrack.extraction.application.parser.CaptureOcrProvider;
 import com.applytrack.extraction.application.parser.DocumentTextParser;
+import com.applytrack.extraction.application.parser.UnavailableCaptureOcrProvider;
 import com.applytrack.files.application.FileOperations;
 import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,14 +35,38 @@ public class DocumentTextExtractionConfiguration {
     }
 
     @Bean
-    ExtractionWorker extractionWorker(
-            ExtractionStore store,
-            FileOperations files,
-            DocumentTextParser parser,
+    CaptureExtractionOperations captureExtractionOperations(
+            CaptureExtractionStore store,
+            CaptureImageProbe images,
+            ObjectProvider<CaptureOcrProvider> ocr,
             Clock clock,
             @Value("${applytrack.extraction.enabled:true}") boolean enabled
     ) {
-        return new ExtractionWorkerService(store, files, parser, clock, enabled);
+        return new CaptureExtractionService(store, ocr.getIfAvailable(), images, clock, enabled);
+    }
+
+    @Bean
+    ExtractionWorker extractionWorker(
+            ExtractionStore store,
+            CaptureExtractionStore captures,
+            FileOperations files,
+            DocumentTextParser parser,
+            CaptureImageProbe images,
+            ObjectProvider<CaptureOcrProvider> ocr,
+            Clock clock,
+            @Value("${applytrack.extraction.enabled:true}") boolean enabled
+    ) {
+        CaptureOcrProvider provider = ocr.getIfAvailable();
+        return new ExtractionWorkerService(
+                store,
+                captures,
+                files,
+                parser,
+                provider == null ? UnavailableCaptureOcrProvider.INSTANCE : provider,
+                images,
+                clock,
+                enabled
+        );
     }
 
     @Bean(name = "extractionTaskScheduler")

@@ -63,8 +63,10 @@ public final class ExtractionService implements ExtractionOperations {
         if (owner == null || extractionId == null) {
             throw new ExtractionFailure.Invalid();
         }
-        return ExtractionViews.view(store.findOwned(owner, extractionId)
-                .orElseThrow(ExtractionFailure.MissingExtraction::new));
+        StoredExtraction stored = store.findOwned(owner, extractionId)
+                .orElseThrow(ExtractionFailure.MissingExtraction::new);
+        requireDocument(stored);
+        return ExtractionViews.view(stored);
     }
 
     public ExtractionPreview preview(UUID owner, UUID extractionId, int page, int size) {
@@ -74,6 +76,7 @@ public final class ExtractionService implements ExtractionOperations {
         }
         StoredExtraction stored = store.findOwned(owner, extractionId)
                 .orElseThrow(ExtractionFailure.MissingExtraction::new);
+        requireDocument(stored);
         if (!"SUCCEEDED".equals(stored.status())) {
             throw new ExtractionFailure.NotReady();
         }
@@ -105,7 +108,18 @@ public final class ExtractionService implements ExtractionOperations {
         if (owner == null || extractionId == null || input == null) {
             throw new ExtractionFailure.Invalid();
         }
+        StoredExtraction stored = store.findOwned(owner, extractionId)
+                .orElseThrow(ExtractionFailure.MissingExtraction::new);
+        requireDocument(stored);
         return ExtractionViews.view(store.review(owner, extractionId, input.revision(), nowMicros()));
+    }
+
+    private static void requireDocument(StoredExtraction stored) {
+        if (stored == null || !ExtractionLimits.KIND.equals(stored.kind())
+                || stored.documentId() == null || stored.documentVersionId() == null
+                || stored.versionNo() <= 0) {
+            throw new ExtractionFailure.MissingExtraction();
+        }
     }
 
     private static CreateExtractionResult replay(StoredExtraction existing, String fingerprint) {

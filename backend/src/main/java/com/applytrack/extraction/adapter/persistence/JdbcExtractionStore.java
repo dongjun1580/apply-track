@@ -67,7 +67,12 @@ public class JdbcExtractionStore implements ExtractionStore {
     }
 
     public Optional<StoredExtraction> findOwned(UUID owner, UUID extractionId) {
-        var rows = jdbc.query(SELECT + " where id = ? and owner_id = ?", this::mapStored, extractionId, owner);
+        var rows = jdbc.query(
+                SELECT + " where id = ? and owner_id = ? and kind = 'DOCUMENT_TEXT'",
+                this::mapStored,
+                extractionId,
+                owner
+        );
         return rows.stream().findFirst();
     }
 
@@ -79,11 +84,11 @@ public class JdbcExtractionStore implements ExtractionStore {
     public ExtractionPage listOwnedVersion(UUID owner, UUID documentVersionId, int page, int size) {
         Long total = jdbc.queryForObject("""
                 select count(*) from content_extraction
-                where owner_id = ? and document_version_id = ?
+                where owner_id = ? and document_version_id = ? and kind = 'DOCUMENT_TEXT'
                 """, Long.class, owner, documentVersionId);
         long totalElements = total == null ? 0 : total;
         List<StoredExtraction> rows = jdbc.query(SELECT + """
-                where owner_id = ? and document_version_id = ?
+                where owner_id = ? and document_version_id = ? and kind = 'DOCUMENT_TEXT'
                 order by created_at desc, id asc
                 limit ? offset ?
                 """, this::mapStored, owner, documentVersionId, size, (long) page * size);
@@ -100,7 +105,7 @@ public class JdbcExtractionStore implements ExtractionStore {
     public Optional<String> findSucceededText(UUID owner, UUID extractionId) {
         var rows = jdbc.query("""
                 select extracted_text from content_extraction
-                where id = ? and owner_id = ? and status = 'SUCCEEDED'
+                where id = ? and owner_id = ? and status = 'SUCCEEDED' and kind = 'DOCUMENT_TEXT'
                 """, (row, index) -> row.getString("extracted_text"), extractionId, owner);
         return rows.stream().findFirst();
     }
@@ -270,7 +275,8 @@ public class JdbcExtractionStore implements ExtractionStore {
     private ClaimedJob claimLocked(OffsetDateTime now) {
         for (int i = 0; i < 32; i++) {
             var rows = jdbc.query("""
-                    select id, owner_id, file_asset_id, media_type, status, attempt_count, lease_until
+                    select id, owner_id, file_asset_id, media_type, status, attempt_count, lease_until,
+                           kind, application_id, capture_id
                     from content_extraction
                     where status = 'QUEUED'
                        or (status = 'RUNNING' and lease_until <= ?)
@@ -283,7 +289,10 @@ public class JdbcExtractionStore implements ExtractionStore {
                     row.getObject("file_asset_id", UUID.class),
                     row.getString("media_type"),
                     row.getString("status"),
-                    row.getInt("attempt_count")
+                    row.getInt("attempt_count"),
+                    row.getString("kind"),
+                    row.getObject("application_id", UUID.class),
+                    row.getObject("capture_id", UUID.class)
             ), now);
             if (rows.isEmpty()) {
                 return null;
@@ -326,14 +335,18 @@ public class JdbcExtractionStore implements ExtractionStore {
                            lease_until = ?,
                            started_at = coalesce(started_at, ?)
                      where id = ?
-                    returning id, owner_id, file_asset_id, media_type, claim_token, claim_generation
+                    returning id, owner_id, file_asset_id, media_type, claim_token, claim_generation,
+                              kind, application_id, capture_id
                     """, (row, index) -> new ClaimedJob(
                     row.getObject("id", UUID.class),
                     row.getObject("owner_id", UUID.class),
                     row.getObject("file_asset_id", UUID.class),
                     row.getString("media_type"),
                     row.getObject("claim_token", UUID.class),
-                    row.getLong("claim_generation")
+                    row.getLong("claim_generation"),
+                    row.getString("kind"),
+                    row.getObject("application_id", UUID.class),
+                    row.getObject("capture_id", UUID.class)
             ), token, leaseUntil, now, candidate.id());
             if (!claimed.isEmpty()) {
                 return claimed.getFirst();
@@ -343,8 +356,12 @@ public class JdbcExtractionStore implements ExtractionStore {
     }
 
     private StoredExtraction reviewLocked(UUID owner, UUID extractionId, long revision, OffsetDateTime now) {
-        var rows = jdbc.query(SELECT + " where id = ? and owner_id = ? for update",
-                this::mapStored, extractionId, owner);
+        var rows = jdbc.query(
+                SELECT + " where id = ? and owner_id = ? and kind = 'DOCUMENT_TEXT' for update",
+                this::mapStored,
+                extractionId,
+                owner
+        );
         if (rows.isEmpty()) {
             throw new ExtractionFailure.MissingExtraction();
         }
@@ -378,7 +395,9 @@ public class JdbcExtractionStore implements ExtractionStore {
             throw new ExtractionFailure.MissingExtraction();
         }
         StoredExtraction previous = rows.getFirst();
-        if (!owner.equals(previous.ownerId()) || !documentVersionId.equals(previous.documentVersionId())) {
+        if (!owner.equals(previous.ownerId())
+                || !ExtractionLimits.KIND.equals(previous.kind())
+                || !documentVersionId.equals(previous.documentVersionId())) {
             throw new ExtractionFailure.MissingExtraction();
         }
         if (!"FAILED".equals(previous.status())) {
@@ -427,7 +446,7 @@ public class JdbcExtractionStore implements ExtractionStore {
                 row.getObject("document_id", UUID.class),
                 row.getObject("document_version_id", UUID.class),
                 row.getObject("file_asset_id", UUID.class),
-                row.getInt("version_no"),
+                versionNo(row),
                 row.getString("original_name"),
                 row.getString("media_type"),
                 row.getLong("file_size"),
@@ -452,13 +471,21 @@ public class JdbcExtractionStore implements ExtractionStore {
         );
     }
 
+    private static int versionNo(ResultSet row) throws SQLException {
+        Integer value = (Integer) row.getObject("version_no");
+        return value == null ? 0 : value;
+    }
+
     private record Candidate(
             UUID id,
             UUID ownerId,
             UUID fileId,
             String mediaType,
             String status,
-            int attemptCount
+            int attemptCount,
+            String kind,
+            UUID applicationId,
+            UUID captureId
     ) {
     }
 }
