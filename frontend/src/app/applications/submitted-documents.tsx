@@ -12,6 +12,7 @@ import { submittedDocumentPayload } from "@/lib/document-request";
 import { FILE_ACCEPT, nextUploadAttempt, validateSelectedFile, type UploadAttempt } from "@/lib/file-selection";
 import { isLetterSummaryPage, confirmedLetterDetailPath, type LetterSummary } from "@/lib/letter-response";
 import { uploadBrowserFile } from "@/lib/upload-file";
+import ExtractionEntryLink from "@/app/extraction-entry-link";
 
 function SubmittedFacts({ item }: { item: SubmittedDocumentView }) {
   if (isLetterSubmittedDocumentView(item)) {
@@ -30,6 +31,7 @@ function SubmittedFacts({ item }: { item: SubmittedDocumentView }) {
     <p>{item.documentTitle} · 버전 {item.versionNo}</p>
     <p>{item.file.originalName} · {formatFileSize(item.file.size)}</p>
     {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
+    {item.documentVersionId ? <p><ExtractionEntryLink versionId={item.documentVersionId} /></p> : null}
     <p className="note">보관한 실제 제출 파일은 바꾸거나 지울 수 없습니다.</p>
   </article>;
 }
