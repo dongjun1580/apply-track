@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T08:16:24Z
-- Work item: F07 OCR timeout 후 상태 보완
+- Updated (UTC): 2026-12-21T08:24:47Z
+- Work item: F07 OCR 최종 전체 회귀 대기
 - Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: bb21321
+- Existing commit before this checkpoint: d1c213d
 
 ## Progress
 
-전체 수정본 실행에서 프로세스 PID 사멸은 확인됐으나 중간 정리 실패로 영구unavailable이 남는 테스트2건 실패. Cursor 별도 fix worktree에서 최종 cleanup ACK 상태전환 보완 중. 테스트 기대값 완화 없음.
+cleanup 최종 ACK 뒤에만 영구 불가를 결정하도록 수정. 루트는 프로세스 종료 뒤 pipe닫기 순서와 별도 drain 유예/timeout8초 회귀 단언 추가. 어댑터13건 집중 통과, HTTP277조건+readiness/홈HTML3검사 통과. 모든 Cursor 종료.
 
 ## Validation
 
-이전전체304건1실패 지문 수정 완료. 현재 전체 실행306건 예상, 완료 결과 수집 전. native 결합3/프론트179/이미지/V15보존 검증 통과 기록 유지.
+최종 전체 test/bootJar 75592 실행 중, 새 실패 보고 없음. 실제PG V14→V15 검토문서스냅샷/요청유일/XOR/문서FK/캡처다른파일FK 거부 통과 후 롤백. frontend179/lint/typecheck/build 통과. 이전 전체306건2실패는 cleanup 수정 전 결과.
 
 ## Running commands / sessions
 
-전체 47657, Cursor cleanup fix 26606
+최종 전체 backend test/bootJar 75592; db 실행, backend/frontend 서비스 중단
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-cleanup 수정 리뷰·집중/전체 재검증 후 실제 서비스 HTTP.
+75592 완료 수집. 전체통과 XML 확인 후 .local/finalize-capture-docs.py 실행, 최신 인수인계/PR갱신. 최종 서비스 health+캡처22조건 재확인 후 모든서비스중단·업무행수 확인.
 
 ## Changes before this checkpoint write
 
