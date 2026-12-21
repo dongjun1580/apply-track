@@ -44,7 +44,8 @@ CREATE TABLE content_extraction (
     CHECK (retry_of IS NULL OR retry_of <> id),
     CHECK (reviewed = (reviewed_at IS NOT NULL)),
     CHECK (NOT reviewed OR status = 'SUCCEEDED'),
-    CHECK ((status = 'RUNNING') = (claim_token IS NOT NULL AND lease_until IS NOT NULL)),
+    CHECK ((status = 'RUNNING' AND claim_token IS NOT NULL AND lease_until IS NOT NULL)
+        OR (status <> 'RUNNING' AND claim_token IS NULL AND lease_until IS NULL)),
     CHECK ((status IN ('SUCCEEDED', 'FAILED')) = (finished_at IS NOT NULL)),
     CHECK ((status = 'FAILED') = (failure_code IS NOT NULL)),
     CHECK ((status = 'SUCCEEDED' AND extracted_text IS NOT NULL AND char_count IS NOT NULL AND completeness IS NOT NULL)
