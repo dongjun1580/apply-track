@@ -28,6 +28,17 @@ public class GenerateOcrSmokeImages {
         graphics.dispose();
         ImageIO.write(image, "png", output.resolve("clear.png").toFile());
         ImageIO.write(image, "jpg", output.resolve("clear.jpg").toFile());
+        BufferedImage blurred = image;
+        float[] kernel = new float[81];
+        java.util.Arrays.fill(kernel, 1f / 81f);
+        for (int pass = 0; pass < 3; pass++) {
+            blurred = new java.awt.image.ConvolveOp(new java.awt.image.Kernel(9, 9, kernel),
+                    java.awt.image.ConvolveOp.EDGE_NO_OP, null).filter(blurred, null);
+        }
+        ImageIO.write(blurred, "png", output.resolve("blurred.png").toFile());
+        drawVariant(output, "small", 600, 180, font.deriveFont(14f), lines, false);
+        drawVariant(output, "columns", 1600, 500, font.deriveFont(28f), lines, true);
+        drawVariant(output, "twelve-megapixel", 6000, 2000, font, lines, false);
         var blank = new BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB);
         var blankGraphics = blank.createGraphics();
         blankGraphics.setColor(Color.WHITE);
@@ -36,5 +47,23 @@ public class GenerateOcrSmokeImages {
         ImageIO.write(blank, "png", output.resolve("blank.png").toFile());
         Files.writeString(output.resolve("expected.txt"), String.join("\n", lines) + "\n");
         System.out.println("Created synthetic PNG/JPEG and blank fixture; no personal data.");
+    }
+
+    private static void drawVariant(Path output, String name, int width, int height, Font font,
+                                    String[] lines, boolean columns) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setColor(Color.BLACK);
+        graphics.setFont(font);
+        for (int i = 0; i < lines.length; i++) {
+            int y = 40 + i * (font.getSize() + 25);
+            graphics.drawString(lines[i], 25, y);
+            if (columns) graphics.drawString("두 번째 문항: 경험을 작성해 주세요.", 900, y);
+        }
+        graphics.dispose();
+        ImageIO.write(image, "png", output.resolve(name + ".png").toFile());
+        image.flush();
     }
 }
