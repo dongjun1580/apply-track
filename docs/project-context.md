@@ -8,7 +8,7 @@
 
 ### F07/F08 로컬 PDF/DOCX 내용 추출·미리보기·검토 완료 (2026-12-21)
 
-- 통합 `feature/local-document-extraction`, base=`design/content-extraction`. 사용자에게 PDFBox3.0.8/POI6.0.1 도입안을 제시한 뒤 “다음 진행해”로 승인받아 설치·구현했다. [구현 계약](local-document-extraction-contract.md)이 실제 기준이다. 이번은 DOCUMENT_TEXT만이며 캡처 OCR·AI/Gmail·Tesseract/외부 전송은 미연결이다. 기존 automaticExtractionAvailable=false와 문항 직접 입력을 유지한다.
+- 통합 `feature/local-document-extraction`, base=`design/content-extraction`, [초안 PR #16](https://github.com/dongjun1580/apply-track/pull/16). 사용자에게 PDFBox3.0.8/POI6.0.1 도입안을 제시한 뒤 “다음 진행해”로 승인받아 설치·구현했다. [구현 계약](local-document-extraction-contract.md)이 실제 기준이다. 이번은 DOCUMENT_TEXT만이며 캡처 OCR·AI/Gmail·Tesseract/외부 전송은 미연결이다. 기존 automaticExtractionAvailable=false와 문항 직접 입력을 유지한다.
 - 소유한 정확한 documentVersionId의 READY 원본으로 작업을 예약하고 상태·미리보기·사용자 검토를 제공한다. 숨긴 기본 문서/제출 전용 과거 버전도 허용한다. 기존 문서 교체/숨김·지원 휴지통/복구 후에도 고정한 옛 파일·추출·제출 참조를 유지한다. 문항·자기소개서/확정본·지원/준비/전체 revision은 추출·검토로 바꾸지 않는다. SUCCEEDED도 완전성을 뜻하지 않으며 LAYOUT_UNVERIFIED/OCR_NOT_PERFORMED와 UNVERIFIED를 표시한다. 검토는 명시적 사용자 확인일 뿐 AI/문항 적용이 아니다.
 - V14는 content_extraction과 document_version의 정확 파일 식별 복합 유일키를 추가한다. FK가 소유자/문서/버전/정확한 파일, retryOf의 동일 원본을 강제한다. 같은 owner/kind/requestId 재전송은 비활성 검사보다 먼저 현재 작업을 반환한다. 새 행202/재전송200, 동일 키 다른 입력409. 같은 버전 미종료1개·소유자 미종료3개, 실패 재시도는 새 키/행과 retryOf로 연결하며 과거 결과를 덮지 않는다. 검토 metadata revision만 독립 증가·동일 완료 재전송 무변경.
 - 기존 backend worker1/poll1초와 PostgreSQL 지속 큐, claimToken/세대·60초lease·최대3claim, 유효 lease CAS로 늦은 완료를 막는다. 파싱 동안 DB 잠금이 없고 재시작/만료 작업을 회복한다. 운영 applytrack.extraction.enabled=false는 새 예약/claim만 끄며 기존 조회/재전송 유지. 파서는 입력10MiB·PDF100페이지·본문100000 UTF-16자·DOCX해제40MiB/1000항목·중첩표10단계와 soft30초를 검사한다. hard CPU/메모리 종료를 보장하지 않는다. SDK 원문 진단 로그는 OFF, 안전한 실패 코드만 기록한다.
