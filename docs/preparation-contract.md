@@ -1,5 +1,7 @@
 # 문항 캡처·확인 계약 (F07)
 
+후속 자동 판독은 [통합 설계](content-extraction-plan.md)·[문항 캡처 판독 검토](capture-recognition-design.md)를 따른다. 현재는 설계만이며 OCR 엔진 미선택·미연결, `automaticExtractionAvailable=false`와 직접 입력 흐름을 유지한다.
+
 2026-12-21. 지원 상세의 준비 중 지원에서 캡처를 보관하고 문항을 직접 입력·수정·확인한다. 자동 판독/AI 연결은 아직 없으며 읽힌 문항이나 성공 결과를 꾸미지 않는다. 사용자 확정: PNG·JPG/JPEG, 이미지당 최대10MB(구현10MiB). WebP는 포함하지 않는다. 기존 PDF/DOCX 기본 문서 정책은 유지한다.
 
 ## 저장과 상태

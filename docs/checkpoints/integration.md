@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:21:30Z
-- Work item: F02 일정·할 일 완료 / PR14
-- Branch: feature/manual-schedules-tasks
+- Updated (UTC): 2026-12-21T01:33:43Z
+- Work item: F07/F08 추출·판독 통합 설계
+- Branch: design/content-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 6c3af81
+- Existing commit before this checkpoint: e521f39
 
 ## Progress
 
-API/UI/문서 병렬 결과와 후속 검토 통합·검증 완료. GitHub draft PR14: https://github.com/dongjun1580/apply-track/pull/14 (base manual-application-progress). 인수인계 갱신, 기본3서비스 중단·볼륨/worktree 보존.
+문서 추출/캡처 판독2담당 검토안 통합. 공통API/원본소유권/재시도/worker/성공경고·확인 규칙과 공식 파서 도입안을 구체화했다. 구현·설치는 하지 않았다.
 
 ## Validation
 
-backend250건 실패/오류/스킵0·bootJar, frontend153건 실패/취소/스킵0·lint/typecheck/build 종료0. HTTP249조건+health/HTML, 독립 V12→V13 보존/제약, Flyway1~13success/16테이블0. 실제 로그인 브라우저·외부 API·AI/Gmail 미검증/후속.
+기존 코드/계약 대조, 공식 PDFBox3.0.8/POI6.0.1 배포·POM200 확인. Markdown/diff 검사 진행. 제품 테스트·DDL·라이브러리 설치·OCR/AI호출 없음.
 
 ## Running commands / sessions
 
@@ -24,8 +24,12 @@ None
 
 ## Next action
 
-최신 docs/project-context.md에서 재개. 다음은 PDF/DOCX 내용 추출·캡처 판독 설계. 새 파서/의존성 도입은 설치 전 확인. main 병합·배포 없음.
+최종 링크/diff 검토·문서 저장/PR. 사용자 파서 도입 확인 후 작업/API·파서·화면 병렬 구현
 
 ## Changes before this checkpoint write
 
+-  M docs/capture-recognition-design.md
+-  M docs/document-contract.md
+-  M docs/preparation-contract.md
 -  M docs/project-context.md
+- ?? docs/content-extraction-plan.md
