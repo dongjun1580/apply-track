@@ -6,7 +6,15 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
-### F07 캡처 OCR 도입안 준비 완료 / 설치 전 확인 대기 (2026-12-21)
+### F07 캡처 OCR 승인 후 구현·통합 / 실행 검증 중 (2026-12-21)
+
+- 사용자 “다음 진행해”로 기존 backend 내부 Tesseract5.5.6 kor+eng 설치·구현을 승인했다. 같은 구성의 승인을 다시 묻지 않는다. 현재 `feature/capture-ocr`, base=`design/capture-ocr-integration`, [초안 PR #18](https://github.com/dongjun1580/apply-track/pull/18). [실제 구현 계약](capture-ocr-contract.md)이 과거 도입안을 대체한다.
+- Cursor engine/API/parser/UI 네 범위를 별도 worktree로 구현하고 프로세스 종료 후속 리뷰, 실제 native 결합 테스트, 문서 담당을 추가했다. 루트가 SHA256 확보·이미지빌드·V15 수정/보존검증·생성자 주입·가용성 응답·개행/제어문자·UUID·종류별 지문·혼합 동시 quota를 검토·보완했다. 현재 CLI는 모두 종료했다.
+- 실제 CLI5.5.6/Leptonica1.86.0/kor+eng 확인 및 합성 한국어·영어 PNG/JPG 판독, 독립 V14→V15 보존/XOR/요청유일/정확FK 검증 통과. 프론트179건/lint/typecheck/build 통과. 실제 native 결합3건 포함 focused23건 통과. 이후 보완한 가용성/개행/UUID/지문/동시quota는 다음 전체 재검증 대상이다. 전체 회귀 중 캡처 지문 접두어 단위검사1실패를 발견·수정했으며 아직 전체 통과가 아니다.
+- 다음: [통합 체크포인트](checkpoints/integration.md)의 실행 상태를 수집하고 수정본 전체 test/bootJar, 서비스 기동/HTTP를 마친다. 현재 db/frontend와 전체 테스트용 일회성 backend가 실행 중이다. 완료 후 서비스는 중단하고 볼륨/worktree를 보존한다. main 병합·배포 없음.
+- 첫 흐름은 캡처 원문→미리보기→사용자 편집→로컬 미확인 문항→기존 PUT 저장/확인이다. 의미 후보 JSON·AI/Gmail은 미구현. 제거한 캡처 결과는 API로 보존하지만 현재 UI 재탐색 진입점은 없다. 실제 로그인 브라우저 조작·실제 사용자 캡처 정확도는 미검증이다.
+
+### F07 캡처 OCR 도입안 준비 완료 당시 기록 (2026-12-21, 아래 확인 대기는 해소됨)
 
 - 현재 브랜치 `design/capture-ocr-integration`, base=`feature/local-document-extraction`, [초안 PR #17](https://github.com/dongjun1580/apply-track/pull/17). [공통 도입안](capture-ocr-adoption-plan.md)이 이번 검토 기준이며 [실행 검토](ocr-runtime-review.md)·[연동 검토](ocr-flow-review.md)를 통합했다.
 - 추천은 기존 backend 컨테이너 안의 Tesseract5.5.6 CLI와 고정 tessdata_fast kor+eng다. 호스트 설치·새 서비스·JNI는 추천하지 않는다. API 사용료·캡처 외부 전송이 없는 로컬 처리지만 CPU/RAM은 사용한다. 소스/모델 커밋 메타데이터를 확인했으며 실제 아티팩트 SHA256·native 의존성 목록·호환성·인식률은 설치 후 검증 대상이다.
