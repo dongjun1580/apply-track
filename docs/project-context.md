@@ -6,6 +6,17 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F07/F08 문서 내용 추출·캡처 판독 설계 완료 / 구현 전 (2026-12-21)
+
+- 작업 브랜치 `design/content-extraction`, base=`feature/manual-schedules-tasks`. [통합 설계](content-extraction-plan.md)가 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)는 세부 검토안이다. 코드·DDL·의존성 설치·서비스 실행·OCR/AI 호출은 하지 않았다. 설계 완료를 제품 기능 완료로 표시하지 않는다.
+- 다음 첫 구현 단위는 정확한 PDF/DOCX 문서 버전의 **로컬 텍스트 추출→지속 작업/상태 조회→미리보기·사용자 검토**다. 기존 파일/버전/선택/제출본 참조를 유지한다. 보호 문서·무텍스트·스캔·손상·한도 초과를 명시적으로 처리하고 혼합/다단 문서의 완전성을 보장하지 않는다. 사용자 검토 전 추출문을 AI 입력으로 확정하지 않는다. 초안/확정본/제출본·부모 revision은 바꾸지 않는다.
+- 캡처는 OCR 원문→문항 후보→사용자 임시 입력/수정→기존 PUT questions 저장·확인으로 연결한다. 후보는 기본 미확인, 불명확한 제한은 null/UNKNOWN이며 자동 문항 덮어쓰기·자동 확인은 없다. 제공자 미구성이면 새 판독 요청503/행 없음, automaticExtractionAvailable=false. 기존 저장 결과 재조회/동일 명령 재전송은 엔진 가용성보다 먼저 처리한다.
+- 공통 content_extraction 작업 테이블을 후보로 검토했다. 기존 file_asset READY와 추출 성공은 별개 수명이다. 원본 버전/캡처 XOR·소유자/같은 지원/정확한 파일 FK, 불변 결과, 요청 키, retryOf, claim/lease fencing이 필요하며 정확한 DDL은 다음 구현 계약에서 확정한다. 기존 PostgreSQL·backend bounded worker1을 재사용하는 안이다. 취소/lease가 파서의 CPU·메모리를 강제 종료한다고 보장하지 않는다. 자원 수치는 벤치마크 전 후보이며 새 실행 환경을 도입하지 않았다.
+- Cursor 병렬2담당: `H:/apply-track-extraction-design`/`docs/extraction-design`(문서·버전·로컬 파서 설계), `H:/apply-track-recognition-design`/`docs/recognition-design`(캡처·후보·기존 문항 반영 설계). 루트가 기존 코드·정책 대조, 공식 라이브러리/배포/POM 조사, 작업 API/재시도/미구성 상태·성공 경고·한도 차이를 통합했다. 최종 통합 설계를 우선한다. 두 CLI는 종료됐다.
+- 추천 라이브러리는 PDFBox3.0.8 (`org.apache.pdfbox:pdfbox`)과 POI6.0.1 (`org.apache.poi:poi-ooxml`). 2026-12-21 공식 배포·라이선스/최소 Java 요구와 Maven POM200을 확인했다. 둘 다 Apache2.0 로컬 라이브러리이며 API 사용 과금/개인 파일 외부 전송이 필요 없다. 실제 JAR 설치·전이 의존성 충돌·Java25/Spring Boot4.2 호환/파서 정확도·메모리/시간은 미검증이다. 설치 전 이 구체적 도입안을 사용자와 확인한다. Java/Spring/Next/PostgreSQL 버전 변경안은 아니다.
+- 검증 범위는 설계와 기존 코드/계약 대조, 공식 문서/POM 열람, Markdown 링크·diff 검사다. 이번에 제품 테스트를 실행하거나 이전250/153/HTTP249건을 추출 기능 통과로 재사용하지 않았다. 컨테이너는 계속 중단돼 있고 볼륨/worktree를 보존했다. main 병합·배포 없음.
+- 재개: 사용자에게 위 두 무료 로컬 파서 도입을 확인받은 뒤 API/DDL/한도를 고정하고 ① 지속 작업/API/worker ② PDFBox/POI 어댑터 ③ 상태·미리보기·검토 화면을 병렬 구현한다. OCR 서비스/로컬 Tesseract·외부 전송/비용은 별도 선택 전까지 연결하지 않는다. Google/사람인 실제 연결, AI 맞춤 생성·Gmail, 고급 편집기/자동 제출(B01/B02)은 후속 유지.
+
 ### F02 면접·시험 일정과 할 일 직접 관리 완료 (2026-12-21)
 
 - 통합 `feature/manual-schedules-tasks`, base=`feature/manual-application-progress`, [초안 PR #14](https://github.com/dongjun1580/apply-track/pull/14). [일정·할 일 계약](schedules-tasks-contract.md)과 V13에 따라 planning 백엔드·BFF·`/applications/{id}/planning` 화면, 상세 링크와 지원 목록 상단 다가오는 일정5개를 구현했다. 일정은 일시·선택 전형·장소/접속 정보·준비물·메모·예정/완료/취소, 할 일은 제목·확인 링크·메모·미완료/완료를 직접 기록한다. 링크 열기·시간 경과·일정/할 일 완료가 전형/전체/제출 결과를 바꾸지 않는다.

@@ -161,7 +161,7 @@
 
 로그인·서버 `CurrentUser`·쓰기 CSRF/Origin. 오류는 기존 ProblemDetail `status,code,detail`. 경로·원문·스택을 넣지 않는다. JSON 요청/응답은 **1MiB 이하**로 제안한다. 추출 요청 본문은 작다. 미리보기는 페이지로 나눠 1MiB를 지킨다. 기존 업로드·다운로드·다른 JSON 한도는 유지한다.
 
-정규화 입력: `documentVersionId`만. 클라이언트가 `fileId`나 최신 여부를 보내지 않는다.
+정규화 입력은 경로의 `documentVersionId`와 선택적 `retryOf`다. 클라이언트가 `fileId`나 최신 여부·현재 엔진 버전을 보내지 않는다.
 
 | 요청 | 입력 | 성공 | 주요 실패 |
 |---|---|---|---|
@@ -172,7 +172,7 @@
 | `GET /api/document-versions/{versionId}/extractions?page=0&size=20` | | 200 요약 페이지, 최신 `createdAt` DESC/`id` | 404 |
 | `POST /api/extractions/{extractionId}/review` | `{revision,reviewed:true}` | 200. 이미 검토면 현재 값 | 성공이 아니면 409 |
 
-`ExtractionView={id,documentVersionId,documentId,versionNo,file:FileInfo,status,failureCode,retryOf,charCount,pageCount,reviewed,createdAt,startedAt,finishedAt}`.
+`ExtractionView={id,documentVersionId,documentId,versionNo,file:FileInfo,status,failureCode,retryOf,charCount,pageCount,reviewed,revision,createdAt,startedAt,finishedAt}`. 관리 revision은 결과 검토 확인에 사용하며 원문 결과는 불변이다.
 
 목록은 본문을 넣지 않는다. `FileInfo`는 기존 계약과 같다. 원본 확인은 기존 `GET /api/files/{id}`다.
 

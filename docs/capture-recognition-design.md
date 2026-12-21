@@ -54,7 +54,7 @@ PDF/DOCX 내용 추출과 같은 `content_extraction` 작업 개념을 쓴다. �
 | 실행 | claim lease + fencing token. 만료·재시작 후 이전 실행의 늦은 완료는 저장하지 않음 |
 | 경계 | 예약·claim·완료 저장은 짧은 DB 트랜잭션. 파일 읽기·OCR·외부 호출은 트랜잭션 밖 |
 
-예약 시 고정할 값: `ownerId`, `applicationId`, `captureId`, `fileId`, 파일 checksum/크기/형식, 예약 당시 `preparation_revision`.  
+예약 시 고정할 값: `ownerId`, `applicationId`, `captureId`, `fileId`, 파일 checksum/크기/형식, 예약 당시 `preparation_revision`.
 1차는 **작업당 캡처 1개**를 권고한다. 여러 캡처를 한 작업에 넣으면 순서·부분 실패·숨김·재시도 집합을 함께 고정해야 해서 초기 복잡도가 커진다. 여러 캡처 결과는 화면에서 작업을 골라 초안에 명시적으로 합친다. 자동 중복 제거는 하지 않는다.
 
 준비 기준 revision은 작업 이력·화면 안내용으로만 고정한다. 작업 완료가 현재 문항을 바꾸지 않으므로, 완료 저장에 현재 revision 일치를 요구하지 않는다. 초안 반영과 `PUT`은 적용 시점의 현재 revision을 사용한다.
@@ -110,7 +110,7 @@ PDF/DOCX 내용 추출과 같은 `content_extraction` 작업 개념을 쓴다. �
 }
 ```
 
-`CandidateView={candidateId,prompt,limitValue,limitUnit,spacePolicy,confirmed:false}`.  
+`CandidateView={candidateId,prompt,limitValue,limitUnit,spacePolicy,confirmed:false}`.
 목록 요약은 `rawText`/`candidates`를 빼 응답을 제한한다.
 
 요청 JSON은 작게 유지한다(제안 8KiB). 상세 응답은 준비와 같이 1MiB 이하. `rawText` 상한 제안 100000자, 후보 최대 30개, 후보 문구는 저장 규칙과 같이 정규화 후 1~5000자. 한도를 넘긴 출력은 성공으로 저장하지 않고 `FAILED`/`EXTRACTION_OUTPUT_INVALID`.

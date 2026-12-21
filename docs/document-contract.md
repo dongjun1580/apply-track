@@ -1,5 +1,7 @@
 # 파일·기본 문서·실제 제출본 계약 (F07/F08)
 
+후속 문서 내용 읽기는 [문서 추출·캡처 판독 통합 설계](content-extraction-plan.md)에서 검토했다. 현재는 설계만이며 파서·작업 API·DDL은 미구현이다. 아래 파일 보관·버전·실제 제출본의 구현 계약과 구별한다.
+
 V11의 [확정·제출본 확장 계약](letter-confirmation-contract.md)은 아래 파일형 제출 계약에 letterVersionId 출처와 nullable 파일형 응답을 추가한다. 현재 제출 출처는 documentVersionId/fileId/letterVersionId 중 정확히 하나이며, 확정 자기소개서 연결에 관해서는 확장 계약을 우선한다.
 
 2026-12-20. 사용자 확정: PDF·DOCX, 파일당10MB(10MiB, 10,485,760바이트). 로컬 비공개 Docker 볼륨에 보관한다. 기본 목록 제거는 숨김이며 과거 버전/제출본을 삭제하지 않는다. 자동 만료·영구 삭제·백업·문서 내용 파싱·AI 분석은 이번 범위가 아니다.
