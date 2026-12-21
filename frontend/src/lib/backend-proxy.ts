@@ -12,6 +12,13 @@ import {
 import {
   isExtractionCreateRequest, isExtractionReviewRequest, parseExtractionJsonBody,
 } from "./document-extraction-request.ts";
+import {
+  isCanonicalCaptureExtractionListPath, isCanonicalCaptureExtractionPreviewPath,
+  isCaptureExtractionCreatePath, isCaptureExtractionJobPath,
+} from "./capture-extraction-query.ts";
+import {
+  isCaptureExtractionCreateRequest, parseCaptureExtractionJsonBody,
+} from "./capture-extraction-request.ts";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -90,6 +97,14 @@ function extractionPathAllowed(path: string, method: string): boolean {
   return false;
 }
 
+function captureExtractionPathAllowed(path: string, method: string): boolean {
+  if (isCanonicalCaptureExtractionListPath(path)) return method === "GET";
+  if (isCaptureExtractionCreatePath(path)) return method === "POST";
+  if (isCaptureExtractionJobPath(path)) return method === "GET";
+  if (isCanonicalCaptureExtractionPreviewPath(path)) return method === "GET";
+  return false;
+}
+
 function planningPathAllowed(path: string, method: string): boolean {
   if (isCanonicalScheduleListPath(path) || isCanonicalTaskListPath(path) || isCanonicalUpcomingPath(path)) {
     return method === "GET";
@@ -116,10 +131,12 @@ export async function proxyBackend(request: Request, path: string) {
   const progressPath = progressPathAllowed(path, request.method);
   const planningPath = planningPathAllowed(path, request.method);
   const extractionPath = extractionPathAllowed(path, request.method);
+  const captureExtractionPath = captureExtractionPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
   if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
-    && !preparationPath && !sourcePath && !letterPath && !progressPath && !planningPath && !extractionPath) {
+    && !preparationPath && !sourcePath && !letterPath && !progressPath && !planningPath && !extractionPath
+    && !captureExtractionPath) {
     return new Response(null, { status: 404 });
   }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
@@ -138,7 +155,8 @@ export async function proxyBackend(request: Request, path: string) {
       || preparationPath || sourcePath || progressPath || planningPath;
     const applicationPut = request.method === "PUT" && new RegExp(`^/api/applications/${uuid}$`).test(path);
     const requestLimit = letterPath ? 8388608
-      : (preparationPath || sourcePath || applicationPut || progressPath || planningPath || extractionPath) ? 1048576
+      : (preparationPath || sourcePath || applicationPut || progressPath || planningPath || extractionPath
+        || captureExtractionPath) ? 1048576
       : largePayload ? 262144 : 8192;
     if (request.method === "POST" || request.method === "PUT") {
       const reader = request.body?.getReader();
@@ -164,6 +182,12 @@ export async function proxyBackend(request: Request, path: string) {
           return Response.json({ code: "INVALID_EXTRACTION", detail: "추출 요청 내용을 확인해 주세요." }, { status: 400 });
         }
       }
+      if (captureExtractionPath) {
+        const parsedBody = parseCaptureExtractionJsonBody(body ?? "");
+        if (!isCaptureExtractionCreateRequest(parsedBody)) {
+          return Response.json({ code: "INVALID_EXTRACTION", detail: "캡처 읽기 요청 내용을 확인해 주세요." }, { status: 400 });
+        }
+      }
     }
     const upstream = await fetch(new URL(path, process.env.BACKEND_URL ?? "http://localhost:8080"), {
       method: request.method, headers, body, cache: "no-store", redirect: "manual",
@@ -184,7 +208,7 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (letterPath ? 8388608 : (largePayload || extractionPath) ? 1048576 : 262144)) throw new Error("response too large");
+          if (size > (letterPath ? 8388608 : (largePayload || extractionPath || captureExtractionPath) ? 1048576 : 262144)) throw new Error("response too large");
           chunks.push(value);
         }
       } finally { await reader.cancel(); }

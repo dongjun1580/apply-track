@@ -43,7 +43,7 @@ export type PreparationView = {
   applicationId: string;
   submissionStatus: SubmissionStatus;
   revision: number;
-  automaticExtractionAvailable: false;
+  automaticExtractionAvailable: boolean;
   captures: CaptureView[];
   questions: QuestionView[];
 };
@@ -124,7 +124,7 @@ export function isPreparationView(value: unknown, applicationId: string): value 
   if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
   const item = value as Record<string, unknown>;
   if (item.applicationId !== applicationId || !isUuid(item.applicationId) || !isSubmissionStatus(item.submissionStatus)
-    || !isNonNegativeInt(item.revision) || item.automaticExtractionAvailable !== false
+    || !isNonNegativeInt(item.revision) || typeof item.automaticExtractionAvailable !== "boolean"
     || !Array.isArray(item.captures) || !Array.isArray(item.questions)) {
     return false;
   }

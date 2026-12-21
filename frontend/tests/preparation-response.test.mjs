@@ -49,13 +49,14 @@ test("accepts image capture metadata and a closed readonly preparation view", ()
   assert.equal(captureDownloadPath(fileId), `/api/files/${fileId}`);
 });
 
-test("rejects document files, foreign parents, extraction claims, and invalid question enums", () => {
+test("rejects document files, foreign parents, non-boolean extraction flags, and invalid question enums", () => {
   assert.equal(isFileInfo(file), false);
   assert.equal(isPreparationFileInfo({ ...file, mediaType: "application/pdf" }), false);
   assert.equal(isPreparationFileInfo({ ...file, mediaType: "image/webp" }), false);
   assert.equal(isPreparationFileInfo({ ...file, size: 10485761 }), false);
   assert.equal(isPreparationView({ ...view, applicationId: otherApplicationId }, applicationId), false);
-  assert.equal(isPreparationView({ ...view, automaticExtractionAvailable: true }, applicationId), false);
+  assert.equal(isPreparationView({ ...view, automaticExtractionAvailable: true }, applicationId), true);
+  assert.equal(isPreparationView({ ...view, automaticExtractionAvailable: "true" }, applicationId), false);
   assert.equal(isPreparationView({ ...view, submissionStatus: "DRAFT" }, applicationId), false);
   assert.equal(isQuestionView({ ...question, prompt: "  지원 동기  " }), false);
   assert.equal(isQuestionView({ ...question, limitValue: null, limitUnit: "CHARACTERS" }), false);

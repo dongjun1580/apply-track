@@ -6,7 +6,16 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
-### F07 캡처 OCR 도입안 준비 완료 / 설치 전 확인 대기 (2026-12-21)
+### F07 캡처 OCR 첫 흐름 구현·검증 완료 (2026-12-21)
+
+- 사용자 “다음 진행해”로 기존 backend 내부 Tesseract5.5.6 kor+eng 설치·구현을 승인했다. 같은 구성의 승인을 다시 묻지 않는다. 현재 `feature/capture-ocr`, base=`design/capture-ocr-integration`, [초안 PR #18](https://github.com/dongjun1580/apply-track/pull/18). [실제 구현 계약](capture-ocr-contract.md)이 과거 도입안을 대체한다.
+- Cursor engine/API/parser/UI 네 범위를 별도 worktree로 구현하고 프로세스 종료 후속 리뷰, 실제 native 결합 테스트, 문서 담당을 추가했다. 루트가 SHA256 확보·이미지빌드·V15 수정/보존검증·생성자 주입·가용성 응답·개행/제어문자·UUID·종류별 지문·혼합 동시 quota를 검토·보완했다. 현재 CLI는 모두 종료했다.
+- 최종 백엔드 전체306건(실패/오류/스킵0)/bootJar, 프론트179건(실패/취소/스킵0)/lint/typecheck/build 통과. 실제 native 결합3건과 가짜 CLI 어댑터13건을 구분한다. 실제 CLI5.5.6/Leptonica1.86.0/kor+eng, 합성 한국어·영어 PNG/JPG 및 흐림·작은 글씨·다단/1200만화소의 오인식·한계를 확인했다. 독립 V14→V15 검토 문서 스냅샷 보존/XOR/요청유일/정확문서FK/캡처다른파일FK 거부 후 롤백했다. 실제 서비스 HTTP277조건과 readiness·홈HTML 검증을 통과했다. [최종 검증 기록](capture-ocr-validation.md)이 실제 결과 기준이다.
+- 생성자 주입, 종류별 요청 지문, 표시 제어문자/개행과 UUID 검증, 진행 중 가용성 조회, 타임아웃 뒤 최종 cleanup ACK 상태전환을 통합 검증에서 보완했다. 문서·캡처 동시 예약의 owner quota3과 worker lease를 검증했다. 과정의 실패는 최종 전체 회귀로 재검증했으며 기대값·자손 단언을 낮추지 않았다.
+- 재개: [통합 체크포인트](checkpoints/integration.md)를 먼저 확인한다. 다음 독립 작업은 제거한 캡처의 판독 이력 UI 진입점과 실제 캡처 UX 점검, AI 자기소개서 수정안 생성의 공급자/계약 검토다. AI/Gmail·Google/사람인 실제 연결은 설정/키·실제 연결 검증이 필요하다. 최종 JAR로 재기동 후 캡처HTTP22조건과 readiness/홈HTML을 다시 확인했고 모든 프로젝트 컨테이너를 중단했다. 업무17테이블0행, Flyway1~15 성공을 확인했으며 볼륨/worktree를 보존했다. main 병합·배포 없음.
+- 첫 흐름은 캡처 원문→미리보기→사용자 편집→로컬 미확인 문항→기존 PUT 저장/확인이다. 의미 후보 JSON·AI/Gmail은 미구현. 제거한 캡처 결과는 API로 보존하지만 현재 UI 재탐색 진입점은 없다. 실제 로그인 브라우저 조작·실제 사용자 캡처 정확도는 미검증이다.
+
+### F07 캡처 OCR 도입안 준비 완료 당시 기록 (2026-12-21, 아래 확인 대기는 해소됨)
 
 - 현재 브랜치 `design/capture-ocr-integration`, base=`feature/local-document-extraction`, [초안 PR #17](https://github.com/dongjun1580/apply-track/pull/17). [공통 도입안](capture-ocr-adoption-plan.md)이 이번 검토 기준이며 [실행 검토](ocr-runtime-review.md)·[연동 검토](ocr-flow-review.md)를 통합했다.
 - 추천은 기존 backend 컨테이너 안의 Tesseract5.5.6 CLI와 고정 tessdata_fast kor+eng다. 호스트 설치·새 서비스·JNI는 추천하지 않는다. API 사용료·캡처 외부 전송이 없는 로컬 처리지만 CPU/RAM은 사용한다. 소스/모델 커밋 메타데이터를 확인했으며 실제 아티팩트 SHA256·native 의존성 목록·호환성·인식률은 설치 후 검증 대상이다.

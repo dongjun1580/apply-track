@@ -36,4 +36,16 @@ public final class ExtractionFailure {
 
     public static class Unavailable extends RuntimeException {
     }
+
+    public static class LimitExceeded extends RuntimeException {
+    }
+
+    public static class MissingApplication extends RuntimeException {
+    }
+
+    public static class MissingCapture extends RuntimeException {
+    }
+
+    public static class Closed extends RuntimeException {
+    }
 }

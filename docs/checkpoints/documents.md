@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-21T07:31:05Z
-- Work item: F07/F08 로컬 PDF/DOCX 추출 통합 완료
-- Branch: feature/local-document-extraction
+- Updated (UTC): 2026-12-21T08:29:39Z
+- Work item: F07 캡처 OCR 구현 문서 통합 완료
+- Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: f647888
+- Existing commit before this checkpoint: d38d3fc
 
 ## Progress
 
-PDFBox3.0.8/POI6.0.1 로컬추출·정확버전/원본·지속작업/재시도·미리보기/검토 API·화면·V14 완료. 최종 feature/local-document-extraction 기준.
+V15 ERD/계약/개발환경/검증기록/구현대응/아키텍처/인수인계 최종 갱신. 설계안은 과거 기록으로 구분.
 
 ## Validation
 
-통합backend279/bootJar·frontend168/lint/typecheck/build·HTTP282/health 통과. 합성SDK파서9건·실제PG/파일원본/제출보존·독립V14보존제약. 실제 Google브라우저·OCR/AI·전체벤치마크 미검증.
+백엔드306/bootJar, 프론트179/lint/typecheck/build, HTTP277+health/HTML 및 V14→V15 보존/제약 결과 반영. 문서 상대링크 누락0·diff 검사 통과.
 
 ## Running commands / sessions
 
@@ -24,17 +24,23 @@ None
 
 ## Next action
 
-PNG/JPEG 캡처OCR 엔진 선택/새환경·외부전송 승인안부터 검토
+AI 수정안 생성 공급자/계약 및 제거한 캡처 이력 UI 요구사항을 다음 구현과 연결.
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/api-contract.md
+-  M docs/architecture.md
+-  M docs/capture-ocr-adoption-plan.md
+-  M docs/capture-ocr-contract.md
+-  M docs/capture-recognition-design.md
+-  M docs/checkpoints/capture-api.md
+-  M docs/checkpoints/capture-native.md
+-  M docs/checkpoints/capture-parser.md
+-  M docs/checkpoints/capture-ui.md
+-  M docs/checkpoints/documents.md
 -  M docs/checkpoints/integration.md
--  M docs/content-extraction-plan.md
+-  M docs/checkpoints/ocr-cleanup.md
 -  M docs/data-model.md
--  M docs/development.md
--  M docs/document-contract.md
--  M docs/document-extraction-design.md
 -  M docs/implementation-map.md
+-  M docs/ocr-engine-runtime.md
 -  M docs/project-context.md
+- ?? docs/capture-ocr-validation.md

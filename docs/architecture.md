@@ -1,5 +1,7 @@
 # 아키텍처 검토 초안
 
+2026-12-21 캡처 OCR 확장: 기존 `extraction`의 지속 큐·단일 worker·PostgreSQL을 재사용한다. 애플리케이션은 `CaptureOcrProvider`/`CaptureImageProbe` 출력 포트를 사용하고, 외부 프로세스·ImageIO·SQL은 어댑터 안에 둔다. 기존 backend 이미지 내부의 고정 Tesseract CLI만 호출하며 새 서비스·JNI·외부 OCR API는 추가하지 않는다. 캡처 전용 입력 포트/웹 응답으로 문서 API를 유지한다. 현재 구현·검증은 [캡처 OCR 계약](capture-ocr-contract.md)과 [최종 기록](capture-ocr-validation.md)을 따른다. 아래 미구현·설계 당시 설명보다 이 실제 결과와 [인수인계](project-context.md)를 우선한다.
+
 2026-12-21 목록 조회 확장: 지원 생성·상세·제출 확인은 기존 JPA 어댑터를 유지한다. 목록은 같은 영속성 어댑터에서 NamedParameterJdbcTemplate로 요약 컬럼만 선택하고, 소유자/휴지통·상태/마감 필터와 전역 정렬·페이지·개수를 DB에서 계산한다. 애플리케이션이 Clock 시각을 한 번 캡처해 한국 날짜와 함께 출력 포트에 전달한다. SQL은 어댑터 안의 허용 목록과 바인딩 변수만 사용하며 내부 계층은 JDBC에 의존하지 않는다. 새 스키마·DB·멀티모듈을 추가하지 않는다. 상세 규칙은 [목록 계약](application-list-contract.md)을 따른다.
 
 작성·갱신: 2026-12-19. 업무 경계는 검토안이며 공통 실행 기반 F00은 구현·검증했다. 버전·개발 실행은 [개발 실행](development.md), 실제 구현 범위는 [대응표](implementation-map.md)를 따른다. 업무 기능·운영 배포·성능 검증 전이다. 기준은 [서비스 흐름](service-flow.md)과 [데이터 관계](data-model.md)다.
