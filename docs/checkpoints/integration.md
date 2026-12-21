@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:52:13Z
-- Work item: F07/F08 로컬 문서 추출 구현
+- Updated (UTC): 2026-12-21T01:59:36Z
+- Work item: F07/F08 로컬 추출 통합 검사
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 2c23587
+- Existing commit before this checkpoint: ad7bc38
 
 ## Progress
 
-사용자 다음진행으로 PDFBox3.0.8/POI6.0.1 도입·첫 구현 승인. 공통parser포트·구현계약·V14 작성, API/parser/UI worktree 생성.
+실제PDFBox/POI parser 및 지속작업 API 통합. 파서컴파일 종료0, 불필요한ZIP중복검사/미사용record 제거·목록원문projection제거·SDK원문로그차단. UI오류코드/늦은검토메타데이터/불필요헬퍼 후속검토 위임.
 
 ## Validation
 
-계약·코드/DDL 정적검토. 새의존성 실제설치/호환·제품검사는 대기.
+의존성해석/파서 compileJava 종료0. V13→V14 독립 기존이력·정확파일FK·retryFK·동시작업·상태/claim검사 통과. backend 전체 test/bootJar 실행중. frontend/runtime 대기.
 
 ## Running commands / sessions
 
-Cursor extraction API/parser/UI 실행예정
+backend57801, Cursor UI후속16098
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-Cursor3담당 병렬 결과 검토·통합, 의존성/파서/PG/결합·runtime 검사
+backend결과 수집 및 UI후속통합·frontend/runtime검사
 
 ## Changes before this checkpoint write
 
