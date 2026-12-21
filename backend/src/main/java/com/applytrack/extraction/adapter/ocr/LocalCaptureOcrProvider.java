@@ -379,14 +379,16 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
         stderrDrain = stderrThread;
         long deadlineNanos = System.nanoTime() + OcrLimits.TERMINATION_GRACE.toNanos();
         try {
-            closeProcessStreams(process != null ? process : liveProcess);
-            interruptQuietly(stdoutThread);
-            interruptQuietly(stderrThread);
             if (anyKnownAlive()) {
                 cleanupUntil(deadlineNanos);
             }
-            joinUntil(stdoutThread, deadlineNanos);
-            joinUntil(stderrThread, deadlineNanos);
+            // Terminate before closing pipes: a reader can hold the pipe monitor while blocked.
+            closeProcessStreams(process != null ? process : liveProcess);
+            interruptQuietly(stdoutThread);
+            interruptQuietly(stderrThread);
+            long drainDeadline = System.nanoTime() + OcrLimits.TERMINATION_GRACE.toNanos();
+            joinUntil(stdoutThread, drainDeadline);
+            joinUntil(stderrThread, drainDeadline);
         } catch (RuntimeException ignored) {
             rememberDescendants(liveProcess);
         }
