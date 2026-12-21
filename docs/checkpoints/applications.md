@@ -1,18 +1,18 @@
 # Checkpoint: applications
 
-- Updated (UTC): 2026-12-21T00:46:16Z
-- Work item: F02 수동 전형·전체 결과 통합 완료
-- Branch: feature/manual-application-progress
+- Updated (UTC): 2026-12-21T01:20:57Z
+- Work item: F02 일정·할 일 통합 완료
+- Branch: feature/manual-schedules-tasks
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d05c372
+- Existing commit before this checkpoint: d707f72
 
 ## Progress
 
-progress 모듈·V12·화면/BFF 구현, 단계/전체/제출 상태 독립 및 휴지통 복구 보존 검증. 최종 통합 기준 feature/manual-application-progress.
+planning모듈/V13/BFF/planning화면·upcoming5 완료. 완료/결과 독립·부모stamp불변·전형숨김유지·휴지통 복구 후 제출파일/일정/할 일 보존. 최종기준 feature/manual-schedules-tasks.
 
 ## Validation
 
-통합 backend236건/bootJar·frontend 전체 tests/lint/typecheck/build·HTTP189조건/health 통과. V12 기존 데이터 보존 및14테이블 fixture0. 브라우저 실제 조작 미검증.
+통합 backend250건/bootJar, frontend153건/lint/typecheck/build, HTTP249조건/health 통과. 독립 V12→V13 보존/제약 및16테이블 fixture0. 실제 로그인 브라우저 미검증.
 
 ## Running commands / sessions
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-전형별 일정·할 일 직접 관리 계약부터 재개
+docs/project-context.md 최신절에서 내용 추출/캡처 판독 설계 재개
 
 ## Changes before this checkpoint write
 
@@ -35,3 +35,4 @@ None
 -  M docs/development.md
 -  M docs/implementation-map.md
 -  M docs/project-context.md
+-  M docs/service-flow.md
