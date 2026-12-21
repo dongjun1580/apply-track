@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·전형 테이블이 구현됐다고 해석하지 않는다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·일정·할 일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
 
 ## 1. 중심 구조
 
@@ -128,7 +128,7 @@ erDiagram
 
 구현안: 휴지통의 지원 건은 일반 목록·일정·새 감지 연결/승인 대상에서 제외하고 복원 시 기존 제출 상태를 유지한다. 영구 삭제는 지원에 종속된 참조를 정리하되, 다른 지원에서도 쓰는 기본 문서·파일을 함께 삭제하지 않는다. 물리 파일은 모든 참조 해제를 확인한 뒤 정리한다. 파일 저장소 정리는 DB 트랜잭션과 구분하여 실패 시 재시도한다.
 
-영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다. 이번 F02 수정·휴지통·복구는 기존 `trashed_at`으로 행을 유지한 채 일반 목록에서 제외하고 복구하며, 영구 삭제·자동 비우기는 포함하지 않는다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다.
+영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다. 이번 F02 수정·휴지통·복구는 기존 `trashed_at`으로 행을 유지한 채 일반 목록에서 제외하고 복구하며, 영구 삭제·자동 비우기는 포함하지 않는다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 전형 행은 지원 휴지통 이동 시 유지하고, 휴지통 지원의 전형 API는 404이며 복구하면 같은 전형이 다시 보인다. 전형 제거는 물리 삭제가 아니라 숨김이다. 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다.
 
 ## 6. 작업 연결과 검증 범위
 
@@ -137,7 +137,7 @@ erDiagram
 | F01/F06 | 지원·공고 정보 | 추출 확인 후 저장·재조회, URL 중복 별도 지원 허용 |
 | F07 | 문항·기본 문서 버전·선택 관계·답변 버전 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지 |
 | F08 | 실제 제출 서류·불변 버전 | 기본 파일 교체/목록 삭제 후에도 제출한 정확한 내용 열람 |
-| F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책 |
+| F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책. 전형·전체 결과의 V12 물리 구현은 15절이며 실행 검증을 통과했다. 일정·할 일은 후속 |
 | F03/F04 | 계정·수집 실행·메시지·감지 | 자동 수집, 재연결·중복·부분 실패, 승인 중복 방지와 원자적 반영 |
 | F05 | 전체 흐름 | 실제 UI·API·DB·파일·Gmail 경로 통합 확인 |
 
@@ -177,7 +177,7 @@ erDiagram
 
 ## 8. 계정·지원 등록의 실제 물리 구현 (2026-12-20)
 
-전체 목표 ERD 중 `OWNER`는 `app_user`, `APPLICATION`의 현재 공고/제출 관리값은 `job_application`으로 구현했다. 사용자와 외부 로그인 식별자는 의미·수명이 달라 `external_identity`로 분리했다. 이메일 변경으로 소유자가 달라지지 않으며 Gmail 연결을 로그인 계정과 혼동하지 않는다. 기존 업무 테이블은 없었으므로 중복 저장소를 새로 만든 변경은 아니다. 문서·전형·메일 테이블은 후속이다. 제출 당시 공고 보존은 아래9절의 V4로 구현했다.
+전체 목표 ERD 중 `OWNER`는 `app_user`, `APPLICATION`의 현재 공고/제출 관리값은 `job_application`으로 구현했다. 사용자와 외부 로그인 식별자는 의미·수명이 달라 `external_identity`로 분리했다. 이메일 변경으로 소유자가 달라지지 않으며 Gmail 연결을 로그인 계정과 혼동하지 않는다. 기존 업무 테이블은 없었으므로 중복 저장소를 새로 만든 변경은 아니다. 문서 테이블은 이후 절에서 구현했다. 전형은 V12·15절의 `application_stage`로 구현하고 실행 검증했다. 메일·일정·할 일 테이블은 후속이다. 제출 당시 공고 보존은 아래9절의 V4로 구현했다.
 
 ```mermaid
 erDiagram
@@ -189,7 +189,7 @@ erDiagram
 |---|---|
 | `app_user` | UUID PK, 생성 시각. 서비스 내부 소유자 |
 | `external_identity` | `(provider, subject)` PK, `user_id` FK. 현재 Google만 허용, subject 비어 있으면 거부. 이메일/토큰 저장 안 함 |
-| `job_application` | 서버 UUID PK, `owner_id` FK, `(owner_id, request_id)` 유일. 회사/모집명 필수 및 길이 제한, 마감 값 조합 CHECK, 준비 중/제출 상태와 지원일 조합 CHECK, revision 0 이상, nullable `trashed_at`. URL 유일성 없음. 수정·휴지통·복구는 14절에서 이 컬럼을 재사용한다 |
+| `job_application` | 서버 UUID PK, `owner_id` FK, `(owner_id, request_id)` 유일. 회사/모집명 필수 및 길이 제한, 마감 값 조합 CHECK, 준비 중/제출 상태와 지원일 조합 CHECK, revision 0 이상, nullable `trashed_at`. URL 유일성 없음. 수정·휴지통·복구는 14절에서 이 컬럼을 재사용한다. 전체 결과 `overall_status`/`overall_revision`/`overall_updated_at`은 V12·15절에서 확장한다 |
 
 - `V1`은 계정/외부 식별자, `V2`는 지원 건과 소유자별 목록 인덱스, `V3`는 불변 등록 fingerprint를 추가한다. [마이그레이션](../backend/src/main/resources/db/migration/V1__create_user_identity.sql)과 `applications/adapter/persistence/ApplicationEntity.java`가 실제 타입/매핑 기준이다. Flyway가 적용하고 Hibernate는 `ddl-auto=validate`로 대조한다. 기존 적용본을 수정하지 않는다.
 - 등록 fingerprint는 길이를 구분한 UTF-8 정규화 입력의 표준 SHA-256 결과다. 다른 내용에 같은 요청 키가 재사용되는지 비교하기 위한 메타데이터이며 사용자 원문을 대체하는 저장소가 아니다. 이후 현재 공고 값이 바뀌어도 원래 등록 요청 비교 기준은 바뀌지 않는다. V3 이전 개발 행은 원본 입력을 복원할 수 없어 NULL을 유지하고 해당 키의 자동 재시도는409로 거부한다. 새 등록은 항상 값을 기록한다.
@@ -313,3 +313,25 @@ erDiagram
 | `request_id`·등록 fingerprint·`created_at` | 수정 후에도 원래 등록 입력 비교 기준으로 유지 |
 
 수정은 현재 공고·메모와 `revision`/`updated_at`만 바꾸고, 준비 revision·문서/문항/초안/확정본 입력·제출본 참조·파일 바이트는 그대로 둔다. 휴지통 이동은 행을 삭제하지 않고 `trashed_at`/`updated_at`/`revision`만 갱신한다. 복구는 `trashed_at`을 NULL로 되돌리고 기존 제출 상태와 참조를 유지한다. 휴지통 목록은 소유자의 `trashed_at IS NOT NULL`만 요약 projection한다. 일반 목록/상세/자식 API는 계속 `trashed_at IS NULL`을 검사한다. 영구 삭제·휴지통 자동 비우기·공유 파일 연쇄 삭제는 추가하지 않으며 FK는 기본 RESTRICT를 유지한다.
+
+## 15. 전형 단계와 전체 결과의 물리 구현 (F02, 2026-12-21)
+
+[전형 단계·결과 직접 기록 계약](application-progress-contract.md)에 제출 상태·개별 전형 결과·전체 최종 상태의 독립 규칙을 연결했다. V12는 기존 `job_application`을 확장하고 신규 `application_stage`를 추가한다. 기존 V1~V11 마이그레이션과 지원·서류·초안 데이터는 유지한다. 백엔드·프론트 통합 검증과 독립 스키마의 V12 기본값·FK/CHECK·기존 V11 보존 검증을 통과했다.
+
+```mermaid
+erDiagram
+    job_application ||--o{ application_stage : includes
+```
+
+| 실제 변경 | 이유와 제약 |
+|---|---|
+| `job_application.overall_status` | `IN_PROGRESS`/`FINAL_PASSED`/`FINAL_FAILED`/`WITHDRAWN`. 기본값 `IN_PROGRESS`. 제출 상태·전형 결과와 독립. 기존 행의 실제 결과를 추정해 채우지 않음 |
+| `job_application.overall_revision` | 전체 상태 변경의 독립 충돌 검사. 기본값 0, 0 이상 CHECK. 지원 제출 revision·준비 revision과 수명을 나눔 |
+| `job_application.overall_updated_at` | 전체 상태를 실제로 바꾼 시각. 최초·미변경은 NULL |
+| `application_stage` | 지원별 반복 전형. UUID PK, `(application_id, owner_id)` 복합 FK. 같은 면접 단계도 별도 ID. 향후 일정·메일 참조를 위해 독립 행으로 둠 |
+
+개별 전형은 반복·독립 ID·개별 revision과 향후 일정·메일 참조가 필요하므로 `job_application`의 고정 개수 컬럼이나 JSON에 합치지 않았다. 전체 결과는 지원 1:1 관리값이므로 기존 지원 행을 확장한다. 화면·API 추가만으로 테이블을 늘린 변경이 아니다.
+
+`application_stage`는 `kind` `RECEIPT`/`DOCUMENT`/`TEST`/`INTERVIEW`/`OTHER`, `title` 길이 1 이상 VARCHAR(200), `result` `UNKNOWN`/`PASSED`/`FAILED`, 양의 `position`, `revision` 0 이상, `request_id`, 불변 `creation_fingerprint`(소문자 hex 64자), `created_at`/`updated_at`/`hidden_at`을 둔다. `(application_id, request_id)`와 `(application_id, position)`은 숨김 포함 유일이고, `(id, application_id, owner_id)`도 유일이다. 활성 목록은 `hidden_at IS NULL`인 행을 `position`/`id` 순으로 조회하는 부분 인덱스를 사용한다. 같은 단계 반복은 허용하며 종류 유일성은 두지 않는다. 참조 중 물리 삭제 API는 추가하지 않았고 FK는 기본 RESTRICT다.
+
+전체 상태 PUT은 `overall_revision`/`overall_updated_at`만, 전형 수정은 해당 전형의 `kind`/`title`/`result`/`revision`/`updated_at`만, 숨김은 `hidden_at`/`updated_at`/`revision`만 갱신한다. 지원 제출 revision·준비 revision·제출 상태·당시 공고·서류·초안·확정본은 유지한다. 숨긴 전형의 같은 등록 키 재시도는 현재 숨김 결과를 반환할 뿐 행을 다시 살리지 않는다. 휴지통 지원의 전형 행은 유지하고 일반 전형 API는 404다.

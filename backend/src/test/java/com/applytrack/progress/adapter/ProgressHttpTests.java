@@ -1,0 +1,258 @@
+package com.applytrack.progress.adapter;
+
+import com.applytrack.auth.adapter.web.LinkedOidcUser;
+import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+class ProgressHttpTests {
+    @Autowired WebApplicationContext context;
+    @Autowired LinkExternalIdentity identities;
+    @Autowired JdbcTemplate jdbc;
+    private MockMvc mvc;
+    private final List<UUID> testUsers = new ArrayList<>();
+
+    @BeforeEach
+    void prepare() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @AfterEach
+    void cleanup() {
+        for (UUID owner : testUsers) {
+            jdbc.update("delete from application_stage where owner_id=?", owner);
+            jdbc.update("delete from job_application where owner_id=?", owner);
+            jdbc.update("delete from external_identity where user_id=?", owner);
+            jdbc.update("delete from app_user where id=?", owner);
+        }
+    }
+
+    @Test
+    void progressAndStagesFollowOwnerContractWithCsrfHeaderOnDelete() throws Exception {
+        var user = linkedUser();
+        UUID owner = testUsers.getLast();
+        UUID application = submittedApplication(owner);
+
+        mvc.perform(get("/api/applications/" + application + "/progress"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/applications/" + application + "/progress").with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationId").value(application.toString()))
+                .andExpect(jsonPath("$.submissionStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.overallStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.updatedAt").value(org.hamcrest.Matchers.nullValue()));
+
+        mvc.perform(put("/api/applications/" + application + "/progress")
+                        .with(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"overallStatus\":\"FINAL_PASSED\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put("/api/applications/" + application + "/progress")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"overallStatus\":\"FINAL_PASSED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overallStatus").value("FINAL_PASSED"))
+                .andExpect(jsonPath("$.revision").value(1));
+
+        var created = mvc.perform(post("/api/applications/" + application + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"INTERVIEW","title":"  1차 면접  ","result":"UNKNOWN"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("1차 면접"))
+                .andExpect(jsonPath("$.position").value(1))
+                .andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.hiddenAt").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn();
+        String stageId = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/applications/" + application + "/stages").with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(stageId));
+
+        mvc.perform(put("/api/applications/" + application + "/stages/" + stageId)
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"kind\":\"INTERVIEW\",\"title\":\"1차 면접\",\"result\":\"PASSED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("PASSED"))
+                .andExpect(jsonPath("$.revision").value(1));
+
+        mvc.perform(delete("/api/applications/" + application + "/stages/" + stageId + "?revision=1")
+                        .with(user).with(csrf().asHeader()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/applications/" + application + "/stages").with(user))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(delete("/api/applications/" + application + "/stages/" + stageId + "?revision=0")
+                        .with(user).with(csrf().asHeader()))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/api/applications/" + application + "/stages/" + stageId)
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"kind\":\"INTERVIEW\",\"title\":\"1차 면접\",\"result\":\"FAILED\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("STAGE_NOT_FOUND"));
+        mvc.perform(get("/api/applications/" + application + "/progress").with(user))
+                .andExpect(jsonPath("$.overallStatus").value("FINAL_PASSED"));
+    }
+
+    @Test
+    void preparingReadsInvalidInputsOwnershipAndReplayCodesFollowContract() throws Exception {
+        var user = linkedUser();
+        var other = linkedUser();
+        UUID owner = testUsers.getFirst();
+        UUID preparing = preparingApplication(owner);
+        UUID submitted = submittedApplication(owner);
+        UUID request = UUID.randomUUID();
+
+        mvc.perform(get("/api/applications/" + preparing + "/progress").with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionStatus").value("PREPARING"));
+        mvc.perform(post("/api/applications/" + preparing + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"TEST","title":"시험","result":"UNKNOWN"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPLICATION_NOT_SUBMITTED"));
+
+        mvc.perform(put("/api/applications/" + submitted + "/progress")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"overallStatus\":\"final_passed\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PROGRESS"));
+        mvc.perform(post("/api/applications/" + submitted + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"interview","title":"면접","result":"UNKNOWN"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_STAGE"));
+        mvc.perform(get("/api/applications/" + submitted + "/stages?page=-1").with(user))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_STAGE"));
+        mvc.perform(get("/api/applications/" + submitted + "/stages?sort=NEWEST").with(user))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_STAGE"));
+
+        var created = mvc.perform(post("/api/applications/" + submitted + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"TEST","title":"시험","result":"UNKNOWN"}
+                                """.formatted(request)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String stageId = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/applications/" + submitted + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"TEST","title":"시험","result":"UNKNOWN"}
+                                """.formatted(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(stageId));
+        mvc.perform(post("/api/applications/" + submitted + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"TEST","title":"다른 시험","result":"UNKNOWN"}
+                                """.formatted(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+
+        mvc.perform(get("/api/applications/" + submitted + "/progress").with(other))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
+        mvc.perform(delete("/api/applications/" + submitted + "/stages/" + stageId + "?revision=0").with(user))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/applications/" + submitted + "/stages/" + stageId)
+                        .with(user).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_STAGE"));
+
+        jdbc.update("update job_application set trashed_at=current_timestamp where id=?", submitted);
+        mvc.perform(get("/api/applications/" + submitted + "/progress").with(user))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
+        mvc.perform(post("/api/applications/" + submitted + "/stages")
+                        .with(user).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"TEST","title":"시험","result":"UNKNOWN"}
+                                """.formatted(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
+    }
+
+    private RequestPostProcessor linkedUser() {
+        String subject = "progress-http-" + UUID.randomUUID();
+        UUID id = identities.link("google", subject);
+        testUsers.add(id);
+        var token = new OidcIdToken("synthetic-test-token", Instant.now(), Instant.now().plusSeconds(60),
+                Map.of("sub", subject, "name", "Test User"));
+        var verified = new DefaultOidcUser(List.of(), token);
+        var user = new LinkedOidcUser(id, verified);
+        return SecurityMockMvcRequestPostProcessors.authentication(
+                new OAuth2AuthenticationToken(user, user.getAuthorities(), "google"));
+    }
+
+    private UUID preparingApplication(UUID owner) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into job_application(id, owner_id, request_id, company_name, posting_title, deadline_kind, submission_status)
+                values (?, ?, ?, 'Example', 'Backend', 'UNKNOWN', 'PREPARING')
+                """, id, owner, UUID.randomUUID());
+        return id;
+    }
+
+    private UUID submittedApplication(UUID owner) {
+        UUID id = preparingApplication(owner);
+        jdbc.update("""
+                update job_application
+                set submission_status='SUBMITTED', submitted_on=current_date,
+                    submitted_company_name=company_name, submitted_posting_title=posting_title, revision=revision+1
+                where id=?
+                """, id);
+        return id;
+    }
+}

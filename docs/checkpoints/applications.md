@@ -1,18 +1,18 @@
 # Checkpoint: applications
 
-- Updated (UTC): 2026-12-20T20:52:04Z
-- Work item: F02 지원 수정·휴지통·복구 통합 완료
-- Branch: feature/application-edit-trash
+- Updated (UTC): 2026-12-21T00:46:16Z
+- Work item: F02 수동 전형·전체 결과 통합 완료
+- Branch: feature/manual-application-progress
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: cff4c1a
+- Existing commit before this checkpoint: d05c372
 
 ## Progress
 
-원래 등록 지문/제출 당시 공고/문항·초안·확정본·파일·제출참조를 유지하는 현재 공고 수정과 soft trash/restore를 구현했다. 기존행잠금/revision/trashed_at 재사용, 스키마변경없음. 최종기준 feature/application-edit-trash.
+progress 모듈·V12·화면/BFF 구현, 단계/전체/제출 상태 독립 및 휴지통 복구 보존 검증. 최종 통합 기준 feature/manual-application-progress.
 
 ## Validation
 
-통합 backend221/frontend112 및 관련11재검사/build/HTTP157조건 통과. 실제 PG 동시성·소유권·복구·이력보존 확인. 최초 DELETE CSRF테스트와 타입오류 보완내역은 인수인계참조. 서비스중단·볼륨보존.
+통합 backend236건/bootJar·frontend 전체 tests/lint/typecheck/build·HTTP189조건/health 통과. V12 기존 데이터 보존 및14테이블 fixture0. 브라우저 실제 조작 미검증.
 
 ## Running commands / sessions
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-전형 단계와 결과 직접 기록을 기존 ERD와 대조 후 구현. 영구삭제/정정은 후속.
+전형별 일정·할 일 직접 관리 계약부터 재개
 
 ## Changes before this checkpoint write
 

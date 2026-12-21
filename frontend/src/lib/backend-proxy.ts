@@ -1,5 +1,6 @@
 import "server-only";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
+import { isCanonicalStageListPath } from "./application-progress-query.ts";
 import { isAsciiLongRevision, isCanonicalTrashListPath } from "./application-trash-query.ts";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
@@ -60,6 +61,16 @@ function letterPathAllowed(path: string, method: string): boolean {
   return false;
 }
 
+function progressPathAllowed(path: string, method: string): boolean {
+  if (new RegExp(`^/api/applications/${uuid}/progress$`).test(path)) return method === "GET" || method === "PUT";
+  if (new RegExp(`^/api/applications/${uuid}/stages$`).test(path)) return method === "POST";
+  if (isCanonicalStageListPath(path)) return method === "GET";
+  if (new RegExp(`^/api/applications/${uuid}/stages/${uuid}$`).test(path)) return method === "PUT";
+  const stageDelete = path.match(new RegExp(`^/api/applications/${uuid}/stages/${uuid}\\?revision=(\\d+)$`));
+  if (stageDelete) return method === "DELETE" && isAsciiLongRevision(stageDelete[1]);
+  return false;
+}
+
 export async function proxyBackend(request: Request, path: string) {
   const applicationPath = applicationPathAllowed(path, request.method);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
@@ -68,10 +79,11 @@ export async function proxyBackend(request: Request, path: string) {
   const preparationPath = preparationPathAllowed(path, request.method);
   const sourcePath = sourcePathAllowed(path, request.method);
   const letterPath = letterPathAllowed(path, request.method);
+  const progressPath = progressPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
   if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
-    && !preparationPath && !sourcePath && !letterPath) {
+    && !preparationPath && !sourcePath && !letterPath && !progressPath) {
     return new Response(null, { status: 404 });
   }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
@@ -87,10 +99,10 @@ export async function proxyBackend(request: Request, path: string) {
     }
     let body: string | undefined;
     const largePayload = applicationPath || submissionPath || documentPath || submittedDocumentsPath
-      || preparationPath || sourcePath;
+      || preparationPath || sourcePath || progressPath;
     const applicationPut = request.method === "PUT" && new RegExp(`^/api/applications/${uuid}$`).test(path);
     const requestLimit = letterPath ? 8388608
-      : (preparationPath || sourcePath || applicationPut) ? 1048576
+      : (preparationPath || sourcePath || applicationPut || progressPath) ? 1048576
       : largePayload ? 262144 : 8192;
     if (request.method === "POST" || request.method === "PUT") {
       const reader = request.body?.getReader();
