@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-20T20:52:03Z
-- Work item: F02 수정·휴지통·복구 완료
-- Branch: feature/application-edit-trash
+- Updated (UTC): 2026-12-21T00:34:06Z
+- Work item: F02 전형 단계·결과 직접 기록
+- Branch: feature/manual-application-progress
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: cff4c1a
+- Existing commit before this checkpoint: db63442
 
 ## Progress
 
-Cursor 병렬 구현/문서 초안 및 Grok UI 후속 리뷰를 검토·통합했다. 현재 정보 수정·확인 후 휴지통 이동·요약 목록/복구와 이력 보존을 연결했다. 최초 HTTP테스트와 lint/typecheck 실패는 보완 후 실제 종료0으로 검증했다.
+목표 ERD의 STAGE와 APPLICATION전체결과를 대조했다. 독립revision/전형반복/소유자/휴지통/재시도와 전체결과를 분리한 공통계약 및 V12 저장. Cursor3담당 API·Grok UI·문서 초안 병렬 위임.
 
 ## Validation
 
-backend221 실패/오류/스킵0 및 bootJar; frontend112 및 보완 관련11건 재검사/lint/typecheck/build; HTTP157조건/health/HTML 통과. 실제 PG 수정→휴지통→자식404→복구 후 snapshot/확정본/제출참조/PDF바이트 유지. DB V1~V11 success·13테이블0. 실제 Google/사람인/로그인브라우저 미검증. 모든CLI/검사종료, compose중단·볼륨보존.
+새 구현/마이그레이션 미검증. 이전 기준 backend221/frontend112/HTTP157. 새전형/전체상태 변경은 실제지원완료 후, 읽기는 준비중도 허용.
 
 ## Running commands / sessions
 
-None
+Cursor7370(API),63393(UI),47894(문서)
 
 ## Blockers
 
@@ -24,13 +24,8 @@ None
 
 ## Next action
 
-초안PR 검토. 다음 키 없는 기능은 전형 단계·결과 직접 기록 계약/구현. 실제 키 준비 시 로그인/사람인·AI연결검증.
+V11기존데이터 보존과 전형/전체결과 독립·휴지통복구 결합 테스트, 결과검토/통합/실행검증.
 
 ## Changes before this checkpoint write
 
--  M README.md
--  M docs/api-contract.md
--  M docs/data-model.md
--  M docs/development.md
--  M docs/implementation-map.md
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
