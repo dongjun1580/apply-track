@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따르며, 백엔드·프론트 병렬 구현과 실행 검증은 대기 중이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -24,8 +24,14 @@
 | `DELETE /api/applications/{id}?revision=N` | ASCII 정수 `revision` 키 1개 | 204, 휴지통 이동 | 잘못된 쿼리, 미인증, 미존재/타인, 활성 지원의 revision 충돌 |
 | `POST /api/applications/{id}/restore` | `{revision}` | 200, 기존 `ApplicationView` | 잘못된 입력, 미인증, 미존재/타인, revision 충돌 |
 | `GET /api/applications/trash` | `page`/`size`만. 상세는 수정·휴지통 계약 | 200, 휴지통 요약과 페이지 정보 | 잘못된 페이지/크기, 미인증 |
+| `GET /api/applications/{id}/progress` | 서버 발급 지원 ID. 상세는 [전형 단계·결과 직접 기록 계약](application-progress-contract.md) | 200, `ProgressView` | 미인증, 미존재/타인/휴지통 대상 |
+| `PUT /api/applications/{id}/progress` | `{revision,overallStatus}`. `revision`은 `overall_revision` | 200, `ProgressView` | 잘못된 입력, 미인증, 미존재/타인/휴지통, 준비 중, revision 충돌 |
+| `GET /api/applications/{id}/stages` | `page`/`size`만. 활성 전형만 `position` ASC/`id` ASC | 200, `Page<StageView>` | 잘못된 페이지/크기, 미인증, 미존재/타인/휴지통 |
+| `POST /api/applications/{id}/stages` | `{requestId,kind,title,result}` | 201, `StageView` | 잘못된 입력, 미인증, 미존재/타인/휴지통, 준비 중, 요청 키 충돌 |
+| `PUT /api/applications/{id}/stages/{stageId}` | `{revision,kind,title,result}`. `revision`은 전형 revision | 200, `StageView` | 잘못된 입력, 미인증, 미존재/타인/다른 지원/숨긴 전형, 준비 중, revision 충돌 |
+| `DELETE /api/applications/{id}/stages/{stageId}?revision=N` | ASCII 정수 `revision` 키 1개 | 204, 숨김 | 잘못된 쿼리, 미인증, 미존재/타인/다른 지원, 준비 중, revision 충돌 |
 
-위 표의 수정·휴지통·복구 네 경로는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다.
+위 표의 수정·휴지통·복구 네 경로는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형·전체 결과 경로는 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트 병렬 구현과 실행 검증은 대기 중이다.
 
 ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내부 소유자는 UUID이며 외부 로그인 식별자를 직접 소유자로 쓰지 않는다. 물리 PK/FK와 신뢰된 계정 매핑을 구현했고 목록·상세의 소유 범위와 휴지통 제외를 서버에서 검사한다.
 
@@ -114,7 +120,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
-3. 실제 제출 확인은 아래 계약으로 구현했다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 제출일 정정·영구 삭제·휴지통 자동 비우기는 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 수정·휴지통 API 검증까지 대신하지 않는다.
+3. 실제 제출 확인은 아래 계약으로 구현했다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트 병렬 구현과 실행 검증은 대기 중이다. 제출일 정정·영구 삭제·휴지통 자동 비우기·일정·할 일은 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 수정·휴지통·전형 API 검증까지 대신하지 않는다.
 4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
@@ -183,3 +189,15 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 현재 공고·메모만 바꾸고 제출 상태·제출일·제출 당시 공고, 준비 revision, 문서/문항/초안/확정본/제출본 참조는 유지한다. 저장된 정규화 내용과 같으면 오래된 revision이어도 현재 view를 변경 없이 반환한다. 실제 변경은 정확한 revision이 필요하고 지원 revision과 `updatedAt`만 갱신한다. 휴지통 이동은 행을 지우지 않고 `trashedAt`/`updatedAt`/revision만 갱신한다. 이미 휴지통이면 유효한 오래된 revision에도 204이며 시각/revision은 그대로다. 복구는 `trashedAt`을 비우고 정상 목록에 다시 나타나게 할 뿐 지원 상태를 바꾸지 않는다. 이미 활성이면 유효한 오래된 revision에도 현재 view를 변경 없이 반환한다.
 
 휴지통 목록은 로그인 소유자의 `trashedAt != null`만 DB에서 요약·총개수·페이지를 계산하고 `trashedAt` DESC/`id` ASC로 정렬한다. 요약은 `{id,companyName,postingTitle,submissionStatus,submittedOn,revision,trashedAt}`이며 긴 본문은 제외한다. 일반 목록 계약은 바꾸지 않는다. 정상 목록/상세/수정/제출·준비·초안·제출본 조회·쓰기에서 휴지통은 404다. 공통 파일/기본 문서 라이브러리는 별도 자원으로 유지한다. 잘못된 수정/복구 입력과 DELETE 쿼리는 400 `INVALID_APPLICATION`, 충돌은 409 `REVISION_CONFLICT`다. 영구 삭제·자동 비우기·제출일/상태 정정은 이번 범위 밖이다.
+
+## F02 전형 단계·결과 직접 기록 (2026-12-21)
+
+상세 입력·재시도·충돌·화면 규칙은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. V12는 기존 `job_application`에 전체 상태 컬럼을 추가하고 `application_stage`를 새로 둔다. 기존 V11 지원·서류·초안 데이터는 유지한다. 로그인 소유자와 Origin/CSRF 규칙을 유지하며, 요청/응답 JSON은 1MiB다. 새 의존성은 없다. 백엔드·프론트는 병렬 구현 중이며 실행 검증은 대기 중이다. 실제 Google·로그인 브라우저·Gmail·AI 연동은 별도 미검증 범위다.
+
+제출 상태, 개별 전형 결과, 전체 최종 상태는 각각 독립이다. 전형 결과는 `UNKNOWN`/`PASSED`/`FAILED`, 전체 상태는 `IN_PROGRESS`/`FINAL_PASSED`/`FINAL_FAILED`/`WITHDRAWN`이다. 서류 합격이 최종 합격을 뜻하지 않으며, 시간 경과·전형 숨김·다른 전형 결과로 전체 상태를 자동 변경하지 않는다. 최종 결과에서 `IN_PROGRESS`로 명시적 정정할 수 있고, 전형 결과도 양방향 수정할 수 있다. 최초 `IN_PROGRESS`는 최종 결과 미기록의 기본 관리값이며 기존 지원의 실제 결과를 추정해 채우지 않는다.
+
+`GET`은 준비 중 지원도 가능하다. 실제 새 등록·수정·숨김·전체 상태 변경은 `SUBMITTED`에서만 허용하며, 준비 중이면 409 `APPLICATION_NOT_SUBMITTED`다. 이미 처리한 무해한 재시도는 현재 상태와 오래된 revision보다 먼저 판정한다. 같은 전체 상태 PUT, 같은 정규화 내용의 전형 PUT, 이미 숨긴 전형 DELETE는 유효한 stale revision에도 변경 없이 반환한다. 같은 등록 키·같은 최초 정규화 입력의 POST는 현재 `StageView`를 반환하며, 나중에 수정·숨긴 경우에도 현재 결과이고 다시 살리지 않는다. 같은 키에 다른 최초 입력은 409 `REQUEST_CONFLICT`다.
+
+같은 단계 종류는 반복할 수 있고, 각 전형은 독립 UUID와 자체 revision을 가진다. 전체 상태 변경은 `overall_revision`만, 전형 수정·숨김은 해당 전형 revision만 올린다. 지원 제출 revision·준비 revision·당시 공고·서류·초안·확정본은 바꾸지 않는다. 등록은 숨김 포함 최대 `position`+1로 끝에 추가하며, `position`과 최초 요청 지문은 수정 후에도 유지한다. 목록은 활성 전형만 DB에서 개수·페이지를 계산한다. 제거는 물리 삭제가 아니라 `hidden_at` 숨김이다.
+
+`ProgressView`는 `{applicationId,submissionStatus,overallStatus,revision,updatedAt}`이며 `revision`은 `overall_revision`, `updatedAt`은 null 또는 전체 상태 변경 시각이다. `StageView`는 `{id,applicationId,kind,title,result,position,revision,hiddenAt,createdAt,updatedAt}`다. 잘못된 값·누락·음수 revision은 400 `INVALID_PROGRESS` 또는 `INVALID_STAGE`, 타인/휴지통 지원은 404 `APPLICATION_NOT_FOUND`, 타인/다른 지원/없는/숨긴 수정 대상은 404 `STAGE_NOT_FOUND`다. 충돌은 409 `REVISION_CONFLICT`/`REQUEST_CONFLICT`/`APPLICATION_NOT_SUBMITTED`다. 화면 경로는 `/applications/{id}/progress`이며 준비 중은 조회와 지원 완료 기록 안내만 제공한다. 메일/AI 자동 추정, 일정/할 일, 전형 순서 재배치/복원 UI는 후속이다.
