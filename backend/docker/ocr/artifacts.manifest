@@ -1,0 +1,27 @@
+# Apply Track OCR pinned artifacts.
+# Git blob IDs from docs/capture-ocr-adoption-plan.md are NOT SHA-256 values.
+# SHA-256 fields were computed from pinned public downloads on 2026-12-21.
+# Build rechecks each artifact before extraction or compilation.
+
+TESSERACT_VERSION=5.5.6
+TESSERACT_COMMIT=fd17c671c51d6f752f5497345b8cd789297042a6
+TESSERACT_SOURCE_URL=https://codeload.github.com/tesseract-ocr/tesseract/tar.gz/fd17c671c51d6f752f5497345b8cd789297042a6
+TESSERACT_SOURCE_SHA256=4db5e15f270712bb7a86926c478a2bcf2aea4cd90f7ff20f333237742f8b3547
+TESSERACT_LICENSE_URL=https://raw.githubusercontent.com/tesseract-ocr/tesseract/fd17c671c51d6f752f5497345b8cd789297042a6/LICENSE
+TESSERACT_LICENSE_SHA256=cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+
+TESSDATA_FAST_COMMIT=87416418657359cb625c412a48b6e1d6d41c29bd
+KOR_TRAINEDDATA_URL=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/kor.traineddata
+KOR_TRAINEDDATA_SHA256=6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2
+KOR_TRAINEDDATA_SIZE=1677415
+KOR_TRAINEDDATA_GIT_BLOB=60986d44497689f3abace0b148199476d93292e1
+ENG_TRAINEDDATA_URL=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata
+ENG_TRAINEDDATA_SHA256=7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+ENG_TRAINEDDATA_SIZE=4113088
+ENG_TRAINEDDATA_GIT_BLOB=bbef4675053b5b468cdb477053e28b1c698ba08e
+TESSDATA_LICENSE_URL=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/LICENSE
+TESSDATA_LICENSE_SHA256=cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+
+OCR_PREFIX=/opt/applytrack/ocr
+OCR_BIN=/opt/applytrack/ocr/bin/tesseract
+TESSDATA_DIR=/opt/applytrack/ocr/share/tessdata
