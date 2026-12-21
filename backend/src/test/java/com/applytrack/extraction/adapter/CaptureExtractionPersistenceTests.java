@@ -188,6 +188,40 @@ class CaptureExtractionPersistenceTests {
                 .isInstanceOf(ExtractionFailure.MissingExtraction.class);
     }
 
+    @Test
+    void concurrentDocumentAndCaptureReservationsShareOneOwnerQuota() throws Exception {
+        UUID owner = owner();
+        documents.request(owner, documentVersion(owner, "existing.pdf"), new CreateExtractionInput(UUID.randomUUID(), null));
+        UUID versionOne = documentVersion(owner, "one.pdf");
+        UUID versionTwo = documentVersion(owner, "two.pdf");
+        UUID appOne = preparingApplication(owner);
+        UUID appTwo = preparingApplication(owner);
+        UUID captureOne = capture(owner, appOne, "one.png");
+        UUID captureTwo = capture(owner, appTwo, "two.png");
+        var gate = new java.util.concurrent.CyclicBarrier(4);
+        List<Runnable> commands = List.of(
+                () -> documents.request(owner, versionOne, new CreateExtractionInput(UUID.randomUUID(), null)),
+                () -> documents.request(owner, versionTwo, new CreateExtractionInput(UUID.randomUUID(), null)),
+                () -> captures.request(owner, appOne, captureOne, new CreateExtractionInput(UUID.randomUUID(), null)),
+                () -> captures.request(owner, appTwo, captureTwo, new CreateExtractionInput(UUID.randomUUID(), null)));
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var futures = commands.stream().map(command -> pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    command.run();
+                    return "CREATED";
+                } catch (ExtractionFailure.RateLimited expected) {
+                    return "LIMITED";
+                }
+            })).toList();
+            List<String> outcomes = new ArrayList<>();
+            for (var future : futures) outcomes.add(future.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            assertThat(outcomes).containsExactlyInAnyOrder("CREATED", "CREATED", "LIMITED", "LIMITED");
+        }
+        assertThat(jdbc.queryForObject("select count(*) from content_extraction where owner_id=? and status='QUEUED'",
+                Integer.class, owner)).isEqualTo(3);
+    }
+
     private UUID capture(UUID owner, UUID application, String name) {
         UUID file = readyFile(owner, name, CaptureImageMedia.PNG);
         return preparations.addCapture(owner, application, new CaptureInput(UUID.randomUUID(), file, currentRevision(application)))

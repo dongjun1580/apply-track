@@ -16,8 +16,8 @@ final class OcrLimits {
     static final int MAX_PROBE_STDOUT_BYTES = 16_384;
     static final Duration MAX_WALL_BUDGET = Duration.ofSeconds(30);
     static final Duration DEFAULT_PROBE_BUDGET = Duration.ofSeconds(5);
-    // Wall clock stays 30s. After that, TERM/KILL, retained-handle waits, stream close,
-    // and drain joins share this bounded cleanup grace, so a timeout path is 30s + 1s.
+    // Parsing deadline is 30s; termination and drain waits have separate bounded grace.
+    // Repeated cleanup paths can add time, so total request time is not exactly 31s.
     static final Duration TERMINATION_GRACE = Duration.ofSeconds(1);
     static final long PROCESS_POLL_MILLIS = 25L;
     static final int READ_BUFFER = 8192;

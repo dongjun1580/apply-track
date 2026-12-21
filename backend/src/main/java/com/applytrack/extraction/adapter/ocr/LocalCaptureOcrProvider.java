@@ -770,7 +770,7 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
     }
 
     private static String decodeStdout(byte[] stdout) {
-        String text = decodeUtf8(stdout, true);
+        String text = decodeUtf8(stdout, true).replace("\r\n", "\n").replace('\r', '\n').replace('\f', '\n');
         if (text.length() > OcrLimits.MAX_TEXT_UTF16) {
             throw new ParserFailure("LIMIT_EXCEEDED");
         }
@@ -803,7 +803,7 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
             if (ch == '\n' || ch == '\r' || ch == '\t' || ch == '\f') {
                 continue;
             }
-            if (ch < 0x20 || ch == 0x7F) {
+            if (ch < 0x20 || (ch >= 0x7F && ch <= 0x9F)) {
                 throw new ParserFailure("PARSE_FAILED");
             }
         }

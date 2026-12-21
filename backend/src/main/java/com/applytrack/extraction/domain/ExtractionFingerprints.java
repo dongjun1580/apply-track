@@ -22,6 +22,7 @@ public final class ExtractionFingerprints {
 
     public static String captureCreation(UUID captureId, UUID retryOf) {
         return sha256(
+                "QUESTION_CAPTURE",
                 captureId == null ? "" : captureId.toString(),
                 retryOf == null ? "" : retryOf.toString()
         );

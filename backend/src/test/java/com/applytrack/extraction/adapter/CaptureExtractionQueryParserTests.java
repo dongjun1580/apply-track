@@ -20,6 +20,11 @@ class CaptureExtractionQueryParserTests {
         assertThat(parsed.page()).isZero();
         assertThat(parsed.size()).isEqualTo(20);
 
+        var shortened = new MockHttpServletRequest();
+        shortened.addParameter("captureId", "1-1-1-1-1");
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseList(shortened))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+
         var missing = new MockHttpServletRequest();
         missing.addParameter("page", "0");
         assertThatThrownBy(() -> CaptureExtractionQueryParser.parseList(missing))

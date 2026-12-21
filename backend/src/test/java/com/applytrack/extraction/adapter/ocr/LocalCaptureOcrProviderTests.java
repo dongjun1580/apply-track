@@ -100,6 +100,15 @@ class LocalCaptureOcrProviderTests {
     }
 
     @Test
+    void normalizesNativeLineBreaksAndRejectsControlsThatPreviewCannotDisplay() throws Exception {
+        fake.stdout("first\r\nsecond\rthird\ffourth");
+        assertThat(provider.extract(FileLimits.PNG_MEDIA_TYPE, stream(FileFixtures.png()), BUDGET).text())
+                .isEqualTo("first\nsecond\nthird\nfourth");
+        fake.stdout("hidden\u0085control");
+        assertFailure(FileLimits.PNG_MEDIA_TYPE, FileFixtures.png(), "PARSE_FAILED");
+    }
+
+    @Test
     void extractsPngAndJpegUsingFixedNativeArguments() throws Exception {
         fake.stdout("문항 본문\nEnglish line\n");
         CloseTrackingStream png = stream(FileFixtures.png());
