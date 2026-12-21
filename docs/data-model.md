@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-로컬 문서 텍스트 추출의 물리 구현은 17절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. V14는 `content_extraction`을 추가하고 `document_version`에 정확한 파일 식별 유일키를 둔다. 기존 파일 READY·불변 문서 버전을 재사용하고 작업/불변 결과의 수명을 구분한다. 이번 1차는 `DOCUMENT_TEXT`만 허용하며, 캡처 OCR 출처 컬럼은 두지 않는다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14 적용·제약 실행 검증은 아직 대기 중이며, 아래 V1~V13 검증 이력과 구별한다.
+로컬 문서 텍스트 추출의 물리 구현은 17절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. V14는 `content_extraction`을 추가하고 `document_version`에 정확한 파일 식별 유일키를 둔다. 기존 파일 READY·불변 문서 버전을 재사용하고 작업/불변 결과의 수명을 구분한다. 이번 1차는 `DOCUMENT_TEXT`만 허용하며, 캡처 OCR 출처 컬럼은 두지 않는다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14 적용·제약/기존 이력 보존과 실행 검증을 통과했다. 아래 이전 기능의 검증 이력과 구별한다.
 
 작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 목표 ERD의 `SCHEDULE`/`REVIEW_TASK`는 V13 `application_schedule`/`review_task`로 구체화하며, 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. 기존 지원·전형을 재사용하고 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 로컬 문서 추출의 V14는 17절에 구분하며, 기존 V1~V13은 수정하지 않는다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
 
@@ -137,7 +137,7 @@ erDiagram
 | 기존 ID | 관련 데이터 | 이후 검증할 것 |
 |---|---|---|
 | F01/F06 | 지원·공고 정보 | 추출 확인 후 저장·재조회, URL 중복 별도 지원 허용 |
-| F07 | 문항·기본 문서 버전·선택 관계·답변 버전·추출 작업 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지. 로컬 문서 추출의 V14 물리 구현은 17절이며 적용·실행 검증은 대기 중이다 |
+| F07 | 문항·기본 문서 버전·선택 관계·답변 버전·추출 작업 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지. 로컬 문서 추출의 V14 물리 구현은 17절이며 적용·실행 검증을 통과했다 |
 | F08 | 실제 제출 서류·불변 버전 | 기본 파일 교체/목록 삭제 후에도 제출한 정확한 내용 열람 |
 | F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책. 전형·전체 결과의 V12 물리 구현은 15절이며 실행 검증을 통과했다. 일정·할 일의 V13 물리 구현은 16절이며 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다 |
 | F03/F04 | 계정·수집 실행·메시지·감지 | 자동 수집, 재연결·중복·부분 실패, 승인 중복 방지와 원자적 반영 |
@@ -364,7 +364,7 @@ erDiagram
 
 ## 17. 로컬 문서 텍스트 추출의 물리 구현 (F07/F08, 2026-12-21)
 
-[로컬 문서 추출 구현 계약](local-document-extraction-contract.md)에 정확한 문서 버전의 로컬 텍스트 추출·작업 상태·검토 규칙을 연결했다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14는 기존 `document_version`에 `(id, document_id, owner_id, file_asset_id)` 유일키 `document_version_exact_file_identity`를 추가하고, 신규 `content_extraction`을 둔다. 기존 V1~V13 마이그레이션과 지원·서류·초안·일정 데이터는 유지한다. 화면용 별도 저장소나 파일 사본을 만들지 않는다. V14 코드는 있으며, 적용·제약·기존 행 보존의 실행 검증은 아직 대기 중이다.
+[로컬 문서 추출 구현 계약](local-document-extraction-contract.md)에 정확한 문서 버전의 로컬 텍스트 추출·작업 상태·검토 규칙을 연결했다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14는 기존 `document_version`에 `(id, document_id, owner_id, file_asset_id)` 유일키 `document_version_exact_file_identity`를 추가하고, 신규 `content_extraction`을 둔다. 기존 V1~V13 마이그레이션과 지원·서류·초안·일정 데이터는 유지한다. 화면용 별도 저장소나 파일 사본을 만들지 않는다. V14 코드는 있으며, 적용·제약·기존 행 보존의 실행 검증을 통과했다.
 
 ```mermaid
 erDiagram

@@ -1,6 +1,6 @@
 # 파일·기본 문서·실제 제출본 계약 (F07/F08)
 
-로컬 PDF/DOCX 텍스트 추출은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)과 V14를 따른다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. 백엔드 파서·작업 API·DDL 코드는 있으며, 실행 검증과 화면 통합은 대기 중이다. 아래 파일 보관·버전·실제 제출본 계약은 원본 바이트와 정확한 버전 참조를 유지하고, 추출 성공과 파일 READY를 같은 수명으로 보지 않는다.
+로컬 PDF/DOCX 텍스트 추출은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)과 V14를 따른다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. 백엔드 파서·작업 API·DDL 코드는 있으며, 화면까지 통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 아래 파일 보관·버전·실제 제출본 계약은 원본 바이트와 정확한 버전 참조를 유지하고, 추출 성공과 파일 READY를 같은 수명으로 보지 않는다.
 
 V11의 [확정·제출본 확장 계약](letter-confirmation-contract.md)은 아래 파일형 제출 계약에 letterVersionId 출처와 nullable 파일형 응답을 추가한다. 현재 제출 출처는 documentVersionId/fileId/letterVersionId 중 정확히 하나이며, 확정 자기소개서 연결에 관해서는 확장 계약을 우선한다.
 
@@ -50,4 +50,4 @@ V5 파일, V6 문서/버전/제출 참조. 파일/문서/지원의 복합 owner 
 
 Frontend는 파일 업로드와 메타데이터 작업을 분리해 성공한 fileId를 유지하고 실패 시 중복 업로드를 줄인다. 파일 선택 변경 시 새 upload requestId, 네트워크 재시도는 같은 키, UPLOAD_FAILED만 명시적으로 새 시도한다. 이력서/자기소개서 분류와 실제 제출 체크를 받고 서버 성공 전 완료 표시를 하지 않는다. binary proxy는 지정 UUID 경로만 허용하고 인증/CSRF·스트림 크기를 제한한다. 현재 JSON proxy로 파일을 base64 전송하지 않는다.
 
-추출은 소유한 정확한 `documentVersionId`의 READY PDF/DOCX만 입력으로 받는다. 숨긴 기본 문서와 제출 전용 문서의 과거 버전도 허용하며, 단독 `fileId`는 받지 않는다. 원본은 기존 소유자 다운로드로 열고, 추출·검토는 문서/버전/파일/제출 참조를 바꾸지 않는다. 숨긴 뒤에도 정확한 옛 버전의 소유자 조회는 유지한다. 계약상 `/documents`의 현재/버전과 파일형 제출본에서 추출 화면으로 연결한다. 화면·BFF 통합은 아직 대기 중이다. 상세 작업·미리보기·검토 규칙은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다.
+추출은 소유한 정확한 `documentVersionId`의 READY PDF/DOCX만 입력으로 받는다. 숨긴 기본 문서와 제출 전용 문서의 과거 버전도 허용하며, 단독 `fileId`는 받지 않는다. 원본은 기존 소유자 다운로드로 열고, 추출·검토는 문서/버전/파일/제출 참조를 바꾸지 않는다. 숨긴 뒤에도 정확한 옛 버전의 소유자 조회는 유지한다. 계약상 `/documents`의 현재/버전과 파일형 제출본에서 추출 화면으로 연결한다. 화면·BFF를 통합하고 실행 검증했다. 상세 작업·미리보기·검토 규칙은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다.

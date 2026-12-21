@@ -2,7 +2,7 @@
 
 통합 검토 후 공통 상태·API·한도·소유권의 기준은 [통합 설계](content-extraction-plan.md)다. 아래 세부 구현안은 검토 자료이며 물리 DDL/벤치마크 통과를 뜻하지 않는다.
 
-작성: 2026-12-21. **상태: DESIGN · NOT IMPLEMENTED · NOT TESTED.** 이 문서는 구현·마이그레이션·의존성 설치·실행 검증 결과가 아니다. 공통 계약 확정, 라이브러리 버전 확인, 사용자 승인, 인수인계 갱신은 루트가 맡는다. 정확한 DDL은 루트가 정하며 지금은 마이그레이션을 추가하지 않는다.
+작성: 2026-12-21. **아래는 최초 설계 검토 기록이다. 후속 로컬 추출 첫 단위는 구현·검증했으며 실제 기준은 [구현 계약](local-document-extraction-contract.md)과 최신 인수인계다.** 이 문서는 구현·마이그레이션·의존성 설치·실행 검증 결과가 아니다. 공통 계약 확정, 라이브러리 버전 확인, 사용자 승인, 인수인계 갱신은 루트가 맡는다. 정확한 DDL은 루트가 정하며 지금은 마이그레이션을 추가하지 않는다.
 
 기준: [파일·문서 계약](document-contract.md), [문항 준비 계약](preparation-contract.md), [문서 선택·초안 계약](letter-draft-contract.md), [확정·제출본 계약](letter-confirmation-contract.md), [아키텍처](architecture.md), [데이터 모델](data-model.md). 기존 업로드 정책(PDF/DOCX, 파일당 10MiB, READY 불변)은 바꾸지 않는다.
 
