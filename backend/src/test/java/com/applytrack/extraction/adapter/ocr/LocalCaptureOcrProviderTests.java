@@ -47,6 +47,23 @@ class LocalCaptureOcrProviderTests {
     }
 
     @Test
+    void readinessStaysResponsiveWhileOneImageIsBeingRead() throws Exception {
+        assertThat(provider.available()).isTrue();
+        fake.sleepSeconds(3);
+        fake.stdout("queued requests stay responsive");
+        try (var threads = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var extraction = threads.submit(() -> provider.extract(
+                    FileLimits.PNG_MEDIA_TYPE, stream(FileFixtures.png()), BUDGET));
+            long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+            while (fake.lastArgs().isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
+            assertThat(fake.lastArgs()).isNotEmpty();
+            assertThat(threads.submit(provider::available).get(1, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(extraction.get(6, java.util.concurrent.TimeUnit.SECONDS).text())
+                    .isEqualTo("queued requests stay responsive");
+        }
+    }
+
+    @Test
     void reportsStableEngineAndBecomesReadyOnlyForExactVersionAndLanguages() throws Exception {
         assertThat(provider.engine()).isEqualTo("tesseract-5.5.6-kor-eng");
         assertThat(provider.available()).isTrue();

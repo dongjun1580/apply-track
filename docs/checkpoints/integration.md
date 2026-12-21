@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T07:59:03Z
-- Work item: F07 캡처 OCR 통합
+- Updated (UTC): 2026-12-21T08:04:57Z
+- Work item: F07 캡처 OCR 결합 검증
 - Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 476ea31
+- Existing commit before this checkpoint: 7a355ce
 
 ## Progress
 
-엔진/API/UI 통합. 체크섬 검증 이미지빌드와 실제 CLI 합성 한국어/영어 PNG/JPG 읽기 성공. 프론트179건과 lint/typecheck/build 통과. parser 자손종료 리뷰 보완 진행.
+전체 구현 통합, 생성자 주입 수정, 실제 native flow 테스트 추가. 이미지/한국어영어 CLI smoke와 별도 V14→V15 이력보존/유일/XOR/FK 검증 통과. 준비 가용성 조회가 진행 중 OCR에 대기하지 않도록 캐시 fast path 보완.
 
 ## Validation
 
-프론트 초기 실행의 server-only 조건 누락 후 문서의 react-server 명령으로 재검증. 단순 unused helper 제거 후179건/린트/타입/build 성공. 아직 백엔드 컴파일/전체흐름 검증 전.
+프론트179/lint/typecheck/build 통과. 어댑터 가짜CLI11 통과. 첫 백엔드 통합10실패는 주입생성자 오류, 수정본 focused 실행중. 전체 백엔드/HTTP 아직 미완료.
 
 ## Running commands / sessions
 
-Cursor parser 후속 리뷰 55113
+백엔드 focused 26749 실행 중
 
 ## Blockers
 
@@ -24,10 +24,11 @@ None
 
 ## Next action
 
-프로세스 어댑터 통합 후 실제 PG V15/백엔드 전체 테스트 및 native 결합 검증.
+focused 결과 검토 및 전체 회귀/bootJar, 실제 서비스 HTTP 검증.
 
 ## Changes before this checkpoint write
 
--  M frontend/src/lib/capture-extraction-draft.ts
--  M frontend/tests/capture-extraction-draft.test.mjs
-- ?? scripts/check-capture-ocr-http.py
+-  M backend/build.gradle
+-  M backend/src/main/java/com/applytrack/extraction/adapter/ocr/LocalCaptureOcrProvider.java
+-  M backend/src/test/java/com/applytrack/extraction/adapter/CaptureOcrNativeFlowTests.java
+-  M backend/src/test/java/com/applytrack/extraction/adapter/ocr/LocalCaptureOcrProviderTests.java

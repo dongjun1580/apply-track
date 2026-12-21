@@ -36,6 +36,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component("LocalCaptureOcrProvider")
@@ -61,12 +62,13 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
     private final Duration probeBudget;
     private final String requiredVersion;
 
-    private Boolean cachedReady;
-    private boolean unusable;
+    private volatile Boolean cachedReady;
+    private volatile boolean unusable;
     private Process liveProcess;
     private ProcessHandle liveRoot;
     private final Set<ProcessHandle> trackedHandles = new LinkedHashSet<>();
 
+    @Autowired
     public LocalCaptureOcrProvider(
             @Value("${applytrack.ocr.enabled:true}") boolean enabled,
             @Value("${applytrack.ocr.executable:/opt/applytrack/ocr/bin/tesseract}") String executable,
@@ -100,18 +102,18 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
     }
 
     @Override
-    public synchronized boolean available() {
+    public boolean available() {
         if (unusable || !enabled) {
-            return false;
-        }
-        if (!confirmIdle()) {
             return false;
         }
         if (cachedReady != null) {
             return cachedReady;
         }
-        cachedReady = probeReady();
-        return cachedReady;
+        synchronized (this) {
+            if (unusable) return false;
+            if (cachedReady == null) cachedReady = probeReady();
+            return cachedReady;
+        }
     }
 
     @Override

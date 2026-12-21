@@ -2,7 +2,7 @@ package com.applytrack.extraction.adapter;
 
 import com.applytrack.auth.adapter.web.LinkedOidcUser;
 import com.applytrack.auth.application.port.in.LinkExternalIdentity;
-import com.applytrack.extraction.adapter.parser.LocalCaptureOcrProvider;
+import com.applytrack.extraction.adapter.ocr.LocalCaptureOcrProvider;
 import com.applytrack.extraction.adapter.web.ExtractionRequestSizeFilter;
 import com.applytrack.extraction.application.ExtractionWorker;
 import com.applytrack.extraction.application.parser.CaptureOcrProvider;
