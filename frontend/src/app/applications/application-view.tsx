@@ -154,6 +154,7 @@ export default function ApplicationView({ id }: { id: string }) {
         <Link href={`/applications/${detail.id}/preparation`}>지원 준비</Link>
         <Link href={`/applications/${detail.id}/preparation/sources`}>기본 문서 선택</Link>
         <Link href={`/applications/${detail.id}/letters`}>자기소개서 초안</Link>
+        <Link href={`/applications/${detail.id}/progress`}>전형·결과 관리</Link>
       </p>
       <p>
         <button type="button" disabled={trashing} onClick={moveToTrash}>{trashing ? "이동 중" : "휴지통으로 이동"}</button>
