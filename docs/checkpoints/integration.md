@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:06:29Z
-- Work item: F02 일정·할 일
+- Updated (UTC): 2026-12-21T01:09:17Z
+- Work item: F02 일정·할 일 병렬 구현
 - Branch: feature/manual-schedules-tasks
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: a9c8611
+- Existing commit before this checkpoint: 8ccf1e2
 
 ## Progress
 
-기존 서비스 흐름/ERD 대조, 공통계약과 V13 작성·commit. API/UI/문서 독립 worktree 생성, Cursor3담당 병렬 착수.
+문서 담당 초안 검토·통합. V12 기존 지원/전형/확정본/제출 참조 보존 후 V13 기본값·완료시각 CHECK·시간 정밀도·숨김 전형 FK·타소유/미존재 FK 거부를 임시 스키마에서 검사 후 전체 rollback.
 
 ## Validation
 
-계약·스키마 정적 검토만. 구현·실행 검증 대기.
+독립 V12→V13 SQL검사 종료0. 제품 API/UI 구현·전체 실행 검증 대기.
 
 ## Running commands / sessions
 
-Cursor planning API/UI/docs 실행 예정
+Cursor API52317, UI15869
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-담당 diff 검토·통합, V12 보존/결합 테스트·runtime
+API/UI 결과 검토·통합 후 코드·runtime 검사
 
 ## Changes before this checkpoint write
 
