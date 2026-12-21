@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T08:10:04Z
-- Work item: F07 전체 회귀 검증 및 보완
+- Updated (UTC): 2026-12-21T08:16:24Z
+- Work item: F07 OCR timeout 후 상태 보완
 - Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: cb4af91
+- Existing commit before this checkpoint: bb21321
 
 ## Progress
 
-실제 OCR 결합3건 포함 focused23통과. 전체 회귀 중 새 캡처 지문 단위검사1실패 발견: 종류 접두어 누락을 캡처 지문에만 추가해 보완, 기존 문서 지문 유지. 개행/제어문자·엄격UUID·혼합동시quota 테스트 보완.
+전체 수정본 실행에서 프로세스 PID 사멸은 확인됐으나 중간 정리 실패로 영구unavailable이 남는 테스트2건 실패. Cursor 별도 fix worktree에서 최종 cleanup ACK 상태전환 보완 중. 테스트 기대값 완화 없음.
 
 ## Validation
 
-전체 회귀는 실행 중이며 완료/통과로 기록하지 않음. 보완분은 다음 전체 재실행 대상.
+이전전체304건1실패 지문 수정 완료. 현재 전체 실행306건 예상, 완료 결과 수집 전. native 결합3/프론트179/이미지/V15보존 검증 통과 기록 유지.
 
 ## Running commands / sessions
 
-전체 백엔드 test/bootJar 13110
+전체 47657, Cursor cleanup fix 26606
 
 ## Blockers
 
@@ -24,14 +24,8 @@ None
 
 ## Next action
 
-전체 결과 수집 후 수정본 전체 test/bootJar 재실행, 서비스 HTTP 검증.
+cleanup 수정 리뷰·집중/전체 재검증 후 실제 서비스 HTTP.
 
 ## Changes before this checkpoint write
 
--  M backend/src/main/java/com/applytrack/extraction/adapter/ocr/LocalCaptureOcrProvider.java
--  M backend/src/main/java/com/applytrack/extraction/adapter/ocr/OcrLimits.java
--  M backend/src/main/java/com/applytrack/extraction/adapter/web/CaptureExtractionQueryParser.java
--  M backend/src/main/java/com/applytrack/extraction/domain/ExtractionFingerprints.java
--  M backend/src/test/java/com/applytrack/extraction/adapter/CaptureExtractionPersistenceTests.java
--  M backend/src/test/java/com/applytrack/extraction/adapter/CaptureExtractionQueryParserTests.java
--  M backend/src/test/java/com/applytrack/extraction/adapter/ocr/LocalCaptureOcrProviderTests.java
+- No uncommitted changes at the time of capture.
