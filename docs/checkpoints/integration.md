@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T02:00:05Z
-- Work item: F07/F08 추출 첫 검사 보완
+- Updated (UTC): 2026-12-21T02:02:31Z
+- Work item: F07/F08 문서 추출 컨텍스트 이름 충돌 보완
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: dd1f1a2
+- Existing commit before this checkpoint: 922ad49
 
 ## Progress
 
-첫 전체검사는 새 쿼리 테스트의 Consumer에 잘못된 생성자참조를 넣어 compileTestJava 실패. 명시적 미지쿼리 입력으로 보완. 제품/파서 compileJava와bootJar는 완료했으나 전체테스트 미실행.
+테스트컴파일 보완 후 전체 실행에서 기존 jobextraction과 새 extraction의 Controller/Configuration 기본 빈이름 충돌 확인. 새 문서추출 클래스명을 구분. 동일 원인 반복 검사 중단·재검사 준비.
 
 ## Validation
 
-최초 backend명령 종료1(테스트컴파일1오류), 보완 후 전체 재검사 예정. frontend후속검토중.
+파서/제품 컴파일·의존성해석 통과. 전체통과 아님: 컨텍스트기동 충돌로 재검사 필요. V14독립보존검사 통과. frontend후속/문서초안 진행중.
 
 ## Running commands / sessions
 
-Cursor UI후속16098
+Cursor UI후속16098, docs91328
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-backend test/bootJar 재실행·결과확인, UI통합/검사
+전체backend 재실행 및 UI통합/검사
 
 ## Changes before this checkpoint write
 
--  M backend/src/test/java/com/applytrack/extraction/adapter/ExtractionQueryParserTests.java
+- No uncommitted changes at the time of capture.
