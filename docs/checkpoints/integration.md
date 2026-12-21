@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T00:46:55Z
-- Work item: F02 전형·전체 결과 완료 / PR13
-- Branch: feature/manual-application-progress
+- Updated (UTC): 2026-12-21T01:06:29Z
+- Work item: F02 일정·할 일
+- Branch: feature/manual-schedules-tasks
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 7425338
+- Existing commit before this checkpoint: a9c8611
 
 ## Progress
 
-API/UI/문서 병렬 결과 통합·리뷰·검증과 인수인계 갱신 완료. GitHub draft PR13 생성: https://github.com/dongjun1580/apply-track/pull/13 (base application-edit-trash). 기본3서비스 중단, 볼륨·worktree 보존.
+기존 서비스 흐름/ERD 대조, 공통계약과 V13 작성·commit. API/UI/문서 독립 worktree 생성, Cursor3담당 병렬 착수.
 
 ## Validation
 
-backend236건 실패/오류/스킵0·bootJar, frontend 전체 tests/lint/typecheck/build 종료0. HTTP189조건·health/HTML, 독립 V12 보존/제약, Flyway1~12 success/14테이블0 확인. 실제 로그인 브라우저/외부 API/AI 미검증.
+계약·스키마 정적 검토만. 구현·실행 검증 대기.
 
 ## Running commands / sessions
 
-None
+Cursor planning API/UI/docs 실행 예정
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-docs/project-context.md 최신 절에서 재개. 다음 키 없는 작업은 전형별 일정·할 일 계약을 정한 뒤 API/UI 병렬 구현. main 병합·배포 없음.
+담당 diff 검토·통합, V12 보존/결합 테스트·runtime
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
