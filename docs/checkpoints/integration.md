@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T00:36:04Z
-- Work item: F02 전형·결과 구현 중간 저장
+- Updated (UTC): 2026-12-21T00:38:45Z
+- Work item: F02 전형 API통합·UI보완
 - Branch: feature/manual-application-progress
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 6d57d75
+- Existing commit before this checkpoint: f65407e
 
 ## Progress
 
-V12 기존V11 지원/확정본/제출참조 보존 및 enum/중복position/소유자FK를 독립스키마에서 검증하고 rollback했다. 결합테스트에 개별전형결과와 전체상태 독립·휴지통복구 보존을 추가했다. Cursor문서 초안 리뷰·통합, API/UI는 작업중.
+Cursor progress API를 리뷰·통합하고 전체 backend검사 시작. UI리뷰에서 개별전형저장이 미저장전체상태초안을 덮는 문제와 동일지원 재조회 시 미해결등록키 초기화 문제를 찾아 Cursor에 보완위임. 불필요한 identity정책헬퍼/미러테스트도 정리요청.
 
 ## Validation
 
-마이그레이션 보존/제약 검증 통과. 신규 기능 test/build/HTTP는 아직미실행. 기능완료로 표시하지 않음.
+V11→V12 데이터보존/제약 검증 통과. backend75686실행중, UI 미통합·미검증.
 
 ## Running commands / sessions
 
-Cursor7370/API,63393/UI; DBhealthy
+backend75686, Cursor UI후속리뷰; DBhealthy
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-담당 코드 리뷰·통합 후 컨테이너검사, HTTP/인수인계/PR.
+UI보완 리뷰/통합 후 frontend검사·HTTP·인수인계/PR.
 
 ## Changes before this checkpoint write
 
