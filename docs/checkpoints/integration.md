@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:21:30Z
-- Work item: F02 일정·할 일 완료 / PR14
-- Branch: feature/manual-schedules-tasks
+- Updated (UTC): 2026-12-21T01:27:46Z
+- Work item: F07 문서 내용 추출·캡처 판독 설계
+- Branch: design/content-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 6c3af81
+- Existing commit before this checkpoint: dceb940
 
 ## Progress
 
-API/UI/문서 병렬 결과와 후속 검토 통합·검증 완료. GitHub draft PR14: https://github.com/dongjun1580/apply-track/pull/14 (base manual-application-progress). 인수인계 갱신, 기본3서비스 중단·볼륨/worktree 보존.
+기존 파일/버전/캡처/문항/확정본 흐름 확인, 문서 추출과 캡처 판독 설계2담당 worktree 생성. 라이브러리 설치·외부 서비스 선택 전에 구현안을 검토한다.
 
 ## Validation
 
-backend250건 실패/오류/스킵0·bootJar, frontend153건 실패/취소/스킵0·lint/typecheck/build 종료0. HTTP249조건+health/HTML, 독립 V12→V13 보존/제약, Flyway1~13success/16테이블0. 실제 로그인 브라우저·외부 API·AI/Gmail 미검증/후속.
+설계 착수. 제품 코드·의존성·DDL 변경 및 실행 검사 없음. 기존250/153/HTTP249는 이전기능 검증 이력.
 
 ## Running commands / sessions
 
-None
+Cursor extraction/recognition 설계 실행 예정
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-최신 docs/project-context.md에서 재개. 다음은 PDF/DOCX 내용 추출·캡처 판독 설계. 새 파서/의존성 도입은 설치 전 확인. main 병합·배포 없음.
+설계 초안 병렬 검토·공통상태/소유권/재시도 계약 통합, 공식 라이브러리/버전 검토와 설치안 확정
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+- No uncommitted changes at the time of capture.
