@@ -22,6 +22,7 @@ import {
   type LetterAnswerView, type LetterView,
 } from "@/lib/letter-response";
 import { limitUnitLabel, spacePolicyLabel } from "@/lib/preparation-response";
+import ExtractionEntryLink from "@/app/extraction-entry-link";
 
 function mutationMessage(status: number, data: unknown, fallback: string): string {
   const problem = problemOf(data);
@@ -561,6 +562,7 @@ export default function LetterScreen({
             <p>{input.documentTitle} · 버전 {input.versionNo}</p>
             <p>{input.file.originalName} · {formatFileSize(input.file.size)}</p>
             {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
+            <p><ExtractionEntryLink versionId={input.documentVersionId} /></p>
           </article>;
         })}
       </section>

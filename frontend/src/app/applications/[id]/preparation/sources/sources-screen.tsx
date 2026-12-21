@@ -18,6 +18,7 @@ import {
   hiddenSelectedSources, isSourceSelectionView, sourceDownloadPath, sourceForKind,
   type SourceSelectionView, type SourceView,
 } from "@/lib/source-response";
+import ExtractionEntryLink from "@/app/extraction-entry-link";
 
 const LIBRARY_PAGE_SIZE = 20;
 const VERSION_PAGE_SIZE = 20;
@@ -45,6 +46,7 @@ function SelectedFacts({ source }: { source: SourceView }) {
     <p>{source.documentTitle} · 버전 {source.versionNo}</p>
     <p>{source.file.originalName} · {formatFileSize(source.file.size)}</p>
     {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
+    <p><ExtractionEntryLink versionId={source.documentVersionId} /></p>
     {source.inLibrary ? <p className="note">목록에 있는 문서의 선택한 버전입니다.</p>
       : <p className="note">목록에서 숨긴 문서입니다. 선택을 바꾸기 전까지 이 버전이 유지됩니다.</p>}
   </>;
@@ -425,6 +427,7 @@ export default function SourcesScreen({
                   return <div key={version.id}>
                     <p>버전 {version.versionNo} · {version.file.originalName} · {formatFileSize(version.file.size)}
                       {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
+                      {" · "}<ExtractionEntryLink versionId={version.id} />
                       {chosen ? " · 선택됨" : ""}</p>
                     {!readonly && <p>
                       <button type="button" disabled={busy || reloading} onClick={() => {

@@ -11,13 +11,15 @@ import { addVersionPayload, createDocumentPayload, normalizeTitle } from "@/lib/
 import { FILE_ACCEPT, nextUploadAttempt, validateSelectedFile, type UploadAttempt } from "@/lib/file-selection";
 import { uploadBrowserFile } from "@/lib/upload-file";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
+import ExtractionEntryLink from "../extraction-entry-link";
 
-function FileFacts({ file, versionNo }: { file: FileInfo; versionNo?: number }) {
+function FileFacts({ file, versionNo, versionId }: { file: FileInfo; versionNo?: number; versionId?: string }) {
   const href = fileDownloadPath(file.id);
   return <p>
     {versionNo ? `버전 ${versionNo} · ` : ""}
     {file.originalName} · {formatFileSize(file.size)}
     {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
+    {versionId ? <> · <ExtractionEntryLink versionId={versionId} /></> : null}
   </p>;
 }
 
@@ -399,7 +401,7 @@ function DocumentCard({ document, onChanged }: { document: DocumentView; onChang
   return <article className="status-card">
     <h3>{document.title}</h3>
     <p>{kindLabel(document.kind)} · 현재 버전 {document.latestVersion.versionNo}</p>
-    <FileFacts file={document.latestVersion.file} versionNo={document.latestVersion.versionNo} />
+    <FileFacts file={document.latestVersion.file} versionNo={document.latestVersion.versionNo} versionId={document.latestVersion.id} />
     <form onSubmit={replace}>
       <p>
         <label htmlFor={`replace-${document.id}`}>새 파일로 교체</label>
@@ -423,7 +425,7 @@ function DocumentCard({ document, onChanged }: { document: DocumentView; onChang
       <p role={historyFailed ? "alert" : "status"}>{historyMessage}</p>
       {historyFailed && <button type="button" onClick={() => setHistoryReload(value => value + 1)}>이력 다시 불러오기</button>}
       {versions.map(version => <div key={version.id}>
-        <FileFacts file={version.file} versionNo={version.versionNo} />
+        <FileFacts file={version.file} versionNo={version.versionNo} versionId={version.id} />
       </div>)}
       <nav aria-label="버전 페이지">
         <button type="button" disabled={versionPage === 0} onClick={() => setVersionPage(versionPage - 1)}>이전 버전</button>
