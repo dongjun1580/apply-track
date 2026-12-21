@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   addOcrPromptToDrafts, canRequestCaptureOcr, captureExtractionCreateReplayAccepted,
   captureExtractionCreateStateAfterLoad, captureRetryAllowed, isCaptureExtractionCreateSuccessStatus,
-  isConfirmedCaptureExtractionCreateFailure, keepQuestionDraftsOnCapturePoll,
+  isConfirmedCaptureExtractionCreateFailure,
   nextCaptureExtractionCreateAttempt, shouldApplyCaptureExtractionFetch, shouldPollCaptureExtraction,
 } from "../src/lib/capture-extraction-draft.ts";
 import {
@@ -99,8 +99,9 @@ test("does not let late OCR polling replace a dirty question draft", () => {
   }];
   const dirty = [{ ...emptyQuestionDraft(questionId), prompt: "작성 중인 문항", confirmed: false }];
   assert.equal(isQuestionDraftDirty(dirty, saved), true);
-  const kept = keepQuestionDraftsOnCapturePoll(dirty, { status: "SUCCEEDED", charCount: 12 });
-  assert.equal(kept[0].prompt, "작성 중인 문항");
+  const added = addOcrPromptToDrafts(dirty, "OCR에서 고른 새 문항", () => nextRequestId);
+  assert.equal(added.ok, true);
+  assert.equal(added.drafts[0].prompt, "작성 중인 문항");
   assert.equal(shouldPollCaptureExtraction("QUEUED"), true);
   assert.equal(shouldPollCaptureExtraction("SUCCEEDED"), false);
   assert.equal(shouldApplyCaptureExtractionFetch({ generation: 2, currentGeneration: 3, aborted: false }), false);

@@ -112,6 +112,3 @@ export function addOcrPromptToDrafts(
   return { ok: true, drafts: [...drafts, next], questionId };
 }
 
-export function keepQuestionDraftsOnCapturePoll<T>(drafts: T, _polled: unknown): T {
-  return drafts;
-}
