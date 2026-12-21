@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T07:38:50Z
-- Work item: F07 캡처 OCR 도입안 검토 완료
-- Branch: design/capture-ocr-integration
+- Updated (UTC): 2026-12-21T07:51:35Z
+- Work item: F07 캡처 OCR 구현
+- Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 0233376
+- Existing commit before this checkpoint: 3d9a619
 
 ## Progress
 
-Cursor 런타임/연동 검토 두 건 종료 및 통합. 기존 backend 내부 Tesseract5.5.6 kor+eng 제안 준비. 설치 전 사용자 확인 대기.
+사용자가 Tesseract5.5.6 kor+eng 컨테이너 구성을 승인. engine/API/parser/UI 별도 worktree와 범위 계약으로 Cursor 배정.
 
 ## Validation
 
-공식 메타데이터와 기존 코드 대조, diff 검사. 실행 중 프로젝트 서비스 없음. OCR 설치/빌드/제품 테스트 없음.
+아직 새 빌드/제품 테스트 전. 기존 문서 API 유지 계약 고정.
 
 ## Running commands / sessions
 
-None
+Cursor engine 72166, API 9263, parser 60691, UI 40044
 
 ## Blockers
 
@@ -24,10 +24,8 @@ None
 
 ## Next action
 
-도입안 확인 후 native 빌드와 실제 합성 OCR smoke, V15/API 계약 고정 후 병렬 구현.
+엔진 변경 검토 후 이미지 빌드와 한국어/영어 smoke. 구현 결과 통합 및 검증.
 
 ## Changes before this checkpoint write
 
--  M docs/ocr-flow-review.md
--  M docs/project-context.md
-- ?? docs/capture-ocr-adoption-plan.md
+- No uncommitted changes at the time of capture.
