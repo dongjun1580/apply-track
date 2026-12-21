@@ -1,6 +1,6 @@
 # OCR 엔진 런타임 이미지 구현 기록
 
-2026-12-21. 사용자가 승인한 범위는 기존 backend 컨테이너 안의 **Tesseract 5.5.6 CLI + tessdata_fast kor+eng** 이미지 구성이다. 기준 문서는 [도입안](capture-ocr-adoption-plan.md)과 [실행 검토](ocr-runtime-review.md)다. Java/TS/마이그레이션/Compose/애플리케이션 호출은 이번 범위가 아니다.
+2026-12-21. 사용자가 승인한 범위는 기존 backend 컨테이너 안의 **Tesseract 5.5.6 CLI + tessdata_fast kor+eng** 이미지 구성이다. 기준 문서는 [도입안](capture-ocr-adoption-plan.md)과 [실행 검토](ocr-runtime-review.md)다. 최신 애플리케이션 연결은 [캡처 OCR 첫 구현 계약](capture-ocr-contract.md)을 따른다. Compose 서비스와 캐시 볼륨은 기존 `backend`/`frontend`/`db`와 Gradle/npm 캐시를 유지한다.
 
 ## 구현한 것
 
@@ -19,26 +19,18 @@
 - `scripts/GenerateOcrSmokeImages.java`와 로컬 시험용 NotoSansCJKkr-Regular 폰트로 만든 1600×500 PNG/JPEG에서 한국어 두 문장과 영어 한 문장을 읽었다. PNG343ms/관측 VmHWM58388KiB, JPG246ms/57956KiB. 20ms 간격 `/proc` 표본의 단일 실행이며 정확한 최대 RSS·전체 JVM 메모리·성능 보장은 아니다. blank PNG는 빈 출력이었다.
 - 폰트는 공개 noto-cjk의 시험용 다운로드만 사용했고 저장소·런타임 이미지에 추가하지 않았다. 시험 폰트 SHA256=`6bcb2a0703aa137e874fc2dffa85f6c21ba9a67fa329e81b8c801663af7e992a`. 사용자 파일을 사용하거나 외부로 전송하지 않았다. 실제 사용자 캡처/흐림/다단 정확도와 Java/API 결합 검증은 별도다.
 
-## 초안 작성 당시 미검증 기록 (위 실제 결과가 우선)
+## 애플리케이션 연결과 남은 검증
 
-- 공개 curl/다운로드가 거절되어 소스 tarball, LICENSE, `kor.traineddata`, `eng.traineddata`의 **SHA-256을 계산하지 못했다**. `backend/docker/ocr/artifacts.manifest`의 SHA256 값은 `UNVERIFIED`이며, 이 상태에서는 빌드가 추출 전에 실패한다. 해시를 추정해 넣지 않았다.
-- Ubuntu 26.04 `resolute`의 실제 apt 패키지 이름·버전, CMake 옵션 수락 여부, `--version`/`--list-langs`, 이미지 빌드, OCR smoke, 인식률, RAM/시간은 **미검증**이다.
-- 런타임 Leptonica 패키지는 `libleptonica-dev`의 Depends에서 찾고, PNG/JPEG는 설치된 Leptonica의 `ldd`에 `libpng`/`libjpeg`가 있는지로 확인한다. soname 패키지 이름은 이번 세션에서 조회하지 못했다. 확인이 실패하면 root가 `ldd`/apt로 고친다.
-- `automaticExtractionAvailable`는 계속 false여야 한다. 이 이미지 초안만으로 OCR 기능이 켜졌다고 보지 않는다.
+- 운영 기본값은 `applytrack.ocr.enabled=true`다. 가용성은 설정, CLI 버전 5.5.6, kor/eng 모델, 실제 어댑터 연결로 판단한다. 준비 조회의 `automaticExtractionAvailable`는 이 가용성을 따른다.
+- 일반 계약 테스트는 `applytrack.ocr.enabled=false`로 두고 가짜 제공자를 쓸 수 있다. 실제 native 흐름은 `applytrack.ocr.enabled=true`와 실제 엔진·실제 이미지가 필요하다. 가짜 CLI/스텁은 실제 OCR이 아니다.
+- 합성 CLI 판독과 Docker 빌드는 위 기록대로 확인했다. 백엔드 집중 실제 native·전체 테스트는 아직 진행 중/대기이며, HTTP와 새 브라우저 조작은 미검증이다. 합성 이미지 결과를 사용자 캡처 정확도나 일반 RSS/성능 보장으로 쓰지 않는다.
 
-## root가 먼저 할 확인
-
-1. 고정 URL에서 공개 아티팩트를 받아 SHA-256을 계산하고 manifest에 기록한다. GitHub archive checksum은 재생성되면 달라질 수 있으므로, 불일치 시 검증을 건너뛰지 말고 다시 확인한다.
-2. backend 이미지만 다시 빌드한다. Compose 서비스·볼륨·mem_limit는 이번 변경 대상이 아니다.
-3. 빌드가 패키지명·CMake 옵션·`ldd`에서 실패하면 inventory/로그를 보고 런타임 의존만 고친다. 소스/모델 커밋과 Temurin digest는 바꾸지 않는다.
-
-예상 smoke 명령. 통과 기록은 아직 없다. 합성 이미지 인식 결과를 정확도 주장으로 쓰지 않는다.
+확인한 smoke 명령:
 
 ```text
 /opt/applytrack/ocr/bin/tesseract --version
 TESSDATA_PREFIX=/opt/applytrack/ocr/share/tessdata /opt/applytrack/ocr/bin/tesseract --list-langs
 cat /opt/applytrack/ocr/share/inventory/ocr-runtime-inventory.txt
-# 이후 root가 준비한 비식별 합성 PNG/JPEG만 사용
 OMP_THREAD_LIMIT=1 /opt/applytrack/ocr/bin/tesseract <synthetic.png> stdout -l kor+eng --oem 1 --psm 6
 ```
 
