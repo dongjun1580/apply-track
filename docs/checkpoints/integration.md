@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T07:34:03Z
-- Work item: F07 캡처OCR 엔진 도입 검토
+- Updated (UTC): 2026-12-21T07:38:50Z
+- Work item: F07 캡처 OCR 도입안 검토 완료
 - Branch: design/capture-ocr-integration
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: edd6fee
+- Existing commit before this checkpoint: 0233376
 
 ## Progress
 
-문서추출 완료 후다음OCR엔진선택 착수. 현재backend Ubuntu26.04.1LTS를기존이미지일회성readonly실행으로확인. 공식Tesseract5.5.6/언어모델문서조사, runtime/기존job·문항반영흐름2담당worktree생성. 새환경설치전 구체제안준비.
+Cursor 런타임/연동 검토 두 건 종료 및 통합. 기존 backend 내부 Tesseract5.5.6 kor+eng 제안 준비. 설치 전 사용자 확인 대기.
 
 ## Validation
 
-기존이미지OS출력/공식문서열람만. OCR설치·빌드·테스트·정확도측정없음.
+공식 메타데이터와 기존 코드 대조, diff 검사. 실행 중 프로젝트 서비스 없음. OCR 설치/빌드/제품 테스트 없음.
 
 ## Running commands / sessions
 
-Cursor OCR runtime/flow review 실행예정
+None
 
 ## Blockers
 
@@ -24,8 +24,10 @@ None
 
 ## Next action
 
-Cursor2담당 제안검토·통합 및버전/모델고정안·Docker변경/수용기준정리 후사용자확인
+도입안 확인 후 native 빌드와 실제 합성 OCR smoke, V15/API 계약 고정 후 병렬 구현.
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M docs/ocr-flow-review.md
+-  M docs/project-context.md
+- ?? docs/capture-ocr-adoption-plan.md
