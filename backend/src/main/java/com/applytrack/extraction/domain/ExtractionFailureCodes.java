@@ -4,6 +4,7 @@ import java.util.Set;
 
 public final class ExtractionFailureCodes {
     public static final String FILE_UNAVAILABLE = "FILE_UNAVAILABLE";
+    public static final String SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE";
     public static final String WORKER_INTERRUPTED = "WORKER_INTERRUPTED";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
@@ -23,6 +24,7 @@ public final class ExtractionFailureCodes {
             "TIMEOUT",
             "UNSUPPORTED_MEDIA",
             FILE_UNAVAILABLE,
+            SOURCE_UNAVAILABLE,
             WORKER_INTERRUPTED,
             INTERNAL_ERROR
     );

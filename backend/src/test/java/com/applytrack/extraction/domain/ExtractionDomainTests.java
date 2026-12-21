@@ -39,8 +39,24 @@ class ExtractionDomainTests {
         assertThat(ExtractionWarnings.SUCCESS)
                 .containsExactly("LAYOUT_UNVERIFIED", "OCR_NOT_PERFORMED");
         assertThat(ExtractionFailureCodes.safe("PARSE_FAILED")).isEqualTo("PARSE_FAILED");
+        assertThat(ExtractionFailureCodes.safe("SOURCE_UNAVAILABLE")).isEqualTo("SOURCE_UNAVAILABLE");
         assertThat(ExtractionFailureCodes.safe("secret-path")).isEqualTo("INTERNAL_ERROR");
         assertThat(ExtractionFailureCodes.parser("TIMEOUT")).isTrue();
         assertThat(ExtractionFailureCodes.parser("FILE_UNAVAILABLE")).isFalse();
+        assertThat(ExtractionWarnings.CAPTURE_SUCCESS)
+                .containsExactly("OCR_UNVERIFIED", "LAYOUT_UNVERIFIED");
+    }
+
+    @Test
+    void captureFingerprintAndOcrBoundsStayIndependentFromDocumentKeys() {
+        UUID capture = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID retry = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        String first = ExtractionFingerprints.captureCreation(capture, null);
+        assertThat(first).isEqualTo(ExtractionFingerprints.captureCreation(capture, null)).matches("^[0-9a-f]{64}$");
+        assertThat(first).isNotEqualTo(ExtractionFingerprints.captureCreation(capture, retry));
+        assertThat(first).isNotEqualTo(ExtractionFingerprints.creation(capture, null));
+        assertThat(CaptureOcrLimits.exceedsOcrBounds(6000, 2000)).isFalse();
+        assertThat(CaptureOcrLimits.exceedsOcrBounds(6001, 10)).isTrue();
+        assertThat(CaptureOcrLimits.exceedsOcrBounds(4000, 3001)).isTrue();
     }
 }

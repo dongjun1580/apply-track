@@ -1,5 +1,6 @@
 package com.applytrack.preparation.application;
 
+import com.applytrack.extraction.application.parser.CaptureOcrProvider;
 import com.applytrack.files.application.ReadyFileQuery;
 import java.util.List;
 import java.util.Objects;
@@ -8,10 +9,23 @@ import java.util.UUID;
 public final class PreparationService implements PreparationOperations {
     private final PreparationStore store;
     private final ReadyFileQuery files;
+    private final CaptureOcrProvider ocr;
+    private final boolean extractionEnabled;
 
     public PreparationService(PreparationStore store, ReadyFileQuery files) {
+        this(store, files, null, false);
+    }
+
+    public PreparationService(
+            PreparationStore store,
+            ReadyFileQuery files,
+            CaptureOcrProvider ocr,
+            boolean extractionEnabled
+    ) {
         this.store = Objects.requireNonNull(store, "Preparation store is required");
         this.files = Objects.requireNonNull(files, "Ready file query is required");
+        this.ocr = ocr;
+        this.extractionEnabled = extractionEnabled;
     }
 
     public PreparationView get(UUID owner, UUID applicationId) {
@@ -65,7 +79,7 @@ public final class PreparationService implements PreparationOperations {
                 stored.applicationId(),
                 stored.submissionStatus(),
                 stored.revision(),
-                false,
+                extractionEnabled && ocr != null && ocr.available(),
                 captures,
                 questions
         );
