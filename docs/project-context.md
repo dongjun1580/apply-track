@@ -8,7 +8,7 @@
 
 ### F02 전형 단계·결과 직접 기록 완료 (2026-12-21)
 
-- 통합 브랜치 `feature/manual-application-progress`, base=`feature/application-edit-trash`. [진행 계약](application-progress-contract.md)에 따라 progress/stages API·BFF와 `/applications/{id}/progress` 화면, 상세 진입 링크를 구현했다. 제출 상태, 개별 전형 결과(미확인/합격/불합격), 전체 상태(진행 중/최종 합격/최종 불합격/지원 철회)는 독립이며 서류 합격을 최종 합격으로 자동 반영하지 않는다. 새 기록은 지원 완료 후에만 허용하고 준비 중에는 조회·제출 안내만 제공한다. 전체 결과를 진행 중으로 명시적으로 되돌릴 수 있다.
+- 통합 브랜치 `feature/manual-application-progress`, base=`feature/application-edit-trash`, [초안 PR #13](https://github.com/dongjun1580/apply-track/pull/13). [진행 계약](application-progress-contract.md)에 따라 progress/stages API·BFF와 `/applications/{id}/progress` 화면, 상세 진입 링크를 구현했다. 제출 상태, 개별 전형 결과(미확인/합격/불합격), 전체 상태(진행 중/최종 합격/최종 불합격/지원 철회)는 독립이며 서류 합격을 최종 합격으로 자동 반영하지 않는다. 새 기록은 지원 완료 후에만 허용하고 준비 중에는 조회·제출 안내만 제공한다. 전체 결과를 진행 중으로 명시적으로 되돌릴 수 있다.
 - V12는 `job_application` 전체 상태 3개 컬럼과 `application_stage`만 추가한다. 전체/전형 각각의 revision으로 충돌을 검사하고 지원 제출 revision·준비 revision·제출 당시 공고·확정본·제출 파일은 유지한다. 같은 면접 종류를 반복 등록할 수 있고 숨김은 물리 삭제가 아니다. 동일 등록 키/최초 입력 재시도는 수정·숨김 이후 현재 전형을 반환하며 되살리지 않는다. 타인·다른 지원·휴지통은 접근을 차단하고 DB count/page로 활성 전형을 조회한다.
 - 화면은 실패/충돌 시 입력·기준 revision을 유지하고 명시적 최신값 조회 때 폐기를 확인한다. 개별 전형 저장이 작성 중인 전체 상태를 지우지 않으며 다른 전형의 미저장 입력도 보존한다. 응답 유실 등 미해결 등록 요청의 키·입력은 같은 지원의 페이지/재조회에서도 유지해 중복 등록을 방지한다. 지원 전환 시 이전 요청을 무효화하고 pending을 해제한다. 실제 로그인 브라우저 조작은 미검증이다.
 - Cursor 병렬 담당: `H:/apply-track-progress-api`/`feature/manual-progress-api`(API·PG/웹 테스트), `H:/apply-track-progress-ui`/`feature/manual-progress-ui`(Grok 화면·BFF·테스트), `H:/apply-track-progress-docs`/`docs/manual-progress`(문서 초안). 화면 입력 보존·재시도 키·비동기 응답 반영을 같은 UI 담당에 후속 검토시켰다. 루트는 계약/V12·diff 검토·통합·결합 테스트·실행 검사·최종 기록을 수행했다. 최종 기준은 통합 브랜치이며 원격 중간 저장을 완료했다.
