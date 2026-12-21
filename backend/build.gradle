@@ -41,4 +41,6 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// Cached Spring test contexts share PostgreSQL; workers are driven explicitly by each test.
 	systemProperty 'applytrack.extraction.polling-enabled', 'false'
+	systemProperty 'spring.datasource.hikari.maximum-pool-size', '4'
+	systemProperty 'spring.datasource.hikari.minimum-idle', '0'
 }

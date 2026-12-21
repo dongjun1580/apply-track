@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T02:05:58Z
-- Work item: F07/F08 로컬 추출 UI 검사 통과
+- Updated (UTC): 2026-12-21T02:07:31Z
+- Work item: F07/F08 전체검사 DB연결 한도 보완
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 48f9c13
+- Existing commit before this checkpoint: 7c75264
 
 ## Progress
 
-UI 후속 오류코드·검토 revision 늦은응답 보완 통합. 문서 담당 초안 통합. 컨텍스트 이름 충돌 보완 후 백엔드 재검사 실행중.
+빈이름 수정 후279건 중274통과/5실패. 신규 실제파서 결합테스트 컨텍스트의 Flyway가 too many clients already로 기동 실패. 캐시된 테스트컨텍스트별 기본 pool10 누적이원인. 테스트전용 pool최대4/minidle0 및 자동poll비활성 적용, 운영풀/DB설정 불변.
 
 ## Validation
 
-frontend168건 실패/취소/스킵0·lint/typecheck/production build 실제 종료0. 합성실제파서9건 통과 확인. 전체 backend279건 이전실행159실패는 기동빈이름 충돌이었고 중단시도 직전에 이미 종료; 수정후 전체 재검사중. V14독립보존/제약통과.
+backend전체279건중5실패(같은 SourceLetterWorkflow 컨텍스트 DB접속한도). 실제파서9건 및나머지274통과. frontend168건/lint/typecheck/build통과. 수정후전체재검사필요.
 
 ## Running commands / sessions
 
-backend33521
+None
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-backend종료수집 후3서비스HTTP/health·DB17테이블확인·최종문서
+전체backend 재검사 종료확인 후 runtime·최종기록
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M backend/build.gradle
