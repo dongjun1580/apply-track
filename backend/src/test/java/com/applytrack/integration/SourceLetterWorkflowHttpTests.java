@@ -213,7 +213,8 @@ class SourceLetterWorkflowHttpTests {
         List<String> referenceIds = new ArrayList<>();
         submitted.path("items").forEach(item -> referenceIds.add(item.path("id").asText()));
         assertThat(referenceIds).containsExactlyInAnyOrder(resumeReference, letterReference);
-        byte[] downloaded = mvc.perform(get("/api/files/" + file).with(owner)).andExpect(status().isOk())
+        var download = mvc.perform(get("/api/files/" + file).with(owner)).andExpect(request().asyncStarted()).andReturn();
+        byte[] downloaded = mvc.perform(asyncDispatch(download)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         assertThat(new String(downloaded, StandardCharsets.UTF_8)).isEqualTo("%PDF-1.7\npreserved resume\n%%EOF\n");
         mvc.perform(get("/api/applications/trash").with(owner)).andExpect(jsonPath("$.totalElements").value(0));
