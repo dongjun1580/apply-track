@@ -12,7 +12,7 @@
 
 ## 2. 런타임 제안 (미승인·미가용)
 
-루트 제안은 **로컬 Tesseract 5.5.6 native CLI, `kor`+`eng`** 이다. 현재 환경에 없고 사용자 승인 전이다. 승인 전에는 설치·이미지 변경·가짜 판독 성공을 하지 않는다. 미구성 동안 새 캡처 예약/새 재시도만 503 `EXTRACTION_UNAVAILABLE`·행 없음, `automaticExtractionAvailable=false`를 유지한다. 기존 동일 키 재전송·조회는 엔진 가용성보다 먼저 저장된 결과를 반환한다. native CLI는 현재 Compose 백엔드와 별도 실행 환경이므로, 컨테이너에 바이너리를 넣는 안과 호스트 CLI 호출 안을 설치 전에 함께 확인한다.
+루트 제안은 **로컬 Tesseract 5.5.6 native CLI, `kor`+`eng`** 이다. 현재 환경에 없고 사용자 승인 전이다. 승인 전에는 설치·이미지 변경·가짜 판독 성공을 하지 않는다. 미구성 동안 새 캡처 예약/새 재시도만 503 `EXTRACTION_UNAVAILABLE`·행 없음, `automaticExtractionAvailable=false`를 유지한다. 기존 동일 키 재전송·조회는 엔진 가용성보다 먼저 저장된 결과를 반환한다. native CLI는 기존 backend 이미지 내부에 추가하는 안이며, 호스트 설치는 추천하지 않는다. 설치 전 확인 대상은 이 컨테이너 내부 실행 구성이다.
 
 ## 3. V15 DB 델타
 

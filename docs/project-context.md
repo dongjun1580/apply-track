@@ -8,7 +8,7 @@
 
 ### F07 캡처 OCR 도입안 준비 완료 / 설치 전 확인 대기 (2026-12-21)
 
-- 현재 브랜치 `design/capture-ocr-integration`, base=`feature/local-document-extraction`. [공통 도입안](capture-ocr-adoption-plan.md)이 이번 검토 기준이며 [실행 검토](ocr-runtime-review.md)·[연동 검토](ocr-flow-review.md)를 통합했다.
+- 현재 브랜치 `design/capture-ocr-integration`, base=`feature/local-document-extraction`, [초안 PR #17](https://github.com/dongjun1580/apply-track/pull/17). [공통 도입안](capture-ocr-adoption-plan.md)이 이번 검토 기준이며 [실행 검토](ocr-runtime-review.md)·[연동 검토](ocr-flow-review.md)를 통합했다.
 - 추천은 기존 backend 컨테이너 안의 Tesseract5.5.6 CLI와 고정 tessdata_fast kor+eng다. 호스트 설치·새 서비스·JNI는 추천하지 않는다. API 사용료·캡처 외부 전송이 없는 로컬 처리지만 CPU/RAM은 사용한다. 소스/모델 커밋 메타데이터를 확인했으며 실제 아티팩트 SHA256·native 의존성 목록·호환성·인식률은 설치 후 검증 대상이다.
 - Cursor 2담당이 별도 worktree에서 런타임과 기존 작업/문항 흐름을 검토했고 모두 종료했다. 루트는 기존 코드·공식 자료 대조와 통합 문서를 작성했다. 설치·Dockerfile/코드/DDL 변경·제품 테스트·실제 OCR 실행은 하지 않았다. 기존 PDF/DOCX 검증 기록을 OCR 통과로 재사용하지 않는다.
 - 다음: AGENTS의 새 실행 구성 설치 전 확인 규칙에 따라 구체적 도입안을 사용자에게 확인한다. 승인 후 엔진 빌드/한국어·영어 합성 이미지 smoke와 자원 측정 → V15·출력 포트/API 계약 고정 → 작업/API, OCR 어댑터, 준비 화면을 병렬 구현한다. 문항은 사용자 로컬 초안 반영과 기존 PUT 확인을 거쳐 저장하며 자동 확인하지 않는다.
