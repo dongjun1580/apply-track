@@ -24,6 +24,6 @@
 - 고정 소스/모델/라이선스 SHA256은 `backend/docker/ocr/artifacts.manifest`에 계산·기록했고 Docker 빌드가 통과했다. 이미지에서 Tesseract 5.5.6, Leptonica 1.86.0, kor/eng 두 언어를 확인했다.
 - 합성 1600×500 PNG/JPEG에서 한국어 두 문장과 영어 한 문장을 실제 CLI로 읽었다. PNG 343ms/관측 VmHWM 58388KiB, JPG 246ms/57956KiB는 20ms 표본의 단일 이미지이며 일반 RSS·성능 보장이 아니다. 빈 이미지는 빈 출력이었다.
 - 프론트 179건/lint/typecheck/build는 통과했다.
-- 가짜 CLI 어댑터 11건은 최신 가용성 캐시 변경 전에 통과했다. 일반 계약 테스트는 OCR을 끄고 가짜 제공자를 쓸 수 있으며, 이 결과는 실제 OCR이 아니다. native 흐름은 `applytrack.ocr.enabled=true`와 실제 엔진·실제 이미지가 필요하다.
+- 가짜 CLI 어댑터13건은 최종 전체 회귀에 포함해 통과했다. 일반 계약 테스트는 OCR을 끄고 가짜 제공자를 쓸 수 있으며, 이 결과는 실제 OCR이 아니다. native 흐름은 `applytrack.ocr.enabled=true`와 실제 엔진·실제 이미지가 필요하다.
 - 독립 스키마의 V14→V15는 기존 검토 문서 텍스트 스냅샷·요청 유일·XOR·정확한 문서 FK를 확인하고 롤백했다.
-- 백엔드 집중 실제 native와 전체 테스트는 아직 실행 중/대기이며 통과 건수를 적지 않는다. HTTP와 새 브라우저 조작은 미검증이다.
+- 최종 전체 백엔드306건/bootJar와 HTTP277조건이 통과했다. 실제 native 결합3건과 별도 어댑터13건을 구분하며 [검증 기록](capture-ocr-validation.md)을 따른다. 실제 로그인 브라우저 조작은 미검증이다.

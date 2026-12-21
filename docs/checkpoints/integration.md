@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T08:24:47Z
-- Work item: F07 OCR 최종 전체 회귀 대기
+- Updated (UTC): 2026-12-21T08:29:07Z
+- Work item: F07 캡처 OCR 구현 및 검증 완료
 - Branch: feature/capture-ocr
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d1c213d
+- Existing commit before this checkpoint: d38d3fc
 
 ## Progress
 
-cleanup 최종 ACK 뒤에만 영구 불가를 결정하도록 수정. 루트는 프로세스 종료 뒤 pipe닫기 순서와 별도 drain 유예/timeout8초 회귀 단언 추가. 어댑터13건 집중 통과, HTTP277조건+readiness/홈HTML3검사 통과. 모든 Cursor 종료.
+로컬 엔진/지속 큐/API/원문 미리보기/사용자 문항 초안 추가 통합 완료. PR18 초안. 생성자·지문·개행/UUID·가용성·최종cleanup ACK 보완. 모든 CLI/프로젝트 컨테이너 종료, 볼륨/worktree 보존.
 
 ## Validation
 
-최종 전체 test/bootJar 75592 실행 중, 새 실패 보고 없음. 실제PG V14→V15 검토문서스냅샷/요청유일/XOR/문서FK/캡처다른파일FK 거부 통과 후 롤백. frontend179/lint/typecheck/build 통과. 이전 전체306건2실패는 cleanup 수정 전 결과.
+백엔드 전체306 실패/오류/스킵0 test/bootJar, 프론트179 실패/취소/스킵0 lint/typecheck/build, HTTP277+health/HTML, 최종JAR 재기동 후 캡처22/health 재확인. 실제native3/가짜CLI13. V14→V15 보존/XOR/요청유일/정확문서FK/캡처다른파일FK 거부 롤백. Flyway1~15 성공·업무17테이블0행.
 
 ## Running commands / sessions
 
-최종 전체 backend test/bootJar 75592; db 실행, backend/frontend 서비스 중단
+None
 
 ## Blockers
 
@@ -24,8 +24,16 @@ None
 
 ## Next action
 
-75592 완료 수집. 전체통과 XML 확인 후 .local/finalize-capture-docs.py 실행, 최신 인수인계/PR갱신. 최종 서비스 health+캡처22조건 재확인 후 모든서비스중단·업무행수 확인.
+제거 캡처 이력 UI 진입점·실제캡처 UX·AI 자기소개서 수정안 공급자/계약 검토. 실제 Google/사람인·브라우저·AI/Gmail 미검증/후속. native 설치 승인은 이미 받음.
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M docs/architecture.md
+-  M docs/capture-ocr-adoption-plan.md
+-  M docs/capture-ocr-contract.md
+-  M docs/capture-recognition-design.md
+-  M docs/data-model.md
+-  M docs/implementation-map.md
+-  M docs/ocr-engine-runtime.md
+-  M docs/project-context.md
+- ?? docs/capture-ocr-validation.md

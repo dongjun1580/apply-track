@@ -17,7 +17,7 @@
 - `apply-track-ocr-smoke` 이미지 빌드가 완료됐고 CLI5.5.6, Leptonica1.86.0, kor/eng 두 언어를 확인했다. CMake curl/archive 지원은 OFF다. 개발 헤더·static archive는 최종 복사 전에 제거했다.
 - runtime 패키지는 `libleptonica6=1.86.0-1`, `libpng16-16t64=1.6.57-1ubuntu0.1`, `libjpeg-turbo8=2.1.5-4ubuntu4`, `libgomp1=16-20260322-1ubuntu1.1` 등이며 전체 inventory는 이미지 `/opt/applytrack/ocr/share/inventory/ocr-runtime-inventory.txt`에 남는다. apt 저장소는 snapshot 고정이 아니므로 미래 빌드의 패키지 바이트까지 동일하다고 보장하지 않는다.
 - `scripts/GenerateOcrSmokeImages.java`와 로컬 시험용 NotoSansCJKkr-Regular 폰트로 만든 1600×500 PNG/JPEG에서 한국어 두 문장과 영어 한 문장을 읽었다. PNG343ms/관측 VmHWM58388KiB, JPG246ms/57956KiB. 20ms 간격 `/proc` 표본의 단일 실행이며 정확한 최대 RSS·전체 JVM 메모리·성능 보장은 아니다. blank PNG는 빈 출력이었다.
-- 폰트는 공개 noto-cjk의 시험용 다운로드만 사용했고 저장소·런타임 이미지에 추가하지 않았다. 시험 폰트 SHA256=`6bcb2a0703aa137e874fc2dffa85f6c21ba9a67fa329e81b8c801663af7e992a`. 사용자 파일을 사용하거나 외부로 전송하지 않았다. 실제 사용자 캡처/흐림/다단 정확도와 Java/API 결합 검증은 별도다.
+- 폰트는 공개 noto-cjk의 시험용 다운로드만 사용했고 저장소·런타임 이미지에 추가하지 않았다. 시험 폰트 SHA256=`6bcb2a0703aa137e874fc2dffa85f6c21ba9a67fa329e81b8c801663af7e992a`. 사용자 파일을 사용하거나 외부로 전송하지 않았다. 이 CLI 관측만으로 Java/API 결합을 검증했다고 보지 않는다. 최종 결합 검증은 [캡처 OCR 검증 기록](capture-ocr-validation.md)을 따른다.
 
 같은 생성기로 변형한 합성 PNG를 1536MiB 한도 일회성 컨테이너에서 추가 실행했다. 아래 시간·메모리는 각 1회/20ms 간격 표본이며 엔진 프로세스만의 관측값이다. 전체 backend JVM 메모리나 일반 정확도를 보장하지 않는다.
 
@@ -34,7 +34,7 @@
 
 - 운영 기본값은 `applytrack.ocr.enabled=true`다. 가용성은 설정, CLI 버전 5.5.6, kor/eng 모델, 실제 어댑터 연결로 판단한다. 준비 조회의 `automaticExtractionAvailable`는 이 가용성을 따른다.
 - 일반 계약 테스트는 `applytrack.ocr.enabled=false`로 두고 가짜 제공자를 쓸 수 있다. 실제 native 흐름은 `applytrack.ocr.enabled=true`와 실제 엔진·실제 이미지가 필요하다. 가짜 CLI/스텁은 실제 OCR이 아니다.
-- 합성 CLI 판독과 Docker 빌드는 위 기록대로 확인했다. 백엔드 집중 실제 native·전체 테스트는 아직 진행 중/대기이며, HTTP와 새 브라우저 조작은 미검증이다. 합성 이미지 결과를 사용자 캡처 정확도나 일반 RSS/성능 보장으로 쓰지 않는다.
+- 합성 CLI 판독과 Docker 빌드는 위 기록대로 확인했다. 최종 백엔드306건/bootJar·실제 native 결합3건·어댑터13건과 HTTP277조건은 [검증 기록](capture-ocr-validation.md)을 따른다. 실제 로그인 브라우저 조작은 미검증이다. 합성 이미지 결과를 사용자 캡처 정확도나 일반 RSS/성능 보장으로 쓰지 않는다.
 
 확인한 smoke 명령:
 

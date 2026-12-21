@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-로컬 문서 텍스트 추출의 물리 구현은 17절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. V14는 `content_extraction`을 추가하고 `document_version`에 정확한 파일 식별 유일키를 둔다. 기존 파일 READY·불변 문서 버전을 재사용하고 작업/불변 결과의 수명을 구분한다. V14 적용·제약/기존 이력 보존과 실행 검증을 통과했다. 캡처 OCR의 V15 확장은 18절과 [캡처 OCR 첫 구현 계약](capture-ocr-contract.md)을 따른다. 독립 스키마에서 V14→V15를 적용해 기존 검토된 문서 텍스트 스냅샷·요청 유일·출처 XOR·정확한 문서 FK를 확인하고 롤백했다. 백엔드 집중/전체 테스트와 HTTP·브라우저 검증은 아직 남아 있다. 아래 이전 기능의 검증 이력과 구별한다.
+로컬 문서 텍스트 추출의 물리 구현은 17절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. V14는 `content_extraction`을 추가하고 `document_version`에 정확한 파일 식별 유일키를 둔다. 기존 파일 READY·불변 문서 버전을 재사용하고 작업/불변 결과의 수명을 구분한다. V14 적용·제약/기존 이력 보존과 실행 검증을 통과했다. 캡처 OCR의 V15 확장은 18절과 [캡처 OCR 첫 구현 계약](capture-ocr-contract.md)을 따른다. 독립 스키마에서 V14→V15를 적용해 기존 검토된 문서 텍스트 스냅샷·요청 유일·출처 XOR·정확한 문서 FK를 확인하고 롤백했다. 최종 백엔드/HTTP 검증은 [캡처 OCR 검증 기록](capture-ocr-validation.md)을 따르며 실제 로그인 브라우저 조작은 미검증이다. 아래 이전 기능의 검증 이력과 구별한다.
 
 작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 목표 ERD의 `SCHEDULE`/`REVIEW_TASK`는 V13 `application_schedule`/`review_task`로 구체화하며, 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. 기존 지원·전형을 재사용하고 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 로컬 문서 추출의 V14는 17절, 캡처 OCR의 V15는 18절에 구분하며, 기존 V1~V14는 수정하지 않는다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
 
@@ -385,7 +385,7 @@ V14의 `content_extraction`은 UUID PK, `owner_id`, `kind` CHECK=`DOCUMENT_TEXT`
 
 ## 18. 캡처 OCR 작업의 물리 확장 (F07, 2026-12-21)
 
-[캡처 OCR 첫 구현 계약](capture-ocr-contract.md)에 원문 스냅샷·미리보기·사용자 편집·기존 문항 저장 규칙을 연결한다. V15는 기존 `content_extraction`과 `question_capture`를 확장하며 V1~V14 파일은 수정하지 않는다. 화면용 별도 작업 테이블이나 파일 사본을 만들지 않는다. 독립 임시 스키마에서 V14 데이터를 넣은 뒤 V15를 적용해 기존 검토된 문서 텍스트 스냅샷, `(owner_id, kind, request_id)` 유일, 출처 XOR, 정확한 문서 버전 FK를 확인하고 전체 롤백했다. 백엔드 집중/전체 테스트와 HTTP·브라우저 검증은 아직 남아 있다.
+[캡처 OCR 첫 구현 계약](capture-ocr-contract.md)에 원문 스냅샷·미리보기·사용자 편집·기존 문항 저장 규칙을 연결한다. V15는 기존 `content_extraction`과 `question_capture`를 확장하며 V1~V14 파일은 수정하지 않는다. 화면용 별도 작업 테이블이나 파일 사본을 만들지 않는다. 독립 임시 스키마에서 V14 데이터를 넣은 뒤 V15를 적용해 기존 검토된 문서 텍스트 스냅샷, `(owner_id, kind, request_id)` 유일, 출처 XOR, 정확한 문서 버전 FK를 확인하고 전체 롤백했다. 최종 백엔드/HTTP 검증은 [캡처 OCR 검증 기록](capture-ocr-validation.md)을 따르며 실제 로그인 브라우저 조작은 미검증이다.
 
 ```mermaid
 erDiagram
