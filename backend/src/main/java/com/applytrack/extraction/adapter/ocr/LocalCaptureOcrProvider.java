@@ -67,6 +67,9 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
     private Process liveProcess;
     private ProcessHandle liveRoot;
     private final Set<ProcessHandle> trackedHandles = new LinkedHashSet<>();
+    private Thread stdoutDrain;
+    private Thread stderrDrain;
+    private boolean drainUnconfirmed;
 
     @Autowired
     public LocalCaptureOcrProvider(
@@ -250,6 +253,9 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
         AtomicBoolean stdoutOverflow = new AtomicBoolean(false);
         AtomicBoolean stdoutFailed = new AtomicBoolean(false);
         AtomicBoolean stderrFailed = new AtomicBoolean(false);
+        NativeOutput result = null;
+        ParserFailure failure = null;
+        drainUnconfirmed = false;
         try {
             ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
             builder.redirectErrorStream(false);
@@ -266,38 +272,31 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
             stderrThread = startDrain("ocr-stderr", () -> drainDiscard(running.getErrorStream()), stderrFailed);
             boolean exited = waitForExit(process, timeBudget);
             if (!exited) {
-                terminate(process);
                 throw new ParserFailure("TIMEOUT");
+            }
+            if (anyKnownAlive()) {
+                throw new ParserFailure("PARSE_FAILED");
             }
             joinDrain(stdoutThread, timeBudget);
             joinDrain(stderrThread, timeBudget);
             if (stdoutFailed.get() || stderrFailed.get()) {
                 throw new ParserFailure("PARSE_FAILED");
             }
-            if (!confirmIdle()) {
-                unusable = true;
-                throw new ParserFailure("PARSE_FAILED");
-            }
-            return new NativeOutput(process.exitValue(), stdout.get(), stdoutOverflow.get());
-        } catch (ParserFailure failure) {
-            terminateQuietly(process);
-            throw failure;
+            result = new NativeOutput(process.exitValue(), stdout.get(), stdoutOverflow.get());
+        } catch (ParserFailure error) {
+            failure = error;
         } catch (IOException | RuntimeException error) {
-            terminateQuietly(process);
-            throw new ParserFailure("PARSE_FAILED");
+            failure = new ParserFailure("PARSE_FAILED");
         } finally {
-            closeProcessStreams(process);
-            interruptQuietly(stdoutThread);
-            interruptQuietly(stderrThread);
-            joinQuietly(stdoutThread);
-            joinQuietly(stderrThread);
-            if (drainAlive(stdoutThread) || drainAlive(stderrThread)) {
-                unusable = true;
-            }
-            if (!confirmIdle()) {
-                unusable = true;
-            }
+            settleNative(process, stdoutThread, stderrThread);
         }
+        if (failure != null) {
+            throw failure;
+        }
+        if (result == null || anyKnownAlive() || drainsAlive()) {
+            throw new ParserFailure("PARSE_FAILED");
+        }
+        return result;
     }
 
     private static Thread startDrain(String name, DrainTask task, AtomicBoolean failed) {
@@ -369,38 +368,58 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
         }
     }
 
-    private void terminate(Process process) {
+    private void settleNative(Process process, Thread stdoutThread, Thread stderrThread) {
         if (process != null) {
             liveProcess = process;
             rememberDescendants(process);
         } else {
             rememberDescendants(liveProcess);
         }
-        if (liveProcess == null && trackedHandles.isEmpty()) {
+        stdoutDrain = stdoutThread;
+        stderrDrain = stderrThread;
+        long deadlineNanos = System.nanoTime() + OcrLimits.TERMINATION_GRACE.toNanos();
+        try {
+            closeProcessStreams(process != null ? process : liveProcess);
+            interruptQuietly(stdoutThread);
+            interruptQuietly(stderrThread);
+            if (anyKnownAlive()) {
+                cleanupUntil(deadlineNanos);
+            }
+            joinUntil(stdoutThread, deadlineNanos);
+            joinUntil(stderrThread, deadlineNanos);
+        } catch (RuntimeException ignored) {
+            rememberDescendants(liveProcess);
+        }
+        drainUnconfirmed = drainAlive(stdoutDrain) || drainAlive(stderrDrain);
+        acknowledgeIdle();
+    }
+
+    private void cleanupUntil(long deadlineNanos) {
+        rememberDescendants(liveProcess);
+        if (!anyKnownAlive()) {
             return;
         }
-        long started = System.nanoTime();
-        long graceNanos = OcrLimits.TERMINATION_GRACE.toNanos();
-        long termDeadline = started + (graceNanos / 2L);
-        long killDeadline = started + graceNanos;
+        long now = System.nanoTime();
+        long remaining = Math.max(0L, deadlineNanos - now);
+        long termDeadline = now + (remaining / 2L);
         signalTracked(false);
-        waitKnownHandles(termDeadline);
+        waitAndSweep(termDeadline, false);
         if (anyKnownAlive()) {
             rememberDescendants(liveProcess);
             signalTracked(true);
-            waitKnownHandles(killDeadline);
-        }
-        if (anyKnownAlive()) {
-            unusable = true;
+            waitAndSweep(deadlineNanos, true);
         }
     }
 
-    private void terminateQuietly(Process process) {
-        try {
-            terminate(process);
-        } catch (RuntimeException ignored) {
-            unusable = true;
+    private void waitAndSweep(long deadlineNanos, boolean forcibly) {
+        while (anyKnownAlive() && System.nanoTime() < deadlineNanos) {
+            rememberDescendants(liveProcess);
+            signalTracked(forcibly);
+            waitKnownHandles(Math.min(
+                    deadlineNanos,
+                    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(OcrLimits.PROCESS_POLL_MILLIS)));
         }
+        waitKnownHandles(deadlineNanos);
     }
 
     private void rememberDescendants(Process process) {
@@ -435,10 +454,10 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
 
     private void signalTracked(boolean forcibly) {
         rememberDescendants(liveProcess);
-        List<ProcessHandle> handles = new ArrayList<>(trackedHandles);
-        for (int pass = 0; pass < handles.size() + 1; pass++) {
+        for (int pass = 0; pass < trackedHandles.size() + 2; pass++) {
+            rememberDescendants(liveProcess);
             boolean signaledLeaf = false;
-            for (ProcessHandle handle : handles) {
+            for (ProcessHandle handle : new ArrayList<>(trackedHandles)) {
                 if (!handle.isAlive() || isRootHandle(handle) || hasLiveChild(handle)) {
                     continue;
                 }
@@ -449,7 +468,8 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
                 break;
             }
         }
-        for (ProcessHandle handle : handles) {
+        rememberDescendants(liveProcess);
+        for (ProcessHandle handle : new ArrayList<>(trackedHandles)) {
             if (!isRootHandle(handle) && handle.isAlive()) {
                 signal(handle, forcibly);
             }
@@ -486,20 +506,37 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
     }
 
     private boolean confirmIdle() {
-        if (liveProcess == null && trackedHandles.isEmpty()) {
+        refreshDrainState();
+        if (liveProcess == null && trackedHandles.isEmpty() && !drainUnconfirmed) {
             return !unusable;
         }
         if (anyKnownAlive()) {
-            terminate(liveProcess);
+            cleanupUntil(System.nanoTime() + OcrLimits.TERMINATION_GRACE.toNanos());
         }
-        if (anyKnownAlive()) {
-            unusable = true;
+        refreshDrainState();
+        return acknowledgeIdle();
+    }
+
+    private boolean acknowledgeIdle() {
+        refreshDrainState();
+        if (anyKnownAlive() || drainUnconfirmed) {
             return false;
         }
         liveProcess = null;
         liveRoot = null;
         trackedHandles.clear();
-        return true;
+        stdoutDrain = null;
+        stderrDrain = null;
+        drainUnconfirmed = false;
+        return !unusable;
+    }
+
+    private void refreshDrainState() {
+        drainUnconfirmed = drainsAlive();
+    }
+
+    private boolean drainsAlive() {
+        return drainAlive(stdoutDrain) || drainAlive(stderrDrain);
     }
 
     private boolean anyKnownAlive() {
@@ -638,12 +675,13 @@ public final class LocalCaptureOcrProvider implements CaptureOcrProvider {
         }
     }
 
-    private static void joinQuietly(Thread thread) {
+    private static void joinUntil(Thread thread, long deadlineNanos) {
         if (thread == null) {
             return;
         }
+        long leftMillis = TimeUnit.NANOSECONDS.toMillis(Math.max(0L, deadlineNanos - System.nanoTime()));
         try {
-            thread.join(OcrLimits.TERMINATION_GRACE.toMillis());
+            thread.join(Math.max(1L, leftMillis));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }

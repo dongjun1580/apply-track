@@ -16,8 +16,8 @@ final class OcrLimits {
     static final int MAX_PROBE_STDOUT_BYTES = 16_384;
     static final Duration MAX_WALL_BUDGET = Duration.ofSeconds(30);
     static final Duration DEFAULT_PROBE_BUDGET = Duration.ofSeconds(5);
-    // Parsing deadline is 30s; termination and drain waits have separate bounded grace.
-    // Repeated cleanup paths can add time, so total request time is not exactly 31s.
+    // Parsing deadline is 30s; process-tree and drain cleanup share one bounded grace.
+    // Permanent unavailability is decided only after that final cleanup check.
     static final Duration TERMINATION_GRACE = Duration.ofSeconds(1);
     static final long PROCESS_POLL_MILLIS = 25L;
     static final int READ_BUFFER = 8192;
