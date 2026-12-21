@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:14:52Z
-- Work item: F02 일정·할 일 백엔드 통과
+- Updated (UTC): 2026-12-21T01:18:00Z
+- Work item: F02 일정·할 일 UI 통합
 - Branch: feature/manual-schedules-tasks
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d53257c
+- Existing commit before this checkpoint: 57c06aa
 
 ## Progress
 
-일정/할 일 API·도메인/PG/웹 구현과 제출파일·확정본·전형·일정·할 일 휴지통복구 결합 검증 완료. UI 후속 검토 진행 중.
+UI 후속: 고정UTC+09·초/마이크로초 보존, 자원별 취소/세대 무효화, URL 검증·제품 문구 보완 검토·통합. 루트는 부모/각 목록 모두 조회 완료 때까지 입력 잠금을 유지하도록 보완.
 
 ## Validation
 
-전체 backend test/bootJar 종료0, V12→V13 독립 보존/제약 통과. frontend/runtime 대기.
+backend250건 실패/오류/스킵0·bootJar, V12→V13 보존/제약 통과. frontend tests/lint/typecheck 통과 후 production build 실행 중. 전체 frontend 검사 종료는 아직 미확정.
 
 ## Running commands / sessions
 
-Cursor UI후속27865
+frontend50146; 기본backend/db 실행 중
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-UI후속 검토·통합 및 frontend tests/lint/type/build, HTTP
+frontend 종료 수집 후 실제 컨테이너 HTTP/health 검사와 최종 기록
 
 ## Changes before this checkpoint write
 
