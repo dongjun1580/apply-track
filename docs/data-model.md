@@ -1,6 +1,6 @@
 # 데이터 관계 설계 초안
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일·일정·할 일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 목표 ERD의 `SCHEDULE`/`REVIEW_TASK`는 V13 `application_schedule`/`review_task`로 구체화하며, 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. 기존 지원·전형을 재사용하고 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
 
 ## 1. 중심 구조
 
@@ -128,7 +128,7 @@ erDiagram
 
 구현안: 휴지통의 지원 건은 일반 목록·일정·새 감지 연결/승인 대상에서 제외하고 복원 시 기존 제출 상태를 유지한다. 영구 삭제는 지원에 종속된 참조를 정리하되, 다른 지원에서도 쓰는 기본 문서·파일을 함께 삭제하지 않는다. 물리 파일은 모든 참조 해제를 확인한 뒤 정리한다. 파일 저장소 정리는 DB 트랜잭션과 구분하여 실패 시 재시도한다.
 
-영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다. 이번 F02 수정·휴지통·복구는 기존 `trashed_at`으로 행을 유지한 채 일반 목록에서 제외하고 복구하며, 영구 삭제·자동 비우기는 포함하지 않는다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 전형 행은 지원 휴지통 이동 시 유지하고, 휴지통 지원의 전형 API는 404이며 복구하면 같은 전형이 다시 보인다. 전형 제거는 물리 삭제가 아니라 숨김이다. 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다.
+영구 삭제한 지원을 메일 재수집으로 복원하거나 자동 재연결하지 않는다. 감지의 대상 FK 정리와 재처리 방지 최소 기록의 처리, 원문·캡처 보존 기간, 휴지통 자동 비우기 여부는 상세 계약에서 정한다. 전체 FK에 일괄 CASCADE를 적용하지 않는다. 현재 단계에서는 어떤 실제 데이터도 삭제하지 않았다. 이번 F02 수정·휴지통·복구는 기존 `trashed_at`으로 행을 유지한 채 일반 목록에서 제외하고 복구하며, 영구 삭제·자동 비우기는 포함하지 않는다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 전형 행은 지원 휴지통 이동 시 유지하고, 휴지통 지원의 전형 API는 404이며 복구하면 같은 전형이 다시 보인다. 전형 제거는 물리 삭제가 아니라 숨김이다. 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 일정·할 일 행도 지원 휴지통 이동 시 유지하고, 휴지통 지원의 일정·할 일 API는 404이며 복구하면 같은 ID로 다시 보인다. 일정·할 일 제거는 물리 삭제가 아니라 숨김이다. 연결된 전형이 숨겨져도 일정 행은 유지한다. 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다.
 
 ## 6. 작업 연결과 검증 범위
 
@@ -137,7 +137,7 @@ erDiagram
 | F01/F06 | 지원·공고 정보 | 추출 확인 후 저장·재조회, URL 중복 별도 지원 허용 |
 | F07 | 문항·기본 문서 버전·선택 관계·답변 버전 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지 |
 | F08 | 실제 제출 서류·불변 버전 | 기본 파일 교체/목록 삭제 후에도 제출한 정확한 내용 열람 |
-| F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책. 전형·전체 결과의 V12 물리 구현은 15절이며 실행 검증을 통과했다. 일정·할 일은 후속 |
+| F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책. 전형·전체 결과의 V12 물리 구현은 15절이며 실행 검증을 통과했다. 일정·할 일의 V13 물리 구현은 16절이며 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다 |
 | F03/F04 | 계정·수집 실행·메시지·감지 | 자동 수집, 재연결·중복·부분 실패, 승인 중복 방지와 원자적 반영 |
 | F05 | 전체 흐름 | 실제 UI·API·DB·파일·Gmail 경로 통합 확인 |
 
@@ -177,7 +177,7 @@ erDiagram
 
 ## 8. 계정·지원 등록의 실제 물리 구현 (2026-12-20)
 
-전체 목표 ERD 중 `OWNER`는 `app_user`, `APPLICATION`의 현재 공고/제출 관리값은 `job_application`으로 구현했다. 사용자와 외부 로그인 식별자는 의미·수명이 달라 `external_identity`로 분리했다. 이메일 변경으로 소유자가 달라지지 않으며 Gmail 연결을 로그인 계정과 혼동하지 않는다. 기존 업무 테이블은 없었으므로 중복 저장소를 새로 만든 변경은 아니다. 문서 테이블은 이후 절에서 구현했다. 전형은 V12·15절의 `application_stage`로 구현하고 실행 검증했다. 메일·일정·할 일 테이블은 후속이다. 제출 당시 공고 보존은 아래9절의 V4로 구현했다.
+전체 목표 ERD 중 `OWNER`는 `app_user`, `APPLICATION`의 현재 공고/제출 관리값은 `job_application`으로 구현했다. 사용자와 외부 로그인 식별자는 의미·수명이 달라 `external_identity`로 분리했다. 이메일 변경으로 소유자가 달라지지 않으며 Gmail 연결을 로그인 계정과 혼동하지 않는다. 기존 업무 테이블은 없었으므로 중복 저장소를 새로 만든 변경은 아니다. 문서 테이블은 이후 절에서 구현했다. 전형은 V12·15절의 `application_stage`로 구현하고 실행 검증했다. 일정·할 일은 V13·16절의 `application_schedule`/`review_task`로 구체화하며 스키마를 적용하고 실행 검증했다. 메일 테이블은 후속이다. 제출 당시 공고 보존은 아래9절의 V4로 구현했다.
 
 ```mermaid
 erDiagram
@@ -335,3 +335,27 @@ erDiagram
 `application_stage`는 `kind` `RECEIPT`/`DOCUMENT`/`TEST`/`INTERVIEW`/`OTHER`, `title` 길이 1 이상 VARCHAR(200), `result` `UNKNOWN`/`PASSED`/`FAILED`, 양의 `position`, `revision` 0 이상, `request_id`, 불변 `creation_fingerprint`(소문자 hex 64자), `created_at`/`updated_at`/`hidden_at`을 둔다. `(application_id, request_id)`와 `(application_id, position)`은 숨김 포함 유일이고, `(id, application_id, owner_id)`도 유일이다. 활성 목록은 `hidden_at IS NULL`인 행을 `position`/`id` 순으로 조회하는 부분 인덱스를 사용한다. 같은 단계 반복은 허용하며 종류 유일성은 두지 않는다. 참조 중 물리 삭제 API는 추가하지 않았고 FK는 기본 RESTRICT다.
 
 전체 상태 PUT은 `overall_revision`/`overall_updated_at`만, 전형 수정은 해당 전형의 `kind`/`title`/`result`/`revision`/`updated_at`만, 숨김은 `hidden_at`/`updated_at`/`revision`만 갱신한다. 지원 제출 revision·준비 revision·제출 상태·당시 공고·서류·초안·확정본은 유지한다. 숨긴 전형의 같은 등록 키 재시도는 현재 숨김 결과를 반환할 뿐 행을 다시 살리지 않는다. 휴지통 지원의 전형 행은 유지하고 일반 전형 API는 404다.
+
+## 16. 일정과 확인할 일의 물리 구현 (F02, 2026-12-21)
+
+[일정·할 일 직접 관리 계약](schedules-tasks-contract.md)에 면접·시험 일정과 확인할 일의 직접 관리 규칙을 연결했다. V13은 개념 `SCHEDULE`/`REVIEW_TASK`를 신규 `application_schedule`/`review_task`로 두는 계약이다. 기존 V1~V12 마이그레이션과 지원·전형·서류·초안 데이터는 유지한다. 기존 지원·`application_stage`를 재사용한다. V13 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다.
+
+```mermaid
+erDiagram
+    job_application ||--o{ application_schedule : schedules
+    application_stage o|--o{ application_schedule : contextualizes
+    job_application ||--o{ review_task : requires
+```
+
+| 실제 테이블 | 별도 저장 이유·키·수명 |
+|---|---|
+| `application_schedule` | 지원별 반복 일정. UUID PK, `(application_id, owner_id)` 복합 FK. 선택적 `stage_id`는 `(stage_id, application_id, owner_id)` 복합 FK로 같은 지원·소유자 전형만 연결. 독립 ID·상태·revision |
+| `review_task` | 지원별 반복 확인할 일. UUID PK, `(application_id, owner_id)` 복합 FK. 전형 FK 없음. 독립 ID·상태·revision. 실제 전형/전체 결과와 구분 |
+
+일정과 할 일은 각각 독립적으로 반복되고, 각자 식별·상태·revision·완료 조건을 가지므로 `job_application`/`application_stage`의 단일 컬럼이나 JSON에 합치지 않는다. 한 전형에 여러 일정이 있을 수 있고 전형 미지정 일정도 허용한다. 할 일은 일정·전형 결과와 다른 완료 조건을 가진다. 화면·API 추가만으로 테이블을 늘리는 변경이 아니다.
+
+두 테이블은 UUID PK, `application_id`/`owner_id` NOT NULL 복합 FK→`job_application(id, owner_id)`, `request_id` UUID NOT NULL, `creation_fingerprint` VARCHAR(64) 소문자 hex, `title` VARCHAR(200) NOT NULL 길이>0, `notes` VARCHAR(4000) NOT NULL DEFAULT '', 허용 목록 `status` CHECK, `revision` BIGINT>=0 default 0, nullable `completed_at`, NOT NULL `created_at`/`updated_at`, nullable `hidden_at`을 둔다. `UNIQUE(application_id, request_id)`, `UNIQUE(id, application_id, owner_id)`다. 완료 상태와 `completed_at` null 여부 CHECK를 둔다.
+
+`application_schedule`은 추가로 nullable `stage_id` UUID 복합 FK→`application_stage(id, application_id, owner_id)`, `starts_at` TIMESTAMPTZ NOT NULL CHECK UTC 연도 1~9999, `time_zone` VARCHAR(32) CHECK=`Asia/Seoul`, `location`/`join_url`/`materials` VARCHAR(2000) NOT NULL DEFAULT ''를 둔다. `review_task`는 추가로 `link_url` VARCHAR(2000) NOT NULL DEFAULT ''를 둔다. FK는 기본 RESTRICT다. 활성 일정 인덱스는 `(owner_id, starts_at, id) WHERE hidden_at IS NULL AND status='PLANNED'`, 지원별 일정은 `(application_id, starts_at, id) WHERE hidden_at IS NULL`이다. 할 일 지원별 인덱스는 `(application_id, created_at, id) WHERE hidden_at IS NULL`이다.
+
+일정 `stage_id`는 null 또는 같은 지원·소유자의 활성 전형이다. 기존 연결 전형이 숨겨져도 일정 행은 유지하고, 수정에서 동일 `stage_id` 유지·연결 해제는 가능하며 새 연결/변경 대상만 활성 검사한다. 할 일은 전형 FK 없이 지원에 종속된다. 일정 변경은 해당 일정 revision만, 할 일 변경은 해당 할 일 revision만 갱신한다. 부모 지원 `revision`/`updated_at`, `preparation_revision`, `overall_revision`/`updated_at`, 전형 revision, 제출 공고·서류·확정본은 유지한다. 숨김은 `hidden_at`/`updated_at`/`revision`만 갱신한다. 휴지통 지원의 일정·할 일 행은 유지하고 일반 API는 404이며, 복구하면 같은 ID로 다시 보인다. 같은 등록 키 재시도는 현재 숨김 결과를 반환할 뿐 행을 다시 살리지 않는다. 참조 중 물리 삭제 API는 추가하지 않는다. 메일·알림·달력·반복 일정·영구 삭제는 후속이다.

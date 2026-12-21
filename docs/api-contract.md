@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
+작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
 ## 1. 실행 주체와 저장 경계
 
@@ -30,8 +30,17 @@
 | `POST /api/applications/{id}/stages` | `{requestId,kind,title,result}` | 201, `StageView` | 잘못된 입력, 미인증, 미존재/타인/휴지통, 준비 중, 요청 키 충돌 |
 | `PUT /api/applications/{id}/stages/{stageId}` | `{revision,kind,title,result}`. `revision`은 전형 revision | 200, `StageView` | 잘못된 입력, 미인증, 미존재/타인/다른 지원/숨긴 전형, 준비 중, revision 충돌 |
 | `DELETE /api/applications/{id}/stages/{stageId}?revision=N` | ASCII 정수 `revision` 키 1개 | 204, 숨김 | 잘못된 쿼리, 미인증, 미존재/타인/다른 지원, 준비 중, revision 충돌 |
+| `GET /api/applications/{applicationId}/schedules` | `page`/`size`만. 활성 일정만 `starts_at` ASC/`id` ASC. 상세는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md) | 200, `Page<ScheduleView>` | 잘못된 페이지/크기, 미인증, 미존재/타인/휴지통 |
+| `POST /api/applications/{applicationId}/schedules` | `{requestId,stageId,title,startsAt,timeZone,location,joinUrl,materials,notes,status}` | 201, `ScheduleView` | 잘못된 입력, 미인증, 미존재/타인/휴지통, 준비 중, 요청 키 충돌, 잘못된 새 전형 |
+| `PUT /api/applications/{applicationId}/schedules/{scheduleId}` | `{revision,stageId,title,startsAt,timeZone,location,joinUrl,materials,notes,status}` | 200, `ScheduleView` | 잘못된 입력, 미인증, 미존재/타인/다른 지원/숨긴 일정, 준비 중, revision 충돌, 잘못된 새 전형 |
+| `DELETE /api/applications/{applicationId}/schedules/{scheduleId}?revision=N` | ASCII 정수 `revision` 키 1개 | 204, 숨김 | 잘못된 쿼리, 미인증, 미존재/타인/다른 지원, 준비 중, revision 충돌 |
+| `GET /api/schedules/upcoming` | `size`만. 기본 5, 범위 1~20. `starts_at>=asOf`·`PLANNED`·활성·부모 활성·소유자 | 200, `{items,asOf}` | 잘못된 크기, 미인증 |
+| `GET /api/applications/{applicationId}/tasks` | `page`/`size`만. 활성 할 일만 `created_at` ASC/`id` ASC | 200, `Page<TaskView>` | 잘못된 페이지/크기, 미인증, 미존재/타인/휴지통 |
+| `POST /api/applications/{applicationId}/tasks` | `{requestId,title,linkUrl,notes,status}` | 201, `TaskView` | 잘못된 입력, 미인증, 미존재/타인/휴지통, 요청 키 충돌 |
+| `PUT /api/applications/{applicationId}/tasks/{taskId}` | `{revision,title,linkUrl,notes,status}` | 200, `TaskView` | 잘못된 입력, 미인증, 미존재/타인/다른 지원/숨긴 할 일, revision 충돌 |
+| `DELETE /api/applications/{applicationId}/tasks/{taskId}?revision=N` | ASCII 정수 `revision` 키 1개 | 204, 숨김 | 잘못된 쿼리, 미인증, 미존재/타인/다른 지원, revision 충돌 |
 
-위 표의 수정·휴지통·복구 네 경로는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형·전체 결과 경로는 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다.
+위 표의 수정·휴지통·복구 네 경로는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형·전체 결과 경로는 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 일정·할 일 경로는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따르며, 계약에 따라 스키마·화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다.
 
 ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내부 소유자는 UUID이며 외부 로그인 식별자를 직접 소유자로 쓰지 않는다. 물리 PK/FK와 신뢰된 계정 매핑을 구현했고 목록·상세의 소유 범위와 휴지통 제외를 서버에서 검사한다.
 
@@ -120,7 +129,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
-3. 실제 제출 확인은 아래 계약으로 구현했다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 제출일 정정·영구 삭제·휴지통 자동 비우기·일정·할 일은 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 수정·휴지통·전형 API 검증까지 대신하지 않는다.
+3. 실제 제출 확인은 아래 계약으로 구현했다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 제출일 정정·영구 삭제·휴지통 자동 비우기·메일 일정 반영·알림·달력·반복 일정은 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 수정·휴지통·전형·일정 API 검증까지 대신하지 않는다.
 4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
@@ -200,4 +209,26 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 
 같은 단계 종류는 반복할 수 있고, 각 전형은 독립 UUID와 자체 revision을 가진다. 전체 상태 변경은 `overall_revision`만, 전형 수정·숨김은 해당 전형 revision만 올린다. 지원 제출 revision·준비 revision·당시 공고·서류·초안·확정본은 바꾸지 않는다. 등록은 숨김 포함 최대 `position`+1로 끝에 추가하며, `position`과 최초 요청 지문은 수정 후에도 유지한다. 목록은 활성 전형만 DB에서 개수·페이지를 계산한다. 제거는 물리 삭제가 아니라 `hidden_at` 숨김이다.
 
-`ProgressView`는 `{applicationId,submissionStatus,overallStatus,revision,updatedAt}`이며 `revision`은 `overall_revision`, `updatedAt`은 null 또는 전체 상태 변경 시각이다. `StageView`는 `{id,applicationId,kind,title,result,position,revision,hiddenAt,createdAt,updatedAt}`다. 잘못된 값·누락·음수 revision은 400 `INVALID_PROGRESS` 또는 `INVALID_STAGE`, 타인/휴지통 지원은 404 `APPLICATION_NOT_FOUND`, 타인/다른 지원/없는/숨긴 수정 대상은 404 `STAGE_NOT_FOUND`다. 충돌은 409 `REVISION_CONFLICT`/`REQUEST_CONFLICT`/`APPLICATION_NOT_SUBMITTED`다. 화면 경로는 `/applications/{id}/progress`이며 준비 중은 조회와 지원 완료 기록 안내만 제공한다. 메일/AI 자동 추정, 일정/할 일, 전형 순서 재배치/복원 UI는 후속이다.
+`ProgressView`는 `{applicationId,submissionStatus,overallStatus,revision,updatedAt}`이며 `revision`은 `overall_revision`, `updatedAt`은 null 또는 전체 상태 변경 시각이다. `StageView`는 `{id,applicationId,kind,title,result,position,revision,hiddenAt,createdAt,updatedAt}`다. 잘못된 값·누락·음수 revision은 400 `INVALID_PROGRESS` 또는 `INVALID_STAGE`, 타인/휴지통 지원은 404 `APPLICATION_NOT_FOUND`, 타인/다른 지원/없는/숨긴 수정 대상은 404 `STAGE_NOT_FOUND`다. 충돌은 409 `REVISION_CONFLICT`/`REQUEST_CONFLICT`/`APPLICATION_NOT_SUBMITTED`다. 화면 경로는 `/applications/{id}/progress`이며 준비 중은 조회와 지원 완료 기록 안내만 제공한다. 메일/AI 자동 추정, 전형 순서 재배치/복원 UI는 후속이다. 일정·할 일은 아래 절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다.
+
+## F02 일정·할 일 직접 관리 (2026-12-21)
+
+상세 입력·재시도·충돌·화면 규칙은 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. V13은 개념 `SCHEDULE`/`REVIEW_TASK`를 `application_schedule`/`review_task`로 두는 계약이다. 기존 V1~V12는 수정하지 않는다. 기존 지원·전형을 재사용하고, 일정 `stageId`는 null 또는 같은 지원·소유자의 활성 전형이다. 로그인 소유자와 Origin/CSRF 규칙을 유지하며, 요청/응답 JSON은 1MiB다. 새 의존성·버전·환경은 없다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 `/applications/{id}/planning` 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google·로그인 브라우저·Gmail·AI 연동은 별도 미검증 범위다.
+
+일정과 할 일은 각각 독립 식별·수명·revision·완료 조건을 가지므로 지원/전형의 단일 컬럼이나 JSON으로 합치지 않는다. 일정은 같은 지원의 선택적 전형에 여러 건, 할 일은 지원에 여러 건 연결한다. 할 일은 전형 FK가 없다. 조회는 준비 중·지원 완료 모두 허용한다. 할 일의 생성·수정·숨김도 준비 중·지원 완료 모두 허용한다. 일정의 생성·수정·숨김은 `SUBMITTED`에서만 허용하며, 준비 중이면 409 `APPLICATION_NOT_SUBMITTED`다. 전체 최종 상태로 차단하지 않는다. 일정 상태는 `PLANNED`/`COMPLETED`/`CANCELLED`, 할 일 상태는 `OPEN`/`COMPLETED`다. 일정 완료/취소·시간 경과·링크 열기는 전형/전체/제출 상태를 바꾸지 않는다. 사용자가 직접 다시 `PLANNED`/`OPEN`으로 바꿀 수 있다.
+
+일정 `startsAt`은 필수 ISO offset datetime이며 유효 연도는 0001~9999, 나노초는 마이크로초로 절삭한다. `timeZone`은 첫 버전 `Asia/Seoul`만 허용한다. 저장은 `TIMESTAMPTZ`이고 화면 입력·표시는 한국 시간(UTC+09:00)임을 명시한다. 과거 일정도 입력할 수 있고 시간 경과로 자동 완료하지 않는다. 종료 시각·종일 일정은 이번 범위가 아니다. 연결된 전형이 숨겨져도 일정은 유지·조회하며 `stageHidden=true`로 표시한다. 수정에서 동일 `stageId` 유지·연결 해제는 가능하고, 새 연결/변경 대상만 활성 검사한다. 숨긴 전형의 일정도 upcoming에서 빠뜨리지 않는다.
+
+모든 변경은 부모 지원 `revision`/`updated_at`, `preparation_revision`, `overall_revision`/`updated_at`, 전형 revision, 제출 공고·서류·확정본을 바꾸지 않는다. 각 자식 revision만 사용한다. 숨김은 `hidden_at`/`updated_at`/`revision`만 바꾸고, 휴지통은 행을 보존하며 일반 API는 404다. 복구하면 같은 ID로 조회한다. 완료 시각 `completedAt`은 서버 Clock의 마이크로초 now다. 새 `COMPLETED` 입력 또는 미완료→완료 때만 설정하고, 계속 `COMPLETED` 편집은 기존 시각을 유지하며, `PLANNED`/`CANCELLED`/`OPEN`으로 바꾸면 null이다. 생성 초기 상태도 사용자가 고를 수 있다.
+
+제목은 Java.strip 후 1~200 UTF-16자, 메모는 Java.strip/null→빈 문자열 최대 4000자다. 일정 `location`/`joinUrl`/`materials`와 할 일 `linkUrl`은 각각 최대 2000자다. URL은 빈 문자열 또는 절대 http/https이며 host가 필요하고 userInfo는 금지한다. 서버는 URL에 접속하지 않으며 화면은 링크 텍스트와 새 창 `noopener`/`noreferrer`만 사용한다. `location`/`materials`/`notes`는 일반 텍스트로 렌더링한다. `joinUrl`/`linkUrl`은 선택 필드로 null을 빈 문자열로 정규화한다.
+
+각 목록은 `Page={items,page,size,totalElements,totalPages}`, page 0~2147483647/size 1~100, 기본 0/20이다. ASCII 숫자만 허용하고 중복/빈/미지/범위 초과 쿼리는 400이다. 숨김은 DB count/page에서 제외한다. UUID는 엄격 검사한다. DELETE는 revision 하나만 ASCII 0~Long.MAX_VALUE이고 CSRF는 헤더다.
+
+각 POST는 `requestId` UUID와 최초 정규화 입력 fingerprint를 불변 보관하고 `UNIQUE(application_id,request_id)`다. 같은 키/최초 입력이면 현재 자식을 반환하며 편집/숨김 후에도 부활하지 않는다. 다른 최초 입력은 409 `REQUEST_CONFLICT`다. 이 재시도 검사는 현재 `SUBMITTED`/활성 전형 검사보다 먼저이며, 부모 소유/활성 검사는 항상 먼저다. PUT은 숨김 404, 정규화 내용이 같으면 유효한 stale revision에도 그대로 반환하고, 실제 변경은 정확한 해당 자식 revision에서 +1이다. DELETE 이미 숨김은 stale revision에도 204, 실제 변경은 정확한 revision에서 +1이다. revision 오버플로는 409 `REVISION_CONFLICT`로 원자적 거부한다. 제목/URL/날짜/enum/필수값 누락은 400 `INVALID_SCHEDULE`/`INVALID_TASK`다. 미존재 자식은 404 `SCHEDULE_NOT_FOUND`/`TASK_NOT_FOUND`, 잘못된 새 전형 참조는 404 `STAGE_NOT_FOUND`다.
+
+`ScheduleView={id,applicationId,stageId,stageTitle,stageHidden,title,startsAt,timeZone,location,joinUrl,materials,notes,status,completedAt,revision,hiddenAt,createdAt,updatedAt}`. `stageId`가 null이면 `stageTitle=null`/`stageHidden=false`다. 모든 nullable key도 반드시 포함한다. 시각은 ISO offset 문자열이다. `GET /api/schedules/upcoming?size=5`는 `{items:[UpcomingScheduleView],asOf}`를 반환한다. size는 1~20 ASCII 숫자만 유일 키, 기본 5다. 서버 Clock을 1회 캡처한 기준으로 `starts_at>=asOf` AND `status=PLANNED` AND `hidden_at IS NULL` AND 부모 활성 AND 소유자다. `starts_at` ASC/`id` ASC LIMIT SQL이며 count는 없다. `UpcomingScheduleView`는 `ScheduleView` 필드에 `companyName`/`jobTitle`을 추가한다. `asOf`는 ISO offset이다. 응답 유실/부분 실패를 0건으로 대체하지 않는다.
+
+`TaskView={id,applicationId,title,linkUrl,notes,status,completedAt,revision,hiddenAt,createdAt,updatedAt}`. nullable key를 포함한다.
+
+화면은 지원 상세에서 `/applications/{id}/planning`으로 진입한다. 일정과 할 일 각각 등록/목록/편집/완료/숨김을 제공하고, 일정은 준비 중 읽기 전용 안내, 할 일은 허용한다. 페이지 URL `schedulePage`/`taskPage`는 각각 엄격 파싱한다. 기존 stage page API로 전형 선택 목록을 끝까지 페이지 조회하며 하드코딩 100개 절단을 하지 않는다. 연결된 숨김 전형은 기존 연결로 표시/유지할 수 있다. 저장 실패/409는 입력/revision을 유지하고, 명시적 최신 조회는 미저장 입력 폐기 확인·조회 실패 시 보존한다. 다른 영역 저장이 미저장 입력을 덮지 않는다. 미해결 등록 `requestId`+입력은 같은 지원의 재조회/페이지 이동에도 유지하고, 수정/확정된 명령/지원 변경 시에만 교체한다. abort/세대와 pending 초기화로 늦은 응답/페이지 전환을 처리한다. 목록/상세의 공고·제출 서류 링크를 유지한다. 지원 목록 상단에는 다가오는 일정 5개, 회사/전형/일시/상세 링크와 실패/로그인/빈 목록 구분을 둔다. 기존 필터/목록 실패와 별도 상태다. 메일·알림·달력·반복 일정·영구 삭제는 후속이다.
