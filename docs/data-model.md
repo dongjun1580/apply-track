@@ -1,8 +1,8 @@
 # 데이터 관계 설계 초안
 
-후속 추출·판독 작업 모델은 [통합 설계](content-extraction-plan.md)의 `content_extraction` 후보로 검토했다. 기존 파일 READY·불변 문서 버전·캡처·정규 문항을 재사용하고 작업/불변 결과의 수명을 구분한다. **V14 이후 DDL·테이블은 아직 없으며 설계만이다.** 아래 V1~V13 실제 구현과 구별한다.
+로컬 문서 텍스트 추출의 물리 구현은 17절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. V14는 `content_extraction`을 추가하고 `document_version`에 정확한 파일 식별 유일키를 둔다. 기존 파일 READY·불변 문서 버전을 재사용하고 작업/불변 결과의 수명을 구분한다. 이번 1차는 `DOCUMENT_TEXT`만 허용하며, 캡처 OCR 출처 컬럼은 두지 않는다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14 적용·제약 실행 검증은 아직 대기 중이며, 아래 V1~V13 검증 이력과 구별한다.
 
-작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 목표 ERD의 `SCHEDULE`/`REVIEW_TASK`는 V13 `application_schedule`/`review_task`로 구체화하며, 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. 기존 지원·전형을 재사용하고 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
+작성·재검토: 2026-12-19, 물리 구현 갱신: 2026-12-21. 아래 전체 ERD는 개념·논리 검토안이다. 실제 물리 구현은 8절 이후에 구분했다. 기준은 [서비스 흐름](service-flow.md)과 [인수인계](project-context.md)다. 메일 테이블이 구현됐다고 해석하지 않는다. 목표 ERD의 `STAGE`는 V12 `application_stage`로 구체화하며, 상세는 15절과 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따른다. 목표 ERD의 `SCHEDULE`/`REVIEW_TASK`는 V13 `application_schedule`/`review_task`로 구체화하며, 상세는 16절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다. 기존 지원·전형을 재사용하고 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 로컬 문서 추출의 V14는 17절에 구분하며, 기존 V1~V13은 수정하지 않는다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실행·트랜잭션 경계는 [아키텍처 초안](architecture.md)을 따른다. 확정·제출본 출처의 V11 확장은 13절에 구분하며, 해당 흐름의 실제 PG/보안 필터 통합 검증과 기존 데이터 보존 검증을 통과했다. 지원 내용 수정·휴지통·복구는 기존 `revision`/`trashed_at`을 재사용하며 새 마이그레이션은 없다. 상세는 14절과 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따른다. 독립 스키마에서 V12 기본값·FK/CHECK와 기존 V11 보존 검증을 통과했다.
 
 ## 1. 중심 구조
 
@@ -137,7 +137,7 @@ erDiagram
 | 기존 ID | 관련 데이터 | 이후 검증할 것 |
 |---|---|---|
 | F01/F06 | 지원·공고 정보 | 추출 확인 후 저장·재조회, URL 중복 별도 지원 허용 |
-| F07 | 문항·기본 문서 버전·선택 관계·답변 버전 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지 |
+| F07 | 문항·기본 문서 버전·선택 관계·답변 버전·추출 작업 | 재사용, 중간 저장, 생성 실패 후 기존 답변 유지, 늦은 응답 덮어쓰기 방지. 로컬 문서 추출의 V14 물리 구현은 17절이며 적용·실행 검증은 대기 중이다 |
 | F08 | 실제 제출 서류·불변 버전 | 기본 파일 교체/목록 삭제 후에도 제출한 정확한 내용 열람 |
 | F02 | 전형·일정·할 일 | 소유권, 시간/결과 구분, 수정 충돌·삭제 정책. 전형·전체 결과의 V12 물리 구현은 15절이며 실행 검증을 통과했다. 일정·할 일의 V13 물리 구현은 16절이며 스키마를 적용하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다 |
 | F03/F04 | 계정·수집 실행·메시지·감지 | 자동 수집, 재연결·중복·부분 실패, 승인 중복 방지와 원자적 반영 |
@@ -232,7 +232,7 @@ V6 당시 제출본은 문서 버전만 참조했다. V11 이후 제출본은 �
 |---|---|
 | `file_asset` | 실제 바이너리의 소유권·업로드 상태·저장 키·검증 정보. `(owner_id,request_id)` 유일. READY 이후 불변, 원문은 비공개 로컬 볼륨 |
 | `document` | 재사용 목록의 종류·표시명·숨김·revision. `(owner_id,request_id)` 유일. 파일 교체로 문서 정체성이 바뀌지 않음 |
-| `document_version` | 문서1:N의 불변 버전과 실제 파일 FK. `(document_id,version_no)` 및 `(document_id,request_id)` 유일. 기존 버전을 덮어쓰지 않음 |
+| `document_version` | 문서1:N의 불변 버전과 실제 파일 FK. `(document_id,version_no)` 및 `(document_id,request_id)` 유일. 기존 버전을 덮어쓰지 않음. V14는 추출 출처용 `(id,document_id,owner_id,file_asset_id)` 유일키를 추가하며 상세는 17절 |
 | `submitted_document` | 지원과 실제 제출 출처의 관계·종류·등록 시각. `(application_id,kind)` 및 `(owner_id,request_id)` 유일. V6는 특정 문서 버전을 고정했고, V11은 파일 버전 또는 확정 자기소개서 중 하나를 고정한다. 원본 교체/숨김 후에도 동일 출처를 참조 |
 
 기존 지원 행의 현재 속성이 아니라 반복 파일·독립 업로드 수명·불변 이력·지원과 버전의 관계이므로 지원 테이블 컬럼이나 JSON에 합치지 않았다. 직접 올린 제출 전용 파일도 같은 파일/버전 구조를 사용하며 `document.in_library=false`로 기본 목록과 구별한다. 별도 화면용 저장소를 만들지 않는다.
@@ -361,3 +361,24 @@ erDiagram
 `application_schedule`은 추가로 nullable `stage_id` UUID 복합 FK→`application_stage(id, application_id, owner_id)`, `starts_at` TIMESTAMPTZ NOT NULL CHECK UTC 연도 1~9999, `time_zone` VARCHAR(32) CHECK=`Asia/Seoul`, `location`/`join_url`/`materials` VARCHAR(2000) NOT NULL DEFAULT ''를 둔다. `review_task`는 추가로 `link_url` VARCHAR(2000) NOT NULL DEFAULT ''를 둔다. FK는 기본 RESTRICT다. 활성 일정 인덱스는 `(owner_id, starts_at, id) WHERE hidden_at IS NULL AND status='PLANNED'`, 지원별 일정은 `(application_id, starts_at, id) WHERE hidden_at IS NULL`이다. 할 일 지원별 인덱스는 `(application_id, created_at, id) WHERE hidden_at IS NULL`이다.
 
 일정 `stage_id`는 null 또는 같은 지원·소유자의 활성 전형이다. 기존 연결 전형이 숨겨져도 일정 행은 유지하고, 수정에서 동일 `stage_id` 유지·연결 해제는 가능하며 새 연결/변경 대상만 활성 검사한다. 할 일은 전형 FK 없이 지원에 종속된다. 일정 변경은 해당 일정 revision만, 할 일 변경은 해당 할 일 revision만 갱신한다. 부모 지원 `revision`/`updated_at`, `preparation_revision`, `overall_revision`/`updated_at`, 전형 revision, 제출 공고·서류·확정본은 유지한다. 숨김은 `hidden_at`/`updated_at`/`revision`만 갱신한다. 휴지통 지원의 일정·할 일 행은 유지하고 일반 API는 404이며, 복구하면 같은 ID로 다시 보인다. 같은 등록 키 재시도는 현재 숨김 결과를 반환할 뿐 행을 다시 살리지 않는다. 참조 중 물리 삭제 API는 추가하지 않는다. 메일·알림·달력·반복 일정·영구 삭제는 후속이다.
+
+## 17. 로컬 문서 텍스트 추출의 물리 구현 (F07/F08, 2026-12-21)
+
+[로컬 문서 추출 구현 계약](local-document-extraction-contract.md)에 정확한 문서 버전의 로컬 텍스트 추출·작업 상태·검토 규칙을 연결했다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. V14는 기존 `document_version`에 `(id, document_id, owner_id, file_asset_id)` 유일키 `document_version_exact_file_identity`를 추가하고, 신규 `content_extraction`을 둔다. 기존 V1~V13 마이그레이션과 지원·서류·초안·일정 데이터는 유지한다. 화면용 별도 저장소나 파일 사본을 만들지 않는다. V14 코드는 있으며, 적용·제약·기존 행 보존의 실행 검증은 아직 대기 중이다.
+
+```mermaid
+erDiagram
+    app_user ||--o{ content_extraction : owns
+    document_version ||--o{ content_extraction : exact_source
+    file_asset ||--o{ content_extraction : snapshot_file
+    content_extraction o|--o{ content_extraction : retry_of
+```
+
+| 실제 테이블 | 별도 저장 이유·키·수명 |
+|---|---|
+| `document_version` | 기존 불변 버전. V14는 추출이 가리키는 정확한 `(id, document_id, owner_id, file_asset_id)`를 유일키로 고정한다. 버전 행·파일 바이트는 추출로 바꾸지 않음 |
+| `content_extraction` | 소유자별 추출 작업과 불변 결과. 파일 READY와 추출 성공은 별개 수명. 1차는 `kind=DOCUMENT_TEXT`와 필수 문서 버전만 허용 |
+
+`content_extraction`은 UUID PK, `owner_id`, `kind` CHECK=`DOCUMENT_TEXT`, 정확한 출처 복합 FK `(document_version_id, document_id, owner_id, file_asset_id)`→`document_version`, 예약 당시 `version_no`·파일 표시명/형식/크기/생성 시각 스냅샷, `request_id`, 소문자 hex `creation_fingerprint`, nullable `retry_of`, `status` `QUEUED`/`RUNNING`/`SUCCEEDED`/`FAILED`, `engine`, `pipeline_version` CHECK=`doc-text-v1`을 둔다. 성공 결과는 `extracted_text` TEXT, `char_count` 1~100000, PDF만 `page_count` 1~100, `completeness` CHECK=`UNVERIFIED`, `warnings` TEXT JSON 문자열이다. 실패는 `failure_code`만 두고 결과 본문을 남기지 않는다. 검토는 `reviewed`/`revision`/`reviewed_at`이며 초기 revision 0, 검토 완료 시에만 +1이다. claim은 `claim_token`/`claim_generation`/`attempt_count`/`lease_until`이다. `UNIQUE(owner_id, kind, request_id)`, `UNIQUE(id, owner_id, document_version_id)`, `retry_of`는 같은 소유자·정확한 버전의 복합 FK다. 같은 소유자·버전의 `QUEUED`/`RUNNING`은 부분 유일 인덱스 1개다. 목록은 `(owner_id, document_version_id, created_at DESC, id)`를 사용한다.
+
+작업은 `QUEUED`→`RUNNING`→`SUCCEEDED`/`FAILED`다. 성공 후 결과 텍스트·경고·글자 수/쪽수는 불변 스냅샷이다. 완료 게시는 같은 claim token·세대·`RUNNING`·유효 lease에서만 CAS한다. 만료 실행의 늦은 결과는 게시하지 않는다. 재시작 회복은 같은 작업 최대 3회 claim이며, 그 이상은 `FAILED`/`WORKER_INTERRUPTED`다. 검토 metadata는 결과 텍스트와 독립이며, 성공 작업만 검토할 수 있다. 숨긴 기본 문서·제출 전용 문서의 정확한 과거 버전도 소유자 조회로 허용하고, 타인 작업/버전은 숨긴다. 추출·검토는 부모 문서 revision, 초안/확정본, 원본 파일, 지원/준비 revision, 제출 참조를 바꾸지 않는다. 1차에 OCR 출처용 가상 컬럼은 만들지 않는다. 실제 OCR 도입 때 같은 테이블 확장을 검토한다. 참조 중 물리 삭제 API는 추가하지 않았고 FK는 기본 RESTRICT다. 캡처 OCR·AI·Gmail은 후속이다.

@@ -1,6 +1,6 @@
 # 첫 사용자 흐름 API 계약 초안
 
-후속 문서 추출·캡처 판독 API는 [통합 설계](content-extraction-plan.md#api-통합안)의 **미구현 제안**이다. 현재 보관/직접 입력 API와 구별하며 제공자 미구성 상태의 자동 판독을 사용 가능한 것으로 표시하지 않는다.
+로컬 PDF/DOCX 문서 텍스트 추출 API는 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. 백엔드 경로·작업 저장은 코드에 있으며 실행 검증과 화면·BFF 통합은 대기 중이다. 캡처 판독 API는 [통합 설계](content-extraction-plan.md#api-통합안)의 후속이며, 제공자 미구성 상태의 자동 판독을 사용 가능한 것으로 표시하지 않는다. `automaticExtractionAvailable`는 `false`를 유지한다.
 
 작성: 2026-12-19, 갱신: 2026-12-21. 대상은 F01/F06의 공고 정보 확인 → 준비 중 저장 → 목록·상세 재조회다. 공고 추출·후보 확인, 내부 계정 연결, 지원 등록·목록·상세 API와 화면·물리 스키마를 구현했다. 이후 제출 확인·파일·문항 준비·기본 문서 선택·직접 작성 초안 API도 연결했다. 자기소개서 확정·fork·복사와 제출본의 확정본 연결은 [확정·복사·제출본 연결 계약](letter-confirmation-contract.md)을 따르며, letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 실제 Google 로그인과 사람인 조회는 외부 설정 후 검증한다. [서비스 흐름](service-flow.md)과 [데이터 모델](data-model.md)을 기준으로 구현 계약과 후속 검토안을 구분한다.
 
@@ -132,7 +132,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 1. Google OAuth 설정 후 실제 브라우저 로그인·취소·로그아웃을 검증한다. 테스트의 신뢰된 principal 주입은 Google 검증을 대신하지 않는다.
 2. 사람인 키 설정 후 실제 공고 조회와 누락 안내를 검증한다. 공개 메타데이터 추출과 내 지원 저장은 별개다.
 3. 실제 제출 확인은 아래 계약으로 구현했다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)을 따르며, 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 제출일 정정·영구 삭제·휴지통 자동 비우기·메일 일정 반영·알림·달력·반복 일정은 후속이다. 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)으로 정했고, 백엔드·프론트 통합과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 제출 확인의 낙관적 잠금이 수정·휴지통·전형·일정 API 검증까지 대신하지 않는다.
-4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
+4. PDF/DOCX 업로드·기본 문서 버전·지원별 실제 제출 파일 보관은 [별도 계약](document-contract.md)에 구현했다. 문항 캡처·직접 입력은 [문항 준비 계약](preparation-contract.md), 기본 문서 선택·직접 작성 초안은 [문서 선택·초안 계약](letter-draft-contract.md)에 연결했다. 자기소개서 확정·복사·제출본 연결은 [확정 계약](letter-confirmation-contract.md)을 따르며 letters 백엔드·프론트를 구현·통합했으며 상세 검증은 인수인계를 따른다. 로컬 문서 텍스트 추출은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따르며 백엔드 API·파서·V14 코드가 있다. 실행 검증과 화면 통합은 대기 중이다. 캡처 OCR·AI 자기소개서·Gmail은 후속이다. 고급 편집기·자동 제출은 기존 후속 목록을 유지한다.
 
 이전 파일 보관 확장 검증: 백엔드 전체108건과 bootJar, 프론트38건과 lint/typecheck/build를 통과했다. 실제 PostgreSQL·임시 비공개 파일 저장소·보안 필터/컨트롤러에서 원래 제출 파일의 교체/숨김 후 보존, 재시도·동시성·미인증·CSRF·타인404·실패 보상을 확인했다. 이 수치는 당시 결과이며 이후 기능의 최신 검증을 대신하지 않는다. 최신 결과는 [인수인계](project-context.md)에 기록한다. 실제 Google·사람인·브라우저 조작 성공은 아직 검증하지 않았다.
 
@@ -159,7 +159,7 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 
 답변 PUT은 스냅샷 문항 ID 전체와 같고 중복이 없어야 한다. 빈 문자열을 허용하고 문항당 최대20000자다. CRLF/CR은 LF로 맞추고 나머지 공백은 보존한다. 같은 답변이면 오래된 초안 revision이나 SUBMITTED에서도 현재 값을 반환한다. 실제 변경은 준비 중+현재 초안 revision이 필요하고, 지원 행→초안 행 순서로 잠근 뒤 답변과 초안 revision만 갱신한다. 고정 공고·문항·문서 참조와 지원 제출/준비 revision은 유지한다. 중간 저장은 공고별 글자/바이트 제한 초과도 허용한다.
 
-화면 경로는 `/applications/{id}/preparation/sources`, `/applications/{id}/letters`, `/applications/{id}/letters/{letterId}`다. 선택 JSON은 준비와 같이1MiB, 초안 JSON은8MiB로 중계하고 다른 경로의 기존 제한은 유지한다. 백엔드 초안 요청도8MiB를 넘으면 거부한다. AI 공급자·문서 내용 추출·자동 문항 판독 API는 아직 없다. 확정·fork·복사와 제출본의 확정본 연결은 아래 절을 따른다. 이전 선택·초안 확장의 검증 결과는 인수인계에 기록한다.
+화면 경로는 `/applications/{id}/preparation/sources`, `/applications/{id}/letters`, `/applications/{id}/letters/{letterId}`다. 선택 JSON은 준비와 같이1MiB, 초안 JSON은8MiB로 중계하고 다른 경로의 기존 제한은 유지한다. 백엔드 초안 요청도8MiB를 넘으면 거부한다. AI 공급자·자동 문항 판독 API는 아직 없다. 로컬 문서 텍스트 추출 API는 아래 절과 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. 확정·fork·복사와 제출본의 확정본 연결은 아래 절을 따른다. 이전 선택·초안 확장의 검증 결과는 인수인계에 기록한다.
 
 ## F07/F08 자기소개서 확정·복사·제출본 연결 (2026-12-21)
 
@@ -234,3 +234,23 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 `TaskView={id,applicationId,title,linkUrl,notes,status,completedAt,revision,hiddenAt,createdAt,updatedAt}`. nullable key를 포함한다.
 
 화면은 지원 상세에서 `/applications/{id}/planning`으로 진입한다. 일정과 할 일 각각 등록/목록/편집/완료/숨김을 제공하고, 일정은 준비 중 읽기 전용 안내, 할 일은 허용한다. 페이지 URL `schedulePage`/`taskPage`는 각각 엄격 파싱한다. 기존 stage page API로 전형 선택 목록을 끝까지 페이지 조회하며 하드코딩 100개 절단을 하지 않는다. 연결된 숨김 전형은 기존 연결로 표시/유지할 수 있다. 저장 실패/409는 입력/revision을 유지하고, 명시적 최신 조회는 미저장 입력 폐기 확인·조회 실패 시 보존한다. 다른 영역 저장이 미저장 입력을 덮지 않는다. 미해결 등록 `requestId`+입력은 같은 지원의 재조회/페이지 이동에도 유지하고, 수정/확정된 명령/지원 변경 시에만 교체한다. abort/세대와 pending 초기화로 늦은 응답/페이지 전환을 처리한다. 목록/상세의 공고·제출 서류 링크를 유지한다. 지원 목록 상단에는 다가오는 일정 5개, 회사/전형/일시/상세 링크와 실패/로그인/빈 목록 구분을 둔다. 기존 필터/목록 실패와 별도 상태다. 메일·알림·달력·반복 일정·영구 삭제는 후속이다.
+
+## F07/F08 로컬 문서 텍스트 추출 (2026-12-21)
+
+상세 입력·재시도·워커·파서·화면 규칙은 [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)을 따른다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. 이번 범위는 `DOCUMENT_TEXT`만이다. 사용자는 PDFBox 3.0.8·POI 6.0.1 도입과 이번 구현을 이미 승인했다. 백엔드 API·파서·V14 코드는 있으며, 의존성 해결과 Java 컴파일만 확인했다. 전체 테스트·런타임 HTTP·화면 통합은 대기 중이다. 이전 기능의 백엔드250건·프론트153건·HTTP249조건을 추출 기능 통과로 재사용하지 않는다.
+
+소유한 정확한 `documentVersionId`의 READY PDF/DOCX만 받는다. 숨긴 기본 문서·제출 전용 문서의 과거 버전도 허용한다. 단독 `fileId`는 입력으로 받지 않는다. 조회·등록은 로그인 소유자만 가능하고, 쓰기는 기존 CSRF/Origin을 따른다. 새 경로 요청/응답 JSON은 1MiB다. 목록은 `page` 0~2147483647/`size` 1~100, 미리보기는 `size` 1~50이며 ASCII 숫자만 허용한다. 빈/중복/미지 쿼리와 개별 GET/POST의 쿼리는 400이다. UUID는 엄격 검사한다.
+
+| 요청 | 성공 | 주요 실패 |
+|---|---|---|
+| `POST /api/document-versions/{versionId}/extractions` `{requestId,retryOf?}` | 새 작업 202, 같은 최초 입력 재전송 200 `ExtractionView` | 400 `INVALID_EXTRACTION`, 404 `DOCUMENT_VERSION_NOT_FOUND`/`EXTRACTION_NOT_FOUND`, 409 `REQUEST_CONFLICT`/`EXTRACTION_IN_PROGRESS`/`INVALID_RETRY`, 429 `EXTRACTION_RATE_LIMITED`, 503 `EXTRACTION_UNAVAILABLE` |
+| `GET` 같은 collection `?page=0&size=20` | 200 본문 제외 페이지 | 잘못된 쿼리400, 타인/없는 버전404 |
+| `GET /api/extractions/{id}` | 200 `ExtractionView` | 타인/없는 작업404 `EXTRACTION_NOT_FOUND` |
+| `GET /api/extractions/{id}/preview?page=0&size=20` | 200 `ExtractionPreview` | 성공 전409 `EXTRACTION_NOT_READY` |
+| `POST /api/extractions/{id}/review` `{revision,reviewed:true}` | 200 `ExtractionView` | 성공 전409 `EXTRACTION_NOT_SUCCEEDED`, 충돌409 `REVISION_CONFLICT` |
+
+같은 소유자/`DOCUMENT_TEXT`/`requestId`의 최초 입력 재전송은 엔진 가용성보다 먼저 현재 작업을 반환한다. 지문은 문서 버전 ID와 `retryOf`(없으면 null)다. 같은 키에 다른 최초 입력은 409다. 실패 재시도는 같은 POST에 새 `requestId`와 `retryOf`를 지정한 새 행이며, 이전 실패/성공 결과를 덮지 않는다. 같은 버전의 미종료 작업은 1개, 소유자별 미종료는 최대 3개다. 새 실행이 꺼져 있으면 새 예약만 503이고 행은 만들지 않는다.
+
+`ExtractionView`는 `{id,kind:"DOCUMENT_TEXT",documentId,documentVersionId,versionNo,file,status,engine,pipelineVersion:"doc-text-v1",failureCode,retryOf,charCount,pageCount,completeness,warnings,reviewed,revision,reviewedAt,createdAt,startedAt,finishedAt}`다. 성공 전 `charCount`/`pageCount`/`completeness`는 null, `warnings`는 `[]`다. 성공 `completeness`는 `UNVERIFIED`만 두고, 경고에는 `LAYOUT_UNVERIFIED`/`OCR_NOT_PERFORMED`를 항상 포함한다. DOCX 성공의 `pageCount`는 null이다. 파서 실패는 작업 `FAILED`와 안전한 코드로 남기고 상태 조회는 200이다. 보호·무텍스트·손상·한도 초과를 전체 성공으로 표시하지 않는다. 검토는 성공 작업의 명시적 `reviewed=true`만 받으며, 같은 완료 재전송은 stale revision에도 변경 없이 반환한다. 검토 metadata revision은 작업 결과와 독립이다. 추출·검토는 부모 문서·초안/확정본·원본 파일·지원/준비 revision을 바꾸지 않는다.
+
+미리보기는 저장된 원문을 서버에서 2000 UTF-16자 단위로 나눈 페이지이며, 원본 PDF 쪽수와 다르다. 원문을 잘라 저장하지 않는다. 계약상 화면은 `/document-versions/{versionId}/extractions`에서 목록·등록·원본 파일 보기를, `/extractions/{id}`에서 상태·폴링·미리보기·경고·사용자 검토·실패 재시도를 제공한다. `/documents`의 현재/버전, 준비 선택의 정확한 버전, 초안 입력, 파일형 제출본에서 진입 링크를 둔다. 캡처와 letter형 제출본처럼 버전이 없으면 링크를 두지 않는다. 새 `GET /api/document-versions/{versionId}`는 추가하지 않는다. 원문 텍스트는 일반 텍스트로만 그리고, 완료가 AI/문항 반영을 뜻하지 않는다고 안내한다. 화면·BFF 통합과 실행 검증은 아직 대기 중이다. 캡처 OCR·AI·Gmail은 후속이다.
