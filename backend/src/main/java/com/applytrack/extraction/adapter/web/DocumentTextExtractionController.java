@@ -22,11 +22,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestController
 @RequestMapping("/api/extractions")
-public class ExtractionController {
+public class DocumentTextExtractionController {
     private final ExtractionOperations extractions;
     private final CurrentUser user;
 
-    public ExtractionController(ExtractionOperations extractions, CurrentUser user) {
+    public DocumentTextExtractionController(ExtractionOperations extractions, CurrentUser user) {
         this.extractions = extractions;
         this.user = user;
     }

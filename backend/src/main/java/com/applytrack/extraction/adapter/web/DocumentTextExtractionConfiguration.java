@@ -16,7 +16,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @Configuration
 @EnableScheduling
-public class ExtractionConfiguration {
+public class DocumentTextExtractionConfiguration {
     @Bean
     ExtractionOperations extractionOperations(
             ExtractionStore store,
