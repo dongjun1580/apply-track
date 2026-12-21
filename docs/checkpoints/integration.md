@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:09:17Z
-- Work item: F02 일정·할 일 병렬 구현
+- Updated (UTC): 2026-12-21T01:12:35Z
+- Work item: F02 일정·할 일 통합 검사
 - Branch: feature/manual-schedules-tasks
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 8ccf1e2
+- Existing commit before this checkpoint: d040fed
 
 ## Progress
 
-문서 담당 초안 검토·통합. V12 기존 지원/전형/확정본/제출 참조 보존 후 V13 기본값·완료시각 CHECK·시간 정밀도·숨김 전형 FK·타소유/미존재 FK 거부를 임시 스키마에서 검사 후 전체 rollback.
+API47파일 검토·통합, 극단 연도 입력을 UTC변환 전 거부하도록 보완. UI초안 검토에서 페이지별 취소 범위/늦은 응답과 역사적 한국시간 오프셋·URL검증 일치 보완을 동일 Cursor담당에 후속 위임.
 
 ## Validation
 
-독립 V12→V13 SQL검사 종료0. 제품 API/UI 구현·전체 실행 검증 대기.
+V12→V13 독립 보존/제약 통과. backend compileJava/compileTestJava/bootJar 단계 완료, test 실행 중이라 전체통과 미확정. frontend 미통합·실행검증 대기.
 
 ## Running commands / sessions
 
-Cursor API52317, UI15869
+backend90190, Cursor UI후속27865
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-API/UI 결과 검토·통합 후 코드·runtime 검사
+backend 결과 수집, UI후속 검토·통합 후 frontend·HTTP검사
 
 ## Changes before this checkpoint write
 
