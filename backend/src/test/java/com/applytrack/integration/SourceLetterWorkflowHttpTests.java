@@ -60,7 +60,7 @@ class SourceLetterWorkflowHttpTests {
     }
     @AfterEach void cleanupOnlyThisTestsFixtures() {
         for (UUID owner : users) {
-            for (String table : List.of("submitted_document", "letter_answer", "letter_input", "letter_version", "preparation_source",
+            for (String table : List.of("application_stage", "submitted_document", "letter_answer", "letter_input", "letter_version", "preparation_source",
                     "question_capture", "question", "document_version", "document", "file_asset", "job_application")) {
                 jdbc.update("delete from " + table + " where owner_id=?", owner);
             }
@@ -147,6 +147,21 @@ class SourceLetterWorkflowHttpTests {
                 "kind", "RESUME", "documentVersionId", version)).path("id").asText();
         String letterReference = create(owner, base + "/submitted-documents", Map.of("requestId", UUID.randomUUID(),
                 "kind", "COVER_LETTER", "letterVersionId", letterId)).path("id").asText();
+        String firstStage = create(owner, base + "/stages", Map.of("requestId", UUID.randomUUID(),
+                "kind", "INTERVIEW", "title", "1차 면접", "result", "PASSED")).path("id").asText();
+        String secondStage = create(owner, base + "/stages", Map.of("requestId", UUID.randomUUID(),
+                "kind", "INTERVIEW", "title", "2차 면접", "result", "UNKNOWN")).path("id").asText();
+        mvc.perform(get(base + "/progress").with(owner)).andExpect(jsonPath("$.overallStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.revision").value(0));
+        mvc.perform(put(base + "/stages/" + secondStage).with(owner).with(csrf().asHeader()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("revision", 0, "kind", "INTERVIEW", "title", "2차 면접", "result", "FAILED"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(base + "/progress").with(owner)).andExpect(jsonPath("$.overallStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.revision").value(0));
+        mvc.perform(put(base + "/progress").with(owner).with(csrf().asHeader()).contentType("application/json")
+                .content("{\"revision\":0,\"overallStatus\":\"FINAL_FAILED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(base).with(owner)).andExpect(jsonPath("$.revision").value(1));
         String edit = json.writeValueAsString(Map.of("revision", 1, "companyName", "Changed company", "postingTitle", "Changed title",
                 "jobDescription", "Changed duties", "memo", "Changed memo", "deadline", Map.of("kind", "OPEN")));
         mvc.perform(put(base).with(owner).with(csrf()).contentType("application/json").content(edit))
@@ -161,7 +176,7 @@ class SourceLetterWorkflowHttpTests {
                 .andExpect(jsonPath("$.answers[0].prompt").value("당시 문항"))
                 .andExpect(jsonPath("$.answers[0].text").value("보존 답변"));
         mvc.perform(delete(base + "?revision=2").with(owner).with(csrf().asHeader())).andExpect(status().isNoContent());
-        for (String suffix : List.of("", "/letters", "/letters/" + letterId, "/preparation", "/preparation/sources", "/submitted-documents")) {
+        for (String suffix : List.of("", "/letters", "/letters/" + letterId, "/preparation", "/preparation/sources", "/submitted-documents", "/progress", "/stages")) {
             mvc.perform(get(base + suffix).with(owner)).andExpect(status().isNotFound());
         }
         mvc.perform(post("/api/applications").with(owner).with(csrf()).contentType("application/json")
@@ -183,6 +198,12 @@ class SourceLetterWorkflowHttpTests {
         mvc.perform(post(base + "/restore").with(owner).with(csrf()).contentType("application/json").content("{\"revision\":3}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(4));
         mvc.perform(get(base).with(owner)).andExpect(jsonPath("$.postingTitle").value("Changed title"));
+        mvc.perform(get(base + "/progress").with(owner)).andExpect(jsonPath("$.overallStatus").value("FINAL_FAILED"))
+                .andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(base + "/stages").with(owner)).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(firstStage)).andExpect(jsonPath("$.items[0].result").value("PASSED"))
+                .andExpect(jsonPath("$.items[1].id").value(secondStage)).andExpect(jsonPath("$.items[1].result").value("FAILED"))
+                .andExpect(jsonPath("$.items[1].revision").value(1));
         mvc.perform(get(prep(app)).with(owner)).andExpect(jsonPath("$.revision").value(2));
         mvc.perform(get(prep(app) + "/sources").with(owner)).andExpect(jsonPath("$.sources[0].documentVersionId").value(version));
         mvc.perform(get(letterPath).with(owner)).andExpect(jsonPath("$.status").value("CONFIRMED"))
