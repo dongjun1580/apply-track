@@ -39,4 +39,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Cached Spring test contexts share PostgreSQL; workers are driven explicitly by each test.
+	systemProperty 'applytrack.extraction.polling-enabled', 'false'
 }
