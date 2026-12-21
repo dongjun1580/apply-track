@@ -19,6 +19,8 @@ import {
   CAPTURE_ACCEPT, nextCaptureUploadAttempt, uploadBrowserCapture, validateSelectedCapture,
   type PreparationUploadAttempt,
 } from "@/lib/preparation-upload";
+import { addOcrPromptToDrafts } from "@/lib/capture-extraction-draft";
+import CaptureOcrPanel from "./capture-ocr-panel";
 
 function mutationMessage(status: number, data: unknown, fallback: string): string {
   const problem = problemOf(data);
@@ -271,7 +273,9 @@ export default function PreparationScreen({
       setCaptureFile(null);
       setUploadedName(null);
       setFileInputKey(value => value + 1);
-      setMessage("캡처를 보관했습니다. 문항 자동 판독은 아직 준비 중이므로 문항을 직접 입력해 주세요.");
+      setMessage(data.preparation.automaticExtractionAvailable
+        ? "캡처를 보관했습니다. 필요하면 캡처 읽기를 요청하고, 문항은 확인한 뒤 저장해 주세요."
+        : "캡처를 보관했습니다. 지금은 캡처 읽기를 사용할 수 없으니 문항을 직접 입력해 주세요.");
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);
@@ -328,6 +332,27 @@ export default function PreparationScreen({
     } finally {
       if (current === generation.current) setBusy(false);
     }
+  }
+
+  function addQuestionFromOcr(raw: string): { ok: true } | { ok: false; message: string } {
+    if (readonly) {
+      return { ok: false, message: "지원 완료된 지원의 문항은 읽기만 할 수 있습니다." };
+    }
+    const added = addOcrPromptToDrafts(drafts, raw, () => crypto.randomUUID());
+    if (!added.ok) {
+      if (added.reason === "TOO_LONG") {
+        return { ok: false, message: "문항 문구는 5000자를 넘을 수 없습니다. 글을 줄인 뒤 다시 넣어 주세요." };
+      }
+      if (added.reason === "LIMIT") {
+        return { ok: false, message: "문항은 최대 30개까지입니다. 작성 중인 문항은 그대로입니다." };
+      }
+      return { ok: false, message: "초안에 넣을 글을 선택하거나 입력해 주세요." };
+    }
+    setDrafts(added.drafts);
+    saveAttempt.current = null;
+    setFailed(false);
+    setConflict(false);
+    return { ok: true };
   }
 
   async function saveQuestions(event: FormEvent) {
@@ -410,7 +435,9 @@ export default function PreparationScreen({
     {view && <>
       <p>{view.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"} · 준비 저장 번호 {view.revision}</p>
       {readonly && <p className="note">지원 완료된 지원의 캡처와 문항은 읽기만 할 수 있습니다.</p>}
-      <p className="note">문항 자동 판독은 아직 준비 중입니다. 캡처를 보관하고 문항을 직접 입력해 주세요.</p>
+      <p className="note">{view.automaticExtractionAvailable
+        ? "캡처를 읽은 뒤 필요한 글만 문항 초안에 넣을 수 있습니다. 저장하기 전에는 문항이 바뀌지 않습니다."
+        : "지금은 캡처 읽기를 사용할 수 없습니다. 캡처를 보관하고 문항을 직접 입력해 주세요."}</p>
 
       <section aria-labelledby="capture-heading" className="status-card">
         <h2 id="capture-heading">문항 캡처</h2>
@@ -421,6 +448,16 @@ export default function PreparationScreen({
           return <article key={capture.id}>
             <p>{capture.position}. {capture.file.originalName} · {formatCaptureSize(capture.file.size)}</p>
             {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
+            <CaptureOcrPanel
+              applicationId={applicationId}
+              capture={capture}
+              preparing={view.submissionStatus === "PREPARING"}
+              available={view.automaticExtractionAvailable}
+              signedIn={signedIn}
+              canEditQuestions={!readonly}
+              questionCount={drafts.length}
+              onAddQuestion={addQuestionFromOcr}
+            />
             {!readonly && <p>
               <button type="button" disabled={captureLocked} onClick={() => { void removeCapture(capture); }}>
                 목록에서 제거
