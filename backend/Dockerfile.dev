@@ -1,8 +1,19 @@
+FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS ocr-builder
+
+COPY docker/ocr /opt/applytrack/ocr-build
+RUN chmod +x /opt/applytrack/ocr-build/*.sh \
+    && /opt/applytrack/ocr-build/build-ocr.sh \
+    && rm -rf /opt/applytrack/ocr-build
+
 FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677
 
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=ocr-builder /opt/applytrack/ocr /opt/applytrack/ocr
+COPY docker/ocr /opt/applytrack/ocr-install
+ENV OMP_THREAD_LIMIT=1
+ENV TESSDATA_PREFIX=/opt/applytrack/ocr/share/tessdata
+RUN chmod +x /opt/applytrack/ocr-install/*.sh \
+    && /opt/applytrack/ocr-install/install-runtime-ocr.sh \
+    && rm -rf /opt/applytrack/ocr-install
 
 WORKDIR /workspace
 COPY . .
