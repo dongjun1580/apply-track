@@ -44,15 +44,12 @@ class ExtractionQueryParserTests {
             request.addParameter("page", "1");
         }, true);
         assertInvalid(request -> request.addParameter("size", "51"), false);
-        assertInvalid(MockHttpServletRequest::new, false);
+        assertInvalid(request -> request.addParameter("extra", "1"), false);
     }
 
     private static void assertInvalid(java.util.function.Consumer<MockHttpServletRequest> customize, boolean list) {
         var request = new MockHttpServletRequest();
         customize.accept(request);
-        if (!list && request.getParameterMap().isEmpty()) {
-            request.addParameter("extra", "1");
-        }
         assertThatThrownBy(() -> {
             if (list) {
                 ExtractionQueryParser.parseList(request);

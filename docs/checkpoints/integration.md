@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T01:59:36Z
-- Work item: F07/F08 로컬 추출 통합 검사
+- Updated (UTC): 2026-12-21T02:00:05Z
+- Work item: F07/F08 추출 첫 검사 보완
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: ad7bc38
+- Existing commit before this checkpoint: dd1f1a2
 
 ## Progress
 
-실제PDFBox/POI parser 및 지속작업 API 통합. 파서컴파일 종료0, 불필요한ZIP중복검사/미사용record 제거·목록원문projection제거·SDK원문로그차단. UI오류코드/늦은검토메타데이터/불필요헬퍼 후속검토 위임.
+첫 전체검사는 새 쿼리 테스트의 Consumer에 잘못된 생성자참조를 넣어 compileTestJava 실패. 명시적 미지쿼리 입력으로 보완. 제품/파서 compileJava와bootJar는 완료했으나 전체테스트 미실행.
 
 ## Validation
 
-의존성해석/파서 compileJava 종료0. V13→V14 독립 기존이력·정확파일FK·retryFK·동시작업·상태/claim검사 통과. backend 전체 test/bootJar 실행중. frontend/runtime 대기.
+최초 backend명령 종료1(테스트컴파일1오류), 보완 후 전체 재검사 예정. frontend후속검토중.
 
 ## Running commands / sessions
 
-backend57801, Cursor UI후속16098
+Cursor UI후속16098
 
 ## Blockers
 
@@ -24,8 +24,8 @@ None
 
 ## Next action
 
-backend결과 수집 및 UI후속통합·frontend/runtime검사
+backend test/bootJar 재실행·결과확인, UI통합/검사
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M backend/src/test/java/com/applytrack/extraction/adapter/ExtractionQueryParserTests.java
