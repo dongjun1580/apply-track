@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T02:02:31Z
-- Work item: F07/F08 문서 추출 컨텍스트 이름 충돌 보완
+- Updated (UTC): 2026-12-21T02:05:58Z
+- Work item: F07/F08 로컬 추출 UI 검사 통과
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 922ad49
+- Existing commit before this checkpoint: 48f9c13
 
 ## Progress
 
-테스트컴파일 보완 후 전체 실행에서 기존 jobextraction과 새 extraction의 Controller/Configuration 기본 빈이름 충돌 확인. 새 문서추출 클래스명을 구분. 동일 원인 반복 검사 중단·재검사 준비.
+UI 후속 오류코드·검토 revision 늦은응답 보완 통합. 문서 담당 초안 통합. 컨텍스트 이름 충돌 보완 후 백엔드 재검사 실행중.
 
 ## Validation
 
-파서/제품 컴파일·의존성해석 통과. 전체통과 아님: 컨텍스트기동 충돌로 재검사 필요. V14독립보존검사 통과. frontend후속/문서초안 진행중.
+frontend168건 실패/취소/스킵0·lint/typecheck/production build 실제 종료0. 합성실제파서9건 통과 확인. 전체 backend279건 이전실행159실패는 기동빈이름 충돌이었고 중단시도 직전에 이미 종료; 수정후 전체 재검사중. V14독립보존/제약통과.
 
 ## Running commands / sessions
 
-Cursor UI후속16098, docs91328
+backend33521
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-전체backend 재실행 및 UI통합/검사
+backend종료수집 후3서비스HTTP/health·DB17테이블확인·최종문서
 
 ## Changes before this checkpoint write
 
