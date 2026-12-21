@@ -8,7 +8,7 @@
 
 ### F07/F08 문서 내용 추출·캡처 판독 설계 완료 / 구현 전 (2026-12-21)
 
-- 작업 브랜치 `design/content-extraction`, base=`feature/manual-schedules-tasks`. [통합 설계](content-extraction-plan.md)가 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)는 세부 검토안이다. 코드·DDL·의존성 설치·서비스 실행·OCR/AI 호출은 하지 않았다. 설계 완료를 제품 기능 완료로 표시하지 않는다.
+- 작업 브랜치 `design/content-extraction`, base=`feature/manual-schedules-tasks`, [초안 PR #15](https://github.com/dongjun1580/apply-track/pull/15). [통합 설계](content-extraction-plan.md)가 공통 기준이며 [문서 추출 검토](document-extraction-design.md)·[캡처 판독 검토](capture-recognition-design.md)는 세부 검토안이다. 코드·DDL·의존성 설치·서비스 실행·OCR/AI 호출은 하지 않았다. 설계 완료를 제품 기능 완료로 표시하지 않는다.
 - 다음 첫 구현 단위는 정확한 PDF/DOCX 문서 버전의 **로컬 텍스트 추출→지속 작업/상태 조회→미리보기·사용자 검토**다. 기존 파일/버전/선택/제출본 참조를 유지한다. 보호 문서·무텍스트·스캔·손상·한도 초과를 명시적으로 처리하고 혼합/다단 문서의 완전성을 보장하지 않는다. 사용자 검토 전 추출문을 AI 입력으로 확정하지 않는다. 초안/확정본/제출본·부모 revision은 바꾸지 않는다.
 - 캡처는 OCR 원문→문항 후보→사용자 임시 입력/수정→기존 PUT questions 저장·확인으로 연결한다. 후보는 기본 미확인, 불명확한 제한은 null/UNKNOWN이며 자동 문항 덮어쓰기·자동 확인은 없다. 제공자 미구성이면 새 판독 요청503/행 없음, automaticExtractionAvailable=false. 기존 저장 결과 재조회/동일 명령 재전송은 엔진 가용성보다 먼저 처리한다.
 - 공통 content_extraction 작업 테이블을 후보로 검토했다. 기존 file_asset READY와 추출 성공은 별개 수명이다. 원본 버전/캡처 XOR·소유자/같은 지원/정확한 파일 FK, 불변 결과, 요청 키, retryOf, claim/lease fencing이 필요하며 정확한 DDL은 다음 구현 계약에서 확정한다. 기존 PostgreSQL·backend bounded worker1을 재사용하는 안이다. 취소/lease가 파서의 CPU·메모리를 강제 종료한다고 보장하지 않는다. 자원 수치는 벤치마크 전 후보이며 새 실행 환경을 도입하지 않았다.
