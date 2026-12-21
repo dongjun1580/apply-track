@@ -25,8 +25,11 @@ export async function GET(request: Request, context: { params: Promise<{ version
 
 export async function POST(request: Request, context: { params: Promise<{ versionId: string }> }) {
   const { versionId } = await context.params;
-  if (!validId(versionId) || hasQuery(request)) {
+  if (!validId(versionId)) {
     return new Response(null, { status: 404 });
+  }
+  if (hasQuery(request)) {
+    return Response.json({ code: "INVALID_EXTRACTION", detail: "이 요청에는 조회 조건을 지정할 수 없습니다." }, { status: 400 });
   }
   return proxyBackend(request, apiExtractionCreatePath(versionId));
 }

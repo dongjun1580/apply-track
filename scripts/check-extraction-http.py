@@ -45,10 +45,12 @@ def main():
     csrf = json.loads(expect('/api/auth/csrf', 200))
     trusted = {'Origin': args.origin, 'Content-Type': 'application/json', csrf['headerName']: csrf['token']}
     no_csrf = {'Origin': args.origin, 'Content-Type': 'application/json'}
-    for path in [collection, detail + '/review']:
-        expect(path, 403, 'POST', b'{}', no_csrf)
-        expect(path, 401, 'POST', b'{}', trusted)
-        expect(path, 403, 'POST', b'{}', {**trusted, 'Origin': 'https://foreign.example'})
+    for path, payload in [(collection, {'requestId': str(uuid.uuid4())}),
+                          (detail + '/review', {'revision': 0, 'reviewed': True})]:
+        valid_body = json.dumps(payload).encode('utf-8')
+        expect(path, 403, 'POST', valid_body, no_csrf)
+        expect(path, 401, 'POST', valid_body, trusted)
+        expect(path, 403, 'POST', valid_body, {**trusted, 'Origin': 'https://foreign.example'})
         expect(path, 413, 'POST', b'x' * 1048577, trusted)
         expect(path + '?unexpected=1', 400, 'POST', b'{}', trusted)
     expect(detail + '?unexpected=1', 400)

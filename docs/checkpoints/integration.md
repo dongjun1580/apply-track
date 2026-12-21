@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T02:11:55Z
-- Work item: F07/F08 ロ컬 추출 코드검사 통과
+- Updated (UTC): 2026-12-21T07:27:59Z
+- Work item: F07/F08 추출 런타임 검증 보완
 - Branch: feature/local-document-extraction
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 1c56905
+- Existing commit before this checkpoint: fb3e9b1
 
 ## Progress
 
-설정 보완 후전체backend재검사통과. 실제DOCX파서·정확버전·교체/숨김/제출본·휴지통복구·원본바이트 결합검증완료. UI/파서/API/문서담당통합완료.
+중단 후 Docker엔진 재기동·3서비스 healthy. 기존HTTP249조건과health/HTML통과. 새추출검사에서 빈본문이 BFF형식검사400을 먼저 받아 정상payload로 CSRF검사하도록수정. 새개별GET/POST의불필요쿼리400을계약에맞춤.
 
 ## Validation
 
-backend279건 실패/오류/스킵0·bootJar 종료0, frontend168건 실패/취소/스킵0·lint/typecheck/build 종료0. V14독립보존/FK/CHECK통과. 실제3서비스 runtime검사대기.
+backend279건/bootJar 및이전frontend168건/lint/type/build통과. 기존HTTP249통과. 변경된새BFF3경로와HTTP33은재검사대기.
 
 ## Running commands / sessions
 
@@ -24,8 +24,11 @@ None
 
 ## Next action
 
-HTTP/health·DB17테이블확인, 최종문서·draft PR저장
+frontend checks·새추출HTTP33재검사, 최종문서/PR
 
 ## Changes before this checkpoint write
 
-- No uncommitted changes at the time of capture.
+-  M frontend/src/app/api/document-versions/[versionId]/extractions/route.ts
+-  M frontend/src/app/api/extractions/[id]/review/route.ts
+-  M frontend/src/app/api/extractions/[id]/route.ts
+-  M scripts/check-extraction-http.py
