@@ -6,6 +6,18 @@
 
 이 절이 현재 기준이다. 아래 이전 진행 기록의 미구현/실행 중 설명보다 우선한다.
 
+### F02 전형 단계·결과 직접 기록 완료 (2026-12-21)
+
+- 통합 브랜치 `feature/manual-application-progress`, base=`feature/application-edit-trash`. [진행 계약](application-progress-contract.md)에 따라 progress/stages API·BFF와 `/applications/{id}/progress` 화면, 상세 진입 링크를 구현했다. 제출 상태, 개별 전형 결과(미확인/합격/불합격), 전체 상태(진행 중/최종 합격/최종 불합격/지원 철회)는 독립이며 서류 합격을 최종 합격으로 자동 반영하지 않는다. 새 기록은 지원 완료 후에만 허용하고 준비 중에는 조회·제출 안내만 제공한다. 전체 결과를 진행 중으로 명시적으로 되돌릴 수 있다.
+- V12는 `job_application` 전체 상태 3개 컬럼과 `application_stage`만 추가한다. 전체/전형 각각의 revision으로 충돌을 검사하고 지원 제출 revision·준비 revision·제출 당시 공고·확정본·제출 파일은 유지한다. 같은 면접 종류를 반복 등록할 수 있고 숨김은 물리 삭제가 아니다. 동일 등록 키/최초 입력 재시도는 수정·숨김 이후 현재 전형을 반환하며 되살리지 않는다. 타인·다른 지원·휴지통은 접근을 차단하고 DB count/page로 활성 전형을 조회한다.
+- 화면은 실패/충돌 시 입력·기준 revision을 유지하고 명시적 최신값 조회 때 폐기를 확인한다. 개별 전형 저장이 작성 중인 전체 상태를 지우지 않으며 다른 전형의 미저장 입력도 보존한다. 응답 유실 등 미해결 등록 요청의 키·입력은 같은 지원의 페이지/재조회에서도 유지해 중복 등록을 방지한다. 지원 전환 시 이전 요청을 무효화하고 pending을 해제한다. 실제 로그인 브라우저 조작은 미검증이다.
+- Cursor 병렬 담당: `H:/apply-track-progress-api`/`feature/manual-progress-api`(API·PG/웹 테스트), `H:/apply-track-progress-ui`/`feature/manual-progress-ui`(Grok 화면·BFF·테스트), `H:/apply-track-progress-docs`/`docs/manual-progress`(문서 초안). 화면 입력 보존·재시도 키·비동기 응답 반영을 같은 UI 담당에 후속 검토시켰다. 루트는 계약/V12·diff 검토·통합·결합 테스트·실행 검사·최종 기록을 수행했다. 최종 기준은 통합 브랜치이며 원격 중간 저장을 완료했다.
+- 최종 검증: 백엔드 전체236건(실패/오류/스킵0)·bootJar, 프론트 전체 테스트·lint·typecheck·프로덕션 build의 실제 종료0 확인. PG에서 개별/전체 결과 독립·revision 분리·동시성·소유권·숨김/재시도·페이지를 검증했다. 실제 제출→전형2개/전체 결과→현재 공고 수정→휴지통→복구 후 전형·제출 공고·확정본·제출 참조·원본 PDF 바이트 보존도 검증했다. 최초 전체 검사236건 중1건은 기존 파일 다운로드 테스트가 비동기 응답 완료 전 본문을 읽어 실패했다. asyncDispatch로 완료를 기다리도록 보완한 뒤 전체 재검사236건이 통과했다.
+- 독립 임시 스키마에서 기존 V1~V11 데이터와 지원 revision7/준비3·확정본·제출 참조2개를 구성한 뒤 V12 기본값, 같은 면접2개, 위치 중복·잘못된 상태·소유자 FK 거부를 검증하고 전체 롤백했다. 실제 기본 DB Flyway V1~V12 success, 관련14개 테이블 모두0 확인. 테스트는 자기 fixture만 정리했다.
+- 런타임 HTTP: 진행32+관리30+목록26+초안/확정35+준비16+문서23+기존27=189조건 및 health/HTML 통과. 인증 없는 경로/CSRF·Origin/잘못된 쿼리·1MiB 초과 차단 검사이며 실제 로그인 브라우저 검증을 대신하지 않는다. 실제 Google·사람인·클립보드 조작은 미검증, 문항 판독·문서 추출·AI 생성·Gmail은 미연결이다.
+- 종료 상태: backend/frontend/db 모두 중단, 볼륨·worktree 보존, 실행 중 검사·Cursor CLI 없음. main 병합·배포는 수행하지 않았다.
+- 다음 키 없는 작업은 **전형별 면접·시험 일정과 할 일 직접 관리**다. 지원/전형 소유권·숨김/휴지통·독립 revision 계약을 먼저 정한 뒤 일정·할 일 API와 화면을 병렬로 나눈다. 알림/Gmail 자동 감지와 고급 편집기·채용 사이트 자동 제출(B01/B02)은 후속으로 유지한다. 외부 키 준비 후 Google 로그인·사람인 실제 호출·AI 흐름도 별도로 검증한다. 새 기술·실행 환경은 도입하지 않았다.
+
 ### F02 지원 내용 수정·휴지통·복구 완료 (2026-12-21)
 
 - 통합 브랜치 `feature/application-edit-trash`, base=`feature/application-list-filters`, [초안 PR #12](https://github.com/dongjun1580/apply-track/pull/12). [관리 계약](application-management-contract.md)에 PUT 현재 공고/메모 수정, DELETE revision 기반 휴지통, POST 복구, GET 휴지통 요약 목록과 화면/BFF를 구현했다. 준비 중/지원 완료 모두 수정·휴지통·복구 가능하며 제출 상태/제출일 정정과 영구 삭제/자동 비우기는 포함하지 않는다. 기존 V1~V11의 revision/trashed_at을 재사용해 새 스키마·의존성은 없다.
