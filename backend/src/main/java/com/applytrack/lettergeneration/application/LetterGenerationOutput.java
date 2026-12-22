@@ -1,6 +1,11 @@
 package com.applytrack.lettergeneration.application;
 
 import com.applytrack.lettergeneration.domain.LetterGenerationFailureCodes;
+
+import com.applytrack.lettergeneration.application.GenerationProviderAnswer;
+import com.applytrack.lettergeneration.application.GenerationProviderResult;
+import com.applytrack.lettergeneration.application.LetterGenerationAnswerView;
+import com.applytrack.lettergeneration.application.LetterGenerationQuestionView;
 import com.applytrack.letters.domain.LetterAnswerText;
 import com.applytrack.letters.domain.LetterCharacterCount;
 import java.util.ArrayList;
@@ -13,10 +18,7 @@ import java.util.UUID;
 
 public final class LetterGenerationOutput {
     public static final List<String> SUCCESS_WARNINGS = List.of(
-            "SOURCE_COMPLETENESS_UNVERIFIED",
-            "FACTUALITY_UNVERIFIED"
-    );
-
+            "SOURCE_COMPLETENESS_UNVERIFIED", "FACTUALITY_UNVERIFIED");
     private LetterGenerationOutput() {
     }
 
@@ -51,7 +53,12 @@ public final class LetterGenerationOutput {
             try {
                 text = LetterAnswerText.normalize(answer.text());
             } catch (IllegalArgumentException error) {
-                throw new InvalidOutput(LetterGenerationFailureCodes.OUTPUT_LIMIT_EXCEEDED);
+                throw new InvalidOutput(answer.text() != null && answer.text().length() > 20000
+                        ? LetterGenerationFailureCodes.OUTPUT_LIMIT_EXCEEDED
+                        : LetterGenerationFailureCodes.OUTPUT_INVALID);
+            }
+            if (LetterCharacterCount.isBlank(text)) {
+                throw new InvalidOutput(LetterGenerationFailureCodes.OUTPUT_INVALID);
             }
             if (LetterCharacterCount.exceedsKnownCharacterLimit(
                     text, question.limitValue(), question.limitUnit(), question.spacePolicy())) {

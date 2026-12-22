@@ -15,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,33 +26,52 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
     private final LetterGenerationStore store;
     private final LetterGenerationProvider provider;
     private final Clock clock;
+    private final Duration callBudget;
+    private final AtomicBoolean invocationActive = new AtomicBoolean();
 
     public LetterGenerationWorkerService(
             LetterGenerationStore store,
             LetterGenerationProvider provider,
             Clock clock
     ) {
+        this(store, provider, clock, LetterGenerationLimits.CALL_BUDGET);
+    }
+
+    LetterGenerationWorkerService(LetterGenerationStore store, LetterGenerationProvider provider,
+            Clock clock, Duration callBudget) {
         this.store = Objects.requireNonNull(store, "Letter generation store is required");
         this.provider = Objects.requireNonNull(provider, "Letter generation provider is required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
+        this.callBudget = Objects.requireNonNull(callBudget);
+        if (callBudget.isNegative() || callBudget.isZero()) {
+            throw new IllegalArgumentException("Positive call budget required");
+        }
     }
 
     public void runOnce() {
+        if (!invocationActive.compareAndSet(false, true)) {
+            return;
+        }
+        AtomicBoolean submitted = new AtomicBoolean();
         ClaimedGenerationJob job = null;
         try {
             job = store.claimNext(nowMicros()).orElse(null);
             if (job == null) {
                 return;
             }
-            process(job);
+            process(job, submitted);
         } catch (RuntimeException ignored) {
             if (job != null) {
                 log.info("letter generation job {} failed with {}", job.id(), LetterGenerationFailureCodes.PROVIDER_ERROR);
             }
+        } finally {
+            if (!submitted.get()) {
+                invocationActive.set(false);
+            }
         }
     }
 
-    private void process(ClaimedGenerationJob job) {
+    private void process(ClaimedGenerationJob job, AtomicBoolean submitted) {
         if (!provider.available()) {
             fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);
             return;
@@ -70,16 +91,18 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
         }
         GenerationProviderResult result;
         try {
-            result = callProvider(prompt);
+            result = callProvider(prompt, submitted);
         } catch (TimeoutException error) {
             unknown(job);
             return;
         } catch (RuntimeException error) {
-            fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);
+            unknown(job);
             return;
         }
         try {
             Set<String> kinds = new HashSet<>();
+            kinds.add("POSTING");
+            kinds.add("QUESTION");
             prompt.sources().forEach(source -> kinds.add(source.kind()));
             var answers = LetterGenerationOutput.validate(result, prompt.questions(), kinds);
             if (!store.completeSuccess(job, answers, LetterGenerationOutput.SUCCESS_WARNINGS, nowMicros())) {
@@ -90,22 +113,27 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
         }
     }
 
-    private GenerationProviderResult callProvider(GenerationPrompt prompt) throws TimeoutException {
+    private GenerationProviderResult callProvider(GenerationPrompt prompt, AtomicBoolean submitted) throws TimeoutException {
         ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "letter-generation-call");
             thread.setDaemon(true);
             return thread;
         });
-        Future<GenerationProviderResult> future = executor.submit(
-                () -> provider.generate(prompt, LetterGenerationLimits.CALL_BUDGET));
         try {
-            return future.get(LetterGenerationLimits.CALL_BUDGET.toMillis(), TimeUnit.MILLISECONDS);
+            Future<GenerationProviderResult> future = executor.submit(() -> {
+                try {
+                    return provider.generate(prompt, callBudget);
+                } finally {
+                    // Future cancellation is not proof that an external invocation has terminated.
+                    invocationActive.set(false);
+                }
+            });
+            submitted.set(true);
+            return future.get(callBudget.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException error) {
-            future.cancel(true);
             throw error;
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            future.cancel(true);
             throw new TimeoutException("letter generation call interrupted");
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
@@ -114,7 +142,8 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             }
             throw new IllegalStateException("letter generation provider failed");
         } finally {
-            executor.shutdownNow();
+            // Allow the actual callable to finish; no new invocation is admitted meanwhile.
+            executor.shutdown();
         }
     }
 

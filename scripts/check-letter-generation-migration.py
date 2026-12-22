@@ -60,8 +60,8 @@ DO $$ BEGIN
  WHERE to_jsonb(v) <> b.snapshot) THEN RAISE EXCEPTION 'reviewed extraction changed'; END IF;
 END $$;
 SELECT 'PASS reviewed extraction preserved';
-INSERT INTO letter_generation_job(id,application_id,owner_id,request_id,creation_fingerprint,application_revision,preparation_revision,policy_version,incomplete_source_acknowledged,external_transmission_confirmed,possible_duplicate_cost_acknowledged,status,engine,company_name,posting_title)
-VALUES('00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000010',repeat('b',64),0,0,'letter-generation-v1',true,true,false,'QUEUED','test-only','Synthetic','Generation');
+INSERT INTO letter_generation_job(id,application_id,owner_id,request_id,creation_fingerprint,application_revision,preparation_revision,policy_version,incomplete_source_acknowledged,external_transmission_confirmed,possible_duplicate_cost_acknowledged,status,provider_name,model_name,company_name,posting_title)
+VALUES('00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000010',repeat('b',64),0,0,'letter-generation-v1',true,true,false,'QUEUED','test-only','synthetic-model','Synthetic','Generation');
 INSERT INTO letter_generation_input(job_id,application_id,owner_id,kind,document_id,document_version_id,file_asset_id,version_no,document_title,extraction_id,review_revision)
 VALUES('00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','RESUME','00000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-000000000006',1,'Synthetic','00000000-0000-0000-0000-000000000009',1);
 DO $$ BEGIN
@@ -74,7 +74,8 @@ DO $$ BEGIN
  RAISE EXCEPTION 'missing exact file FK';
  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
  BEGIN
- INSERT INTO letter_generation_job SELECT '00000000-0000-0000-0000-000000000011',application_id,owner_id,'00000000-0000-0000-0000-000000000011',creation_fingerprint,application_revision,preparation_revision,policy_version,incomplete_source_acknowledged,external_transmission_confirmed,possible_duplicate_cost_acknowledged,retry_of,status,engine,pipeline_version,failure_code,company_name,posting_title,source_url,job_description,qualifications,claim_token,claim_generation,attempt_count,lease_until,created_at,started_at,dispatched_at,finished_at FROM letter_generation_job;
+ INSERT INTO letter_generation_job(id,application_id,owner_id,request_id,creation_fingerprint,application_revision,preparation_revision,policy_version,incomplete_source_acknowledged,external_transmission_confirmed,possible_duplicate_cost_acknowledged,status,provider_name,model_name,company_name,posting_title)
+ VALUES('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011',repeat('b',64),0,0,'letter-generation-v1',true,true,false,'QUEUED','test-only','synthetic-model','Synthetic','Generation');
  RAISE EXCEPTION 'missing active job uniqueness';
  EXCEPTION WHEN unique_violation THEN NULL; END;
  BEGIN
