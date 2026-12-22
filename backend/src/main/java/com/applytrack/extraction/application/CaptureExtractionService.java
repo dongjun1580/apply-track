@@ -87,6 +87,16 @@ public final class CaptureExtractionService implements CaptureExtractionOperatio
         return store.listOwnedCapture(owner, applicationId, captureId, page, size);
     }
 
+    public CaptureHistoryPage history(UUID owner, UUID applicationId, int page, int size) {
+        if (owner == null || applicationId == null
+                || page < 0 || size < 1 || size > ExtractionLimits.MAX_LIST_PAGE_SIZE) {
+            throw new ExtractionFailure.Invalid();
+        }
+        store.findVisibleParent(owner, applicationId)
+                .orElseThrow(ExtractionFailure.MissingApplication::new);
+        return store.listCaptureHistory(owner, applicationId, page, size);
+    }
+
     public CaptureExtractionView get(UUID owner, UUID applicationId, UUID extractionId) {
         if (owner == null || applicationId == null || extractionId == null) {
             throw new ExtractionFailure.Invalid();

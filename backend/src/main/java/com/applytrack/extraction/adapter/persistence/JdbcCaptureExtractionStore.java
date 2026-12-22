@@ -2,6 +2,8 @@ package com.applytrack.extraction.adapter.persistence;
 
 import com.applytrack.extraction.application.CaptureExtractionPage;
 import com.applytrack.extraction.application.CaptureExtractionStore;
+import com.applytrack.extraction.application.CaptureHistoryItem;
+import com.applytrack.extraction.application.CaptureHistoryPage;
 import com.applytrack.extraction.application.CaptureExtractionViews;
 import com.applytrack.extraction.application.CaptureParentSnapshot;
 import com.applytrack.extraction.application.CaptureSourceSnapshot;
@@ -11,6 +13,7 @@ import com.applytrack.extraction.application.ExtractionFailure;
 import com.applytrack.extraction.application.StoredCaptureExtraction;
 import com.applytrack.extraction.domain.CaptureOcrLimits;
 import com.applytrack.extraction.domain.ExtractionLimits;
+import com.applytrack.files.application.FileInfo;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -140,6 +143,50 @@ public class JdbcCaptureExtractionStore implements CaptureExtractionStore {
                 totalElements,
                 totalPages
         );
+    }
+
+    public CaptureHistoryPage listCaptureHistory(UUID owner, UUID applicationId, int page, int size) {
+        Long total = jdbc.queryForObject("""
+                select count(*)
+                from question_capture c
+                where c.owner_id = ? and c.application_id = ?
+                  and exists (select 1 from job_application a
+                              where a.id = c.application_id and a.owner_id = c.owner_id and a.trashed_at is null)
+                  and exists (
+                      select 1
+                      from content_extraction e
+                      where e.owner_id = c.owner_id
+                        and e.application_id = c.application_id
+                        and e.capture_id = c.id
+                        and e.file_asset_id = c.file_asset_id
+                        and e.kind = ?
+                  )
+                """, Long.class, owner, applicationId, CaptureOcrLimits.KIND);
+        long totalElements = total == null ? 0 : total;
+        List<CaptureHistoryItem> rows = jdbc.query("""
+                select c.id as capture_id, c.position, c.created_at,
+                       (c.removed_at is not null) as source_hidden,
+                       f.id as file_id, f.original_name, f.media_type, f.size_bytes,
+                       f.created_at as file_created_at
+                from question_capture c
+                join file_asset f on f.id = c.file_asset_id and f.owner_id = c.owner_id
+                where c.owner_id = ? and c.application_id = ?
+                  and exists (select 1 from job_application a
+                              where a.id = c.application_id and a.owner_id = c.owner_id and a.trashed_at is null)
+                  and exists (
+                      select 1
+                      from content_extraction e
+                      where e.owner_id = c.owner_id
+                        and e.application_id = c.application_id
+                        and e.capture_id = c.id
+                        and e.file_asset_id = c.file_asset_id
+                        and e.kind = ?
+                  )
+                order by c.created_at desc, c.id asc
+                limit ? offset ?
+                """, this::mapHistory, owner, applicationId, CaptureOcrLimits.KIND, size, (long) page * size);
+        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / size);
+        return new CaptureHistoryPage(List.copyOf(rows), page, size, totalElements, totalPages);
     }
 
     public Optional<String> findSucceededText(UUID owner, UUID applicationId, UUID extractionId) {
@@ -338,6 +385,23 @@ public class JdbcCaptureExtractionStore implements CaptureExtractionStore {
                 row.getString("submission_status"),
                 row.getTimestamp("trashed_at") != null,
                 "READY".equals(row.getString("file_status"))
+        );
+    }
+
+    private CaptureHistoryItem mapHistory(ResultSet row, int index) throws SQLException {
+        Timestamp fileCreated = row.getTimestamp("file_created_at");
+        return new CaptureHistoryItem(
+                row.getObject("capture_id", UUID.class),
+                row.getInt("position"),
+                new FileInfo(
+                        row.getObject("file_id", UUID.class),
+                        row.getString("original_name"),
+                        row.getString("media_type"),
+                        row.getLong("size_bytes"),
+                        fileCreated == null ? Instant.EPOCH : fileCreated.toInstant()
+                ),
+                row.getBoolean("source_hidden"),
+                row.getObject("created_at", OffsetDateTime.class)
         );
     }
 
