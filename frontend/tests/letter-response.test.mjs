@@ -89,8 +89,15 @@ test("accepts a blank manual draft, frozen inputs, and summaries without bodies"
   assert.equal(letterDownloadPath(fileId), `/api/files/${fileId}`);
 });
 
-test("rejects generated claims, body-bearing summaries, capture files, and mismatched answers", () => {
-  assert.equal(isLetterView({ ...view, origin: "AI" }, applicationId, letterId), false);
+test("accepts AI origin letters and still rejects unknown origins, body-bearing summaries, capture files, and mismatched answers", () => {
+  assert.equal(isLetterView({ ...view, origin: "AI" }, applicationId, letterId), true);
+  assert.equal(isLetterView({ ...view, origin: "AI", generationJobId: "a2345678-1234-1234-1234-123456789012" }, applicationId, letterId), true);
+  assert.equal(isLetterView({ ...view, origin: "AI", generationJobId: null }, applicationId, letterId), true);
+  assert.equal(isLetterView({ ...view, origin: "AI", generationJobId: "not-a-uuid" }, applicationId, letterId), false);
+  assert.equal(isLetterSummary({ ...summary, origin: "AI" }, applicationId), true);
+  assert.equal(isLetterSummary({ ...summary, origin: "AI", generationJobId: "a2345678-1234-1234-1234-123456789012" }, applicationId), true);
+  assert.equal(isLetterSummary({ ...summary, origin: "AI", generationJobId: 1 }, applicationId), false);
+  assert.equal(isLetterView({ ...view, origin: "GENERATED" }, applicationId, letterId), false);
   assert.equal(isLetterView({ ...view, status: "FINAL" }, applicationId, letterId), false);
   assert.equal(isLetterView({ ...view, applicationId: otherApplicationId }, applicationId, letterId), false);
   assert.equal(isLetterView({ ...view, id: otherApplicationId }, applicationId, letterId), false);
@@ -171,6 +178,7 @@ test("accepts DRAFT and CONFIRMED fork or create replay views for the same appli
   assert.equal(isForkedLetterView({ ...derivedConfirmed, id: parentLetterId, parentLetterId }, applicationId, parentLetterId), false);
   assert.equal(isCreatedManualLetterView(view, applicationId), true);
   assert.equal(isCreatedManualLetterView(createdConfirmed, applicationId), true);
+  assert.equal(isCreatedManualLetterView({ ...view, origin: "AI" }, applicationId), false);
   assert.equal(isCreatedManualLetterView(derivedDraft, applicationId), false);
   assert.equal(isCreatedManualLetterView({ ...createdConfirmed, applicationId: otherApplicationId }, applicationId), false);
   const first = nextLetterForkAttempt(null, () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");

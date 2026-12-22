@@ -215,7 +215,7 @@ export default function LettersScreen({
       {login?.kind === "signed-out" && login.googleConfigured && <p><a href={loginUrl}>Google 계정으로 로그인</a></p>}
     </section>
 
-    <p className="note">자동 생성은 아직 연결되지 않았습니다. 빈 답변의 직접 작성 초안만 만듭니다.</p>
+    <p className="note">빈 답변의 직접 작성 초안을 만들 수 있습니다. AI 수정안은 <Link href={`/applications/${applicationId}/letter-generations`}>수정안 생성</Link>에서 요청하고, 검토한 뒤에만 새 초안으로 가져옵니다.</p>
     <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
     {loadFailed && <button type="button" onClick={() => setReload(value => value + 1)}>초안 목록 다시 불러오기</button>}
 
@@ -231,7 +231,7 @@ export default function LettersScreen({
     </>}
 
     {items.map(item => <article key={item.id} className="status-card">
-      <h2><Link href={`/applications/${applicationId}/letters/${item.id}`}>{letterStatusLabel(item.status)}</Link></h2>
+      <h2><Link href={`/applications/${applicationId}/letters/${item.id}`}>{letterStatusLabel(item.status, item.origin)}</Link></h2>
       <p>문항 {item.questionCount}개 · 선택 문서 {item.inputCount}개 · 저장 번호 {item.revision}</p>
       {item.parentLetterId && <p className="note">확정본에서 만든 초안입니다.</p>}
       {item.status === "CONFIRMED" && <p className="note">확정 시각 {item.confirmedAt}</p>}

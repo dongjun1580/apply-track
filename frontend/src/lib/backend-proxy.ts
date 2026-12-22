@@ -21,6 +21,20 @@ import {
 import {
   isCaptureExtractionCreateRequest, parseCaptureExtractionJsonBody,
 } from "./capture-extraction-request.ts";
+import {
+  isCanonicalLetterGenerationListPath, isLetterGenerationCapabilityPath, isLetterGenerationCreatePath,
+  isLetterGenerationImportPath, isLetterGenerationJobPath, letterGenerationApplicationId, letterGenerationJobId,
+  parseLetterGenerationListQuery,
+} from "./letter-generation-query.ts";
+import {
+  isLetterGenerationCreateRequest, isLetterGenerationImportRequest, parseLetterGenerationJsonBody,
+} from "./letter-generation-request.ts";
+import {
+  isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus, isLetterGenerationImportSuccessStatus,
+  isLetterGenerationSummaryPage, isLetterGenerationView, LETTER_GENERATION_JSON_BYTES,
+  LETTER_GENERATION_LIST_JSON_BYTES, LETTER_GENERATION_REQUEST_BYTES,
+} from "./letter-generation-response.ts";
+import { isLetterView } from "./letter-response.ts";
 
 const paths = new Set(["/api/job-extractions", "/api/auth/csrf", "/api/auth/status", "/api/auth/session", "/api/auth/logout"]);
 const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -81,6 +95,15 @@ function letterPathAllowed(path: string, method: string): boolean {
   return false;
 }
 
+function letterGenerationPathAllowed(path: string, method: string): boolean {
+  if (isLetterGenerationCapabilityPath(path)) return method === "GET";
+  if (isCanonicalLetterGenerationListPath(path)) return method === "GET";
+  if (isLetterGenerationCreatePath(path)) return method === "POST";
+  if (isLetterGenerationJobPath(path)) return method === "GET";
+  if (isLetterGenerationImportPath(path)) return method === "POST";
+  return false;
+}
+
 function progressPathAllowed(path: string, method: string): boolean {
   if (new RegExp(`^/api/applications/${uuid}/progress$`).test(path)) return method === "GET" || method === "PUT";
   if (new RegExp(`^/api/applications/${uuid}/stages$`).test(path)) return method === "POST";
@@ -131,6 +154,7 @@ export async function proxyBackend(request: Request, path: string) {
   const preparationPath = preparationPathAllowed(path, request.method);
   const sourcePath = sourcePathAllowed(path, request.method);
   const letterPath = letterPathAllowed(path, request.method);
+  const letterGenerationPath = letterGenerationPathAllowed(path, request.method);
   const progressPath = progressPathAllowed(path, request.method);
   const planningPath = planningPathAllowed(path, request.method);
   const extractionPath = extractionPathAllowed(path, request.method);
@@ -138,8 +162,8 @@ export async function proxyBackend(request: Request, path: string) {
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
   if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
-    && !preparationPath && !sourcePath && !letterPath && !progressPath && !planningPath && !extractionPath
-    && !captureExtractionPath) {
+    && !preparationPath && !sourcePath && !letterPath && !letterGenerationPath && !progressPath && !planningPath
+    && !extractionPath && !captureExtractionPath) {
     return new Response(null, { status: 404 });
   }
   const expectedOrigin = new URL(process.env.FRONTEND_URL ?? "http://localhost:3000").origin;
@@ -158,6 +182,7 @@ export async function proxyBackend(request: Request, path: string) {
       || preparationPath || sourcePath || progressPath || planningPath;
     const applicationPut = request.method === "PUT" && new RegExp(`^/api/applications/${uuid}$`).test(path);
     const requestLimit = letterPath ? 8388608
+      : letterGenerationPath ? LETTER_GENERATION_REQUEST_BYTES
       : (preparationPath || sourcePath || applicationPut || progressPath || planningPath || extractionPath
         || captureExtractionPath) ? 1048576
       : largePayload ? 262144 : 8192;
@@ -191,6 +216,15 @@ export async function proxyBackend(request: Request, path: string) {
           return Response.json({ code: "INVALID_EXTRACTION", detail: "캡처 읽기 요청 내용을 확인해 주세요." }, { status: 400 });
         }
       }
+      if (letterGenerationPath) {
+        const parsedBody = parseLetterGenerationJsonBody(body ?? "");
+        const validBody = isLetterGenerationImportPath(path)
+          ? isLetterGenerationImportRequest(parsedBody)
+          : isLetterGenerationCreateRequest(parsedBody);
+        if (!validBody) {
+          return Response.json({ code: "INVALID_LETTER", detail: "수정안 생성 요청 내용을 확인해 주세요." }, { status: 400 });
+        }
+      }
     }
     const upstream = await fetch(new URL(path, process.env.BACKEND_URL ?? "http://localhost:8080"), {
       method: request.method, headers, body, cache: "no-store", redirect: "manual",
@@ -199,6 +233,7 @@ export async function proxyBackend(request: Request, path: string) {
     if (upstream.status >= 300 && upstream.status < 400) throw new Error("redirect");
     if (isCanonicalCaptureHistoryPath(path) && upstream.ok && upstream.status !== 200) throw new Error("invalid history status");
     if (upstream.status === 204) {
+      if (letterGenerationPath) throw new Error("generation empty success");
       const headers = new Headers({ "Cache-Control": "no-store" });
       for (const cookie of upstream.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
       return new Response(null, { status: 204, headers });
@@ -212,7 +247,14 @@ export async function proxyBackend(request: Request, path: string) {
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > (letterPath ? 8388608 : (largePayload || extractionPath || captureExtractionPath) ? 1048576 : 262144)) throw new Error("response too large");
+          const generationLimit = isCanonicalLetterGenerationListPath(path) || isLetterGenerationCapabilityPath(path)
+            ? LETTER_GENERATION_LIST_JSON_BYTES
+            : LETTER_GENERATION_JSON_BYTES;
+          if (size > ((letterPath) ? LETTER_GENERATION_JSON_BYTES
+            : letterGenerationPath ? generationLimit
+            : (largePayload || extractionPath || captureExtractionPath) ? 1048576 : 262144)) {
+            throw new Error("response too large");
+          }
           chunks.push(value);
         }
       } finally { await reader.cancel(); }
@@ -225,6 +267,33 @@ export async function proxyBackend(request: Request, path: string) {
     if (isCanonicalCaptureHistoryPath(path) && upstream.ok) {
       const query = new URL(path, "http://local").searchParams;
       if (!isCaptureHistoryPage(parsed, {page: Number(query.get("page")), size: Number(query.get("size"))})) throw new Error("invalid history");
+    }
+    if (letterGenerationPath && upstream.ok) {
+      const applicationId = letterGenerationApplicationId(path);
+      const jobId = letterGenerationJobId(path);
+      if (!applicationId) throw new Error("invalid generation path");
+      if (isLetterGenerationCapabilityPath(path)) {
+        if (upstream.status !== 200 || !isLetterGenerationCapability(parsed)) throw new Error("invalid capability");
+      } else if (isCanonicalLetterGenerationListPath(path)) {
+        const parsedQuery = parseLetterGenerationListQuery(new URL(path, "http://generation.invalid").searchParams);
+        if (upstream.status !== 200 || !parsedQuery.ok
+          || !isLetterGenerationSummaryPage(parsed, applicationId, parsedQuery.query)) {
+          throw new Error("invalid generation list");
+        }
+      } else if (isLetterGenerationCreatePath(path)) {
+        if (!isLetterGenerationCreateSuccessStatus(upstream.status)
+          || !isLetterGenerationView(parsed, { applicationId })) {
+          throw new Error("invalid generation create");
+        }
+      } else if (isLetterGenerationJobPath(path)) {
+        if (upstream.status !== 200 || !jobId || !isLetterGenerationView(parsed, { applicationId, jobId })) {
+          throw new Error("invalid generation job");
+        }
+      } else if (isLetterGenerationImportPath(path)) {
+        if (!isLetterGenerationImportSuccessStatus(upstream.status) || !isLetterView(parsed, applicationId)) {
+          throw new Error("invalid generation import");
+        }
+      }
     }
     const contentType = upstream.headers.get("content-type") ?? "";
     const responseHeaders = new Headers({ "Cache-Control": "no-store", "Content-Type": contentType.includes("problem+json") ? "application/problem+json" : "application/json" });

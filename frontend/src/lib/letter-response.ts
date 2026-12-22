@@ -11,7 +11,7 @@ export const MAX_LETTER_INPUTS = 2;
 export const MAX_LETTER_QUESTIONS = MAX_QUESTIONS;
 export const LETTER_JSON_BYTES = 8388608;
 
-export type LetterOrigin = "MANUAL";
+export type LetterOrigin = "MANUAL" | "AI";
 export type LetterStatus = "DRAFT" | "CONFIRMED";
 
 export type LetterPosting = {
@@ -50,6 +50,7 @@ export type LetterView = {
   preparationRevision: number;
   confirmedAt: string | null;
   parentLetterId: string | null;
+  generationJobId?: string | null;
   posting: LetterPosting;
   inputs: LetterInputView[];
   answers: LetterAnswerView[];
@@ -66,6 +67,7 @@ export type LetterSummary = {
   preparationRevision: number;
   confirmedAt: string | null;
   parentLetterId: string | null;
+  generationJobId?: string | null;
   questionCount: number;
   inputCount: number;
   createdAt: string;
@@ -96,8 +98,13 @@ function isNullableUuid(value: unknown): value is string | null {
   return value === null || isUuid(value);
 }
 
+function isOptionalGenerationJobId(item: Record<string, unknown>): boolean {
+  if (!Object.prototype.hasOwnProperty.call(item, "generationJobId")) return true;
+  return isNullableUuid(item.generationJobId);
+}
+
 export function isLetterOrigin(value: unknown): value is LetterOrigin {
-  return value === "MANUAL";
+  return value === "MANUAL" || value === "AI";
 }
 
 export function isLetterStatus(value: unknown): value is LetterStatus {
@@ -185,7 +192,7 @@ export function isLetterView(value: unknown, applicationId: string, letterId?: s
     || !isUuid(item.applicationId) || !isLetterOrigin(item.origin) || !isLetterLifecycle(item, item.id)
     || !isNonNegativeInt(item.revision) || !isNonNegativeInt(item.preparationRevision)
     || !isLetterPosting(item.posting) || !Array.isArray(item.inputs) || !Array.isArray(item.answers)
-    || !isTimestamp(item.createdAt) || !isTimestamp(item.updatedAt)) {
+    || !isTimestamp(item.createdAt) || !isTimestamp(item.updatedAt) || !isOptionalGenerationJobId(item)) {
     return false;
   }
   if (item.inputs.length > MAX_LETTER_INPUTS || item.answers.length < 1 || item.answers.length > MAX_LETTER_QUESTIONS) {
@@ -214,7 +221,7 @@ export function isLetterSummary(value: unknown, applicationId: string): value is
     && isNonNegativeInt(item.revision) && isNonNegativeInt(item.preparationRevision)
     && isPositiveInt(item.questionCount) && item.questionCount <= MAX_LETTER_QUESTIONS
     && isNonNegativeInt(item.inputCount) && item.inputCount <= MAX_LETTER_INPUTS
-    && isTimestamp(item.createdAt) && isTimestamp(item.updatedAt);
+    && isTimestamp(item.createdAt) && isTimestamp(item.updatedAt) && isOptionalGenerationJobId(item);
 }
 
 export function isLetterSummaryPage(value: unknown, applicationId: string): value is PageResult<LetterSummary> {
@@ -246,7 +253,7 @@ export function confirmedLetterDetailPath(applicationId: unknown, letterVersionI
 }
 
 export function isCreatedManualLetterView(value: unknown, applicationId: string): value is LetterView {
-  return isLetterView(value, applicationId) && value.parentLetterId === null;
+  return isLetterView(value, applicationId) && value.origin === "MANUAL" && value.parentLetterId === null;
 }
 
 export function isForkedLetterView(

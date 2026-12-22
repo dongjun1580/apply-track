@@ -3,7 +3,7 @@ import {
   draftsFromLetter, letterAnswersSavePayload, letterConfirmationPayload, normalizeAnswerText, sameNormalizedAnswers,
   type LetterAnswerDraft,
 } from "./letter-request.ts";
-import { type LetterStatus, type LetterView } from "./letter-response.ts";
+import { type LetterOrigin, type LetterStatus, type LetterView } from "./letter-response.ts";
 
 export type LetterCreateAttempt = {
   requestId: string;
@@ -171,6 +171,7 @@ export function copyUsesPersistedConfirmedView(view: LetterView, drafts: LetterA
   });
 }
 
-export function letterStatusLabel(status: LetterStatus): string {
-  return status === "CONFIRMED" ? "확정본" : "직접 작성 초안";
+export function letterStatusLabel(status: LetterStatus, origin: LetterOrigin = "MANUAL"): string {
+  if (status === "CONFIRMED") return origin === "AI" ? "AI 확정본" : "확정본";
+  return origin === "AI" ? "AI 수정안 초안" : "직접 작성 초안";
 }
