@@ -18,6 +18,7 @@ public record StoredLetter(
         List<StoredLetterInput> inputs,
         List<LetterAnswerView> answers,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        UUID generationJobId
 ) {
 }
