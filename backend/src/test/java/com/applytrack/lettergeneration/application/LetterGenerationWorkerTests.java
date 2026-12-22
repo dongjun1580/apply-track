@@ -20,6 +20,7 @@ class LetterGenerationWorkerTests {
     private final AtomicInteger failures = new AtomicInteger();
     private final AtomicInteger unknowns = new AtomicInteger();
     private final AtomicInteger calls = new AtomicInteger();
+    private final AtomicInteger dispatches = new AtomicInteger();
 
     private LetterGenerationStore store(LetterGenerationStore.DispatchMark dispatch) {
         return (LetterGenerationStore) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{LetterGenerationStore.class},
@@ -27,7 +28,7 @@ class LetterGenerationWorkerTests {
                     case "claimNext" -> { claims.incrementAndGet(); yield Optional.of(job); }
                     case "loadPrompt" -> Optional.of(new GenerationPrompt(job.id(), job.applicationId(), "letter-generation-v1", "test-only", "synthetic", null,
                             List.of(), List.of(new LetterGenerationQuestionView(question, 1, "Synthetic", null, "UNKNOWN", "UNKNOWN"))));
-                    case "markDispatched" -> dispatch;
+                    case "markDispatched" -> { dispatches.incrementAndGet(); yield dispatch; }
                     case "completeSuccess" -> { successes.incrementAndGet(); yield true; }
                     case "completeFailure" -> { failures.incrementAndGet(); yield true; }
                     case "completeUnknown" -> { unknowns.incrementAndGet(); yield true; }
@@ -82,6 +83,7 @@ class LetterGenerationWorkerTests {
         }
         assertThat(calls).hasValue(0);
         assertThat(failures).hasValue(2);
+        assertThat(dispatches).hasValue(0);
         assertThat(successes).hasValue(0);
         assertThat(unknowns).hasValue(0);
     }
