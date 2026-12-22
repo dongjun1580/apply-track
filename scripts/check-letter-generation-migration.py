@@ -83,6 +83,26 @@ DO $$ BEGIN
  EXCEPTION WHEN check_violation THEN NULL; END;
 END $$;
 SELECT 'PASS exact extraction/file FK / active quota uniqueness / dispatched state check';
+INSERT INTO letter_version(id,application_id,owner_id,request_id,preparation_revision,origin,status,company_name,posting_title,generation_job_id)
+VALUES('00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000012',0,'AI','DRAFT','Synthetic','AI import','00000000-0000-0000-0000-000000000010');
+INSERT INTO letter_version(id,application_id,owner_id,request_id,preparation_revision,origin,status,company_name,posting_title,generation_job_id,parent_letter_id)
+VALUES('00000000-0000-0000-0000-000000000013','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000013',0,'AI','DRAFT','Synthetic','AI fork','00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000012');
+DO $$ BEGIN
+ BEGIN
+ UPDATE letter_version SET generation_job_id=NULL WHERE id='00000000-0000-0000-0000-000000000012';
+ RAISE EXCEPTION 'AI provenance nullable';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+ INSERT INTO letter_version(id,application_id,owner_id,request_id,preparation_revision,origin,status,company_name,posting_title,generation_job_id)
+ VALUES('00000000-0000-0000-0000-000000000014','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000014',0,'AI','DRAFT','Synthetic','Duplicate import','00000000-0000-0000-0000-000000000010');
+ RAISE EXCEPTION 'duplicate AI import allowed';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN
+ UPDATE letter_version SET generation_job_id='00000000-0000-0000-0000-000000000010' WHERE id='00000000-0000-0000-0000-000000000003';
+ RAISE EXCEPTION 'manual AI provenance allowed';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SELECT 'PASS AI provenance required / root import unique / fork lineage retained / manual provenance rejected';
 """
 
 
