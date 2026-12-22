@@ -17,6 +17,8 @@ public interface CaptureExtractionStore {
 
     CaptureExtractionPage listOwnedCapture(UUID owner, UUID applicationId, UUID captureId, int page, int size);
 
+    CaptureHistoryPage listCaptureHistory(UUID owner, UUID applicationId, int page, int size);
+
     Optional<String> findSucceededText(UUID owner, UUID applicationId, UUID extractionId);
 
     CreateCaptureExtractionResult insertNew(

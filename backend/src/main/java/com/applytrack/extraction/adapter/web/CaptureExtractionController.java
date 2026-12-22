@@ -3,6 +3,7 @@ package com.applytrack.extraction.adapter.web;
 import com.applytrack.auth.application.port.in.CurrentUser;
 import com.applytrack.extraction.application.CaptureExtractionOperations;
 import com.applytrack.extraction.application.CaptureExtractionPage;
+import com.applytrack.extraction.application.CaptureHistoryPage;
 import com.applytrack.extraction.application.CaptureExtractionPreview;
 import com.applytrack.extraction.application.CaptureExtractionView;
 import com.applytrack.extraction.application.CreateExtractionInput;
@@ -52,6 +53,12 @@ public class CaptureExtractionController {
         return result.created()
                 ? ResponseEntity.accepted().body(result.view())
                 : ResponseEntity.ok(result.view());
+    }
+
+    @GetMapping("/capture-history")
+    public CaptureHistoryPage history(@PathVariable UUID applicationId, HttpServletRequest request) {
+        var query = CaptureExtractionQueryParser.parseHistory(request);
+        return extractions.history(user.requireUserId(), applicationId, query.page(), query.size());
     }
 
     @GetMapping("/extractions")

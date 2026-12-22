@@ -35,4 +35,48 @@ class CaptureExtractionQueryParserTests {
         assertThatThrownBy(() -> CaptureExtractionQueryParser.parsePreview(preview))
                 .isInstanceOf(ExtractionFailure.Invalid.class);
     }
+
+    @Test
+    void historyDefaultsToTwentyAndRejectsUnknownEmptyDuplicateAndNonAscii() {
+        var omitted = CaptureExtractionQueryParser.parseHistory(new MockHttpServletRequest());
+        assertThat(omitted.page()).isZero();
+        assertThat(omitted.size()).isEqualTo(20);
+
+        var accepted = new MockHttpServletRequest();
+        accepted.addParameter("page", "2147483647");
+        accepted.addParameter("size", "100");
+        var parsed = CaptureExtractionQueryParser.parseHistory(accepted);
+        assertThat(parsed.page()).isEqualTo(Integer.MAX_VALUE);
+        assertThat(parsed.size()).isEqualTo(100);
+
+        var duplicate = new MockHttpServletRequest();
+        duplicate.addParameter("page", "0");
+        duplicate.addParameter("page", "1");
+        var empty = new MockHttpServletRequest();
+        empty.addParameter("size", "");
+        var unknown = new MockHttpServletRequest();
+        unknown.addParameter("captureId", captureId().toString());
+        var overflow = new MockHttpServletRequest();
+        overflow.addParameter("page", "2147483648");
+        var tooWide = new MockHttpServletRequest();
+        tooWide.addParameter("size", "101");
+        var nonAscii = new MockHttpServletRequest();
+        nonAscii.addParameter("page", "１");
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(duplicate))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(empty))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(unknown))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(overflow))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(tooWide))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+        assertThatThrownBy(() -> CaptureExtractionQueryParser.parseHistory(nonAscii))
+                .isInstanceOf(ExtractionFailure.Invalid.class);
+    }
+
+    private static UUID captureId() {
+        return UUID.fromString("11111111-1111-1111-1111-111111111111");
+    }
 }
