@@ -71,3 +71,21 @@ API 제안: POST `/api/applications/{id}/letter-generations`로 예약, GET 목�
 ## 8. 루트가 사용자에게 물을 항목
 
 다음 공급자/모델·자료 보관/학습 정책·외부 전송 범위·저장소 밖 키 설정·호출당/월 예산을 구체적인 도입안으로 확인한다. 공급자 선정 전에도 출력 포트·지속 작업·미구성503·사용자 검토 화면과 스텁 계약 검사는 구현할 수 있다. 특정 SDK·실제 외부 호출·비용 발생은 아직 승인·설정·실행하지 않았다. 이 문서 작성 자체를 기능 구현이나 실제 모델 검증으로 표시하지 않는다.
+
+## 9. 공급자 중립 구현 계약 고정 (2026-12-22, 구현·검증 진행 중)
+
+이번 조각은 F08의 지속 작업·후보 검토·새 초안 가져오기다. 실제 공급자는 연결하지 않는다. 미구성 어댑터는 새 예약을503으로 거절하고 행을 만들지 않는다. 기존 성공 후보 가져오기와 조회는 공급자 가용성을 요구하지 않는다. 실제 모델 품질·전송·비용 검증을 이 조각의 완료 조건으로 대체하지 않는다.
+
+| 경로 | 고정 계약 |
+|---|---|
+| GET `/api/applications/{id}/letter-generations/capability` | `{available,policyVersion,providerName,modelName}`. 미구성은 `false,null,null,null`; 공급자·모델·예산을 만들어 표시하지 않음 |
+| POST `/api/applications/{id}/letter-generations` | `{requestId,applicationRevision,preparationRevision,inputs,incompleteSourceAcknowledged,externalTransmissionConfirmed,policyVersion,retryOf,possibleDuplicateCostAcknowledged}`. 새 예약202/동일 재요청200 |
+| GET 같은 collection | 기본 `page=0,size=20`, size1~100, page0~2147483647. `{items,page,size,totalElements,totalPages}`. 목록은 작업 메타데이터만 포함 |
+| GET `/{jobId}` | 아래 상세. 후보 전문은 이 경로에서만 조회 |
+| POST `/{jobId}/import` | `{requestId}`. 새 AI 초안201/같은 명령 재전송200. 기존 `LetterView` 응답 사용 |
+
+입력 배열은 RESUME·COVER_LETTER 각 한 개이며 `{kind,documentVersionId,extractionId,reviewRevision}`를 받는다. 정확한 문서/파일/소유자와 표시명은 서버에서 결정한다. 목록 항목은 `{id,applicationId,status,applicationRevision,preparationRevision,policyVersion,providerName,modelName,retryOf,importedLetterId,failureCode,createdAt,startedAt,completedAt}`이다. 상세는 여기에 `posting,inputs,questions,candidate`를 포함한다.
+
+`posting`은 기존 공고5필드이며 상세 `inputs`는 기존 `LetterInputView`의 `{kind,documentId,documentVersionId,versionNo,documentTitle,file}`에 `extractionId,reviewRevision`을 추가한다. 문항은 `{questionId,position,prompt,limitValue,limitUnit,spacePolicy}`다. `candidate`는 성공 전 null, 성공하면 `{answers:[{questionId,text,usedSourceKinds}],warnings}`다. 출처 종류는 `RESUME,COVER_LETTER,POSTING,QUESTION`만 허용한다. 기존 `LetterView`와 목록 응답 형태는 유지하고 `origin`에 AI를 허용한다.
+
+목록에서 모든 답변을 읽지 않도록 전문을 분리한다. BFF는 상세의 합법적인 최대 답변량을 수용하며, 요청 본문 한도와 추출 텍스트 합계10만 UTF-16자 한도는 서로 별개다. 구현 파일·실행 결과·스키마 보존 검증은 통합 후 별도 검증 기록과 인수인계에 기록한다.
