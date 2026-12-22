@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-21T08:29:07Z
-- Work item: F07 캡처 OCR 구현 및 검증 완료
-- Branch: feature/capture-ocr
+- Updated (UTC): 2026-12-22T00:03:48Z
+- Work item: F07 캡처 판독 이력 UI/API 및 AI 계약
+- Branch: feature/capture-history
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d38d3fc
+- Existing commit before this checkpoint: ad1b81a
 
 ## Progress
 
-로컬 엔진/지속 큐/API/원문 미리보기/사용자 문항 초안 추가 통합 완료. PR18 초안. 생성자·지문·개행/UUID·가용성·최종cleanup ACK 보완. 모든 CLI/프로젝트 컨테이너 종료, 볼륨/worktree 보존.
+feature/capture-history 분기. Cursor history API/UI 구현과 provider-neutral AI 수정안 계약 초안 세 담당 별도worktree 병렬 배정. SDK/실제AI외부호출 없이 이력 접근과 계약 준비.
 
 ## Validation
 
-백엔드 전체306 실패/오류/스킵0 test/bootJar, 프론트179 실패/취소/스킵0 lint/typecheck/build, HTTP277+health/HTML, 최종JAR 재기동 후 캡처22/health 재확인. 실제native3/가짜CLI13. V14→V15 보존/XOR/요청유일/정확문서FK/캡처다른파일FK 거부 롤백. Flyway1~15 성공·업무17테이블0행.
+이전 기준 backend306/frontend179/HTTP277. 새 변경 아직 미검증. Git 초기clean, Docker Linux 사용가능.
 
 ## Running commands / sessions
 
-None
+Cursor history API36100/UI41563/AI84644
 
 ## Blockers
 
@@ -24,16 +24,8 @@ None
 
 ## Next action
 
-제거 캡처 이력 UI 진입점·실제캡처 UX·AI 자기소개서 수정안 공급자/계약 검토. 실제 Google/사람인·브라우저·AI/Gmail 미검증/후속. native 설치 승인은 이미 받음.
+담당 변경 리뷰·통합, 이력 권한/불변/페이지·기존 OCR 회귀 테스트, AI 계약과 기존문서·확정/제출 흐름 대조.
 
 ## Changes before this checkpoint write
 
--  M docs/architecture.md
--  M docs/capture-ocr-adoption-plan.md
--  M docs/capture-ocr-contract.md
--  M docs/capture-recognition-design.md
--  M docs/data-model.md
--  M docs/implementation-map.md
--  M docs/ocr-engine-runtime.md
--  M docs/project-context.md
-- ?? docs/capture-ocr-validation.md
+- No uncommitted changes at the time of capture.
