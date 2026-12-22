@@ -219,6 +219,7 @@ class LetterGenerationHttpTests {
     @Autowired LetterGenerationRequestSizeFilter sizeFilter;
     @Autowired FakeLetterGenerationProvider provider;
     @Autowired LetterGenerationWorker worker;
+    @Autowired com.applytrack.lettergeneration.application.LetterGenerationStore generationStore;
     @Autowired JdbcTemplate jdbc;
     private MockMvc mvc;
     private final List<UUID> testUsers = new ArrayList<>();
@@ -790,6 +791,63 @@ class LetterGenerationHttpTests {
                 "select attempt_count from letter_generation_job where id=?",
                 Integer.class,
                 UUID.fromString(jobId))).isEqualTo(1);
+    }
+
+    @Test
+    void publicationRejectsWrongTokenGenerationAndExpiredLease() throws Exception {
+        UUID owner = linkedOwner("generation-fence");
+        ReadyApplication ready = readyApplication(owner, "resume text", "cover text");
+        String jobId = createJob(owner, ready);
+        var now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        var claim = generationStore.claimNext(now).orElseThrow();
+        assertThat(claim.id()).isEqualTo(UUID.fromString(jobId));
+        assertThat(generationStore.markDispatched(claim, now))
+                .isEqualTo(com.applytrack.lettergeneration.application.LetterGenerationStore.DispatchMark.DISPATCHED);
+        var wrongToken = new com.applytrack.lettergeneration.application.ClaimedGenerationJob(
+                claim.id(), claim.applicationId(), claim.ownerId(), UUID.randomUUID(), claim.claimGeneration());
+        var wrongGeneration = new com.applytrack.lettergeneration.application.ClaimedGenerationJob(
+                claim.id(), claim.applicationId(), claim.ownerId(), claim.claimToken(), claim.claimGeneration() + 1);
+        for (var stale : List.of(wrongToken, wrongGeneration)) {
+            assertThat(generationStore.completeSuccess(stale, List.of(), List.of(), now)).isFalse();
+            assertThat(generationStore.completeUnknown(stale, now)).isFalse();
+        }
+        jdbc.update("update letter_generation_job set lease_until=? where id=?", now.minusSeconds(1), claim.id());
+        assertThat(generationStore.completeSuccess(claim, List.of(), List.of(), now)).isFalse();
+        assertThat(generationStore.completeUnknown(claim, now)).isFalse();
+        assertThat(jdbc.queryForObject("select status from letter_generation_job where id=?", String.class, claim.id()))
+                .isEqualTo("DISPATCHED");
+        assertThat(generationStore.claimNext(now)).isEmpty();
+        assertThat(jdbc.queryForObject("select status from letter_generation_job where id=?", String.class, claim.id()))
+                .isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(provider.calls()).isZero();
+        assertThat(count("select count(*) from letter_version where owner_id=?", owner)).isZero();
+    }
+
+    @Test
+    void expiredUnsentClaimsRecoverOnlyThreeTimesAndFenceEarlierClaims() throws Exception {
+        UUID owner = linkedOwner("generation-recovery");
+        ReadyApplication ready = readyApplication(owner, "resume text", "cover text");
+        String jobId = createJob(owner, ready);
+        var now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        var first = generationStore.claimNext(now).orElseThrow();
+        var current = first;
+        for (int attempt = 2; attempt <= 3; attempt++) {
+            jdbc.update("update letter_generation_job set lease_until=? where id=?", now.minusSeconds(1), current.id());
+            current = generationStore.claimNext(now).orElseThrow();
+            assertThat(current.id()).isEqualTo(first.id());
+            assertThat(current.claimGeneration()).isGreaterThan(first.claimGeneration());
+            assertThat(current.claimToken()).isNotEqualTo(first.claimToken());
+        }
+        assertThat(generationStore.completeFailure(first, "PROVIDER_ERROR", now)).isFalse();
+        jdbc.update("update letter_generation_job set lease_until=? where id=?", now.minusSeconds(1), current.id());
+        assertThat(generationStore.claimNext(now)).isEmpty();
+        assertThat(jdbc.queryForObject("select status from letter_generation_job where id=?", String.class, UUID.fromString(jobId)))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("select failure_code from letter_generation_job where id=?", String.class, first.id()))
+                .isEqualTo("WORKER_INTERRUPTED");
+        assertThat(jdbc.queryForObject("select attempt_count from letter_generation_job where id=?", Integer.class, first.id()))
+                .isEqualTo(3);
+        assertThat(provider.calls()).isZero();
     }
 
     private String succeed(UUID owner, ReadyApplication ready) throws Exception {
