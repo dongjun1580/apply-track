@@ -81,6 +81,11 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);
             return;
         }
+        if (!Objects.equals(prompt.providerName(), provider.providerName())
+                || !Objects.equals(prompt.modelName(), provider.modelName())) {
+            fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);
+            return;
+        }
         var dispatched = store.markDispatched(job, nowMicros());
         if (dispatched == LetterGenerationStore.DispatchMark.INELIGIBLE) {
             fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);

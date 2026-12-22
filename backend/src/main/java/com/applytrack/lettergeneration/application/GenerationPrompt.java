@@ -7,6 +7,8 @@ public record GenerationPrompt(
         UUID jobId,
         UUID applicationId,
         String policyVersion,
+        String providerName,
+        String modelName,
         LetterGenerationPostingView posting,
         List<GenerationPromptSource> sources,
         List<LetterGenerationQuestionView> questions

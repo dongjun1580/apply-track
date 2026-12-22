@@ -176,6 +176,8 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                 generation.id(),
                 generation.applicationId(),
                 generation.policyVersion(),
+                generation.providerName(),
+                generation.modelName(),
                 generation.posting(),
                 sources,
                 generation.questions()

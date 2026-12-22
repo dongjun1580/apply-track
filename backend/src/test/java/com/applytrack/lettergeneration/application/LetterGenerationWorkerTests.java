@@ -25,7 +25,7 @@ class LetterGenerationWorkerTests {
         return (LetterGenerationStore) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{LetterGenerationStore.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "claimNext" -> { claims.incrementAndGet(); yield Optional.of(job); }
-                    case "loadPrompt" -> Optional.of(new GenerationPrompt(job.id(), job.applicationId(), "letter-generation-v1", null,
+                    case "loadPrompt" -> Optional.of(new GenerationPrompt(job.id(), job.applicationId(), "letter-generation-v1", "test-only", "synthetic", null,
                             List.of(), List.of(new LetterGenerationQuestionView(question, 1, "Synthetic", null, "UNKNOWN", "UNKNOWN"))));
                     case "markDispatched" -> dispatch;
                     case "completeSuccess" -> { successes.incrementAndGet(); yield true; }
@@ -67,6 +67,23 @@ class LetterGenerationWorkerTests {
         new LetterGenerationWorkerService(store(LetterGenerationStore.DispatchMark.DISPATCHED), provider(this::valid), Clock.systemUTC()).runOnce();
         assertThat(successes).hasValue(1);
         assertThat(failures).hasValue(0);
+    }
+    @Test void providerOrModelChangeFailsBeforeDispatchOrTransmission() {
+        for (boolean changedProvider : List.of(true, false)) {
+            var changed = new LetterGenerationProvider() {
+                public boolean available() { return true; }
+                public String providerName() { return changedProvider ? "different-provider" : "test-only"; }
+                public String modelName() { return changedProvider ? "synthetic" : "different-model"; }
+                public GenerationProviderResult generate(GenerationPrompt prompt, Duration budget) {
+                    calls.incrementAndGet(); return valid();
+                }
+            };
+            new LetterGenerationWorkerService(store(LetterGenerationStore.DispatchMark.DISPATCHED), changed, Clock.systemUTC()).runOnce();
+        }
+        assertThat(calls).hasValue(0);
+        assertThat(failures).hasValue(2);
+        assertThat(successes).hasValue(0);
+        assertThat(unknowns).hasValue(0);
     }
     @Test void timeoutRetainsCapacityUntilActualCallableTerminates() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
