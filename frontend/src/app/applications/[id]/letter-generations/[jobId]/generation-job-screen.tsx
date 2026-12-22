@@ -387,7 +387,7 @@ export default function LetterGenerationJobScreen({
             <h3>{question.position}번 문항</h3>
             <p style={{ whiteSpace: "pre-wrap" }}>{question.prompt}</p>
             <p style={{ whiteSpace: "pre-wrap" }}>{answer?.text || "답변이 없습니다."}</p>
-            {answer && <p className="note">표시된 출처: {answer.usedSourceKinds.map(kind => ({ RESUME: "이력서", COVER_LETTER: "기본 자기소개서", POSTING: "채용 공고", QUESTION: "문항" })[kind] ?? "검토 자료").join(", ")}</p>}
+            {answer && <p className="note">표시된 출처: {answer.usedSourceKinds.map(kind => kind === "RESUME" ? "이력서" : kind === "COVER_LETTER" ? "기본 자기소개서" : kind === "POSTING" ? "채용 공고" : kind === "QUESTION" ? "문항" : "검토 자료").join(", ")}</p>}
           </article>;
         })}
         {job.importedLetterId ? <p>
