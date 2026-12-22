@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-22T00:03:48Z
-- Work item: F07 캡처 판독 이력 UI/API 및 AI 계약
+- Updated (UTC): 2026-12-22T00:04:20Z
+- Work item: F07 판독 이력 및 AI 계약
 - Branch: feature/capture-history
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: ad1b81a
+- Existing commit before this checkpoint: acb8622
 
 ## Progress
 
-feature/capture-history 분기. Cursor history API/UI 구현과 provider-neutral AI 수정안 계약 초안 세 담당 별도worktree 병렬 배정. SDK/실제AI외부호출 없이 이력 접근과 계약 준비.
+이력 API/UI 구현과 AI 수정안 계약 초안 병렬 진행. 시작 시 Docker 엔진이 중단돼 기존 Docker Desktop을 숨김 창으로 시작했다.
 
 ## Validation
 
-이전 기준 backend306/frontend179/HTTP277. 새 변경 아직 미검증. Git 초기clean, Docker Linux 사용가능.
+새 변경 미검증. 초기 Docker 준비 실패를 정정하며 엔진 준비 여부를 재확인 중. 기존306/179/277은 이전 기능 기준.
 
 ## Running commands / sessions
 
-Cursor history API36100/UI41563/AI84644
+Cursor API36100/UI41563/AI84644
 
 ## Blockers
 
@@ -24,7 +24,7 @@ None
 
 ## Next action
 
-담당 변경 리뷰·통합, 이력 권한/불변/페이지·기존 OCR 회귀 테스트, AI 계약과 기존문서·확정/제출 흐름 대조.
+엔진 준비 후 기존 컨테이너에서 새 변경 집중검증. 담당 코드 계약·권한·읽기전용 검토.
 
 ## Changes before this checkpoint write
 
