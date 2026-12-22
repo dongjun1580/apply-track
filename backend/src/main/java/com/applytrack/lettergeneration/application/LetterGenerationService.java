@@ -73,7 +73,7 @@ public final class LetterGenerationService implements LetterGenerationOperations
         boolean available = provider.available();
         return new LetterGenerationCapabilityView(
                 available,
-                LetterGenerationLimits.POLICY_VERSION,
+                available ? LetterGenerationLimits.POLICY_VERSION : null,
                 available ? provider.providerName() : null,
                 available ? provider.modelName() : null
         );
@@ -89,7 +89,7 @@ public final class LetterGenerationService implements LetterGenerationOperations
         );
     }
 
-    public LetterView importCandidate(
+    public ImportLetterGenerationResult importCandidate(
             UUID owner,
             UUID applicationId,
             UUID jobId,
@@ -99,7 +99,7 @@ public final class LetterGenerationService implements LetterGenerationOperations
             throw new LetterGenerationFailure.Invalid();
         }
         var stored = store.importCandidate(owner, applicationId, jobId, input.requestId(), nowMicros());
-        return letters.get(owner, applicationId, stored.id());
+        return new ImportLetterGenerationResult(letters.get(owner, applicationId, stored.letter().id()), stored.created());
     }
 
     private CreateLetterGenerationResult replay(StoredLetterGeneration existing, String fingerprint) {

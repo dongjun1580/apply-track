@@ -12,5 +12,5 @@ public interface LetterGenerationOperations {
 
     LetterGenerationCapabilityView capability(UUID owner, UUID applicationId);
 
-    LetterView importCandidate(UUID owner, UUID applicationId, UUID jobId, ImportLetterGenerationInput input);
+    ImportLetterGenerationResult importCandidate(UUID owner, UUID applicationId, UUID jobId, ImportLetterGenerationInput input);
 }

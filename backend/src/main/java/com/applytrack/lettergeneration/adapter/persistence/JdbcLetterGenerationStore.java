@@ -252,7 +252,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
         return updated != null && updated == 1;
     }
 
-    public StoredLetter importCandidate(
+    public ImportedGeneration importCandidate(
             UUID owner,
             UUID applicationId,
             UUID jobId,
@@ -265,7 +265,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
             requireVisibleApplication(owner, applicationId);
             var replay = findLetterByRequest(applicationId, requestId);
             if (replay.isPresent()) {
-                return replayImport(owner, applicationId, jobId, replay.get());
+                return new ImportedGeneration(replayImport(owner, applicationId, jobId, replay.get()), false);
             }
             throw error;
         }
@@ -540,7 +540,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
         return true;
     }
 
-    private StoredLetter importLocked(
+    private ImportedGeneration importLocked(
             UUID owner,
             UUID applicationId,
             UUID jobId,
@@ -550,7 +550,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
         ApplicationLock application = lockVisibleApplication(owner, applicationId);
         var replay = findLetterByRequest(applicationId, requestId);
         if (replay.isPresent()) {
-            return replayImport(owner, applicationId, jobId, replay.get());
+            return new ImportedGeneration(replayImport(owner, applicationId, jobId, replay.get()), false);
         }
         StoredLetterGeneration job = lockOwnedJob(owner, applicationId, jobId);
         var imported = findImportedLetter(jobId);
@@ -621,7 +621,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                     answer.text()
             );
         }
-        return loadLetter(owner, applicationId, letterId);
+        return new ImportedGeneration(loadLetter(owner, applicationId, letterId), true);
     }
 
     private StoredLetter replayImport(UUID owner, UUID applicationId, UUID jobId, LetterReplay existing) {

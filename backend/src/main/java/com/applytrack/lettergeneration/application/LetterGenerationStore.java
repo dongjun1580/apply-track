@@ -43,13 +43,15 @@ public interface LetterGenerationStore {
 
     boolean completeUnknown(ClaimedGenerationJob job, OffsetDateTime now);
 
-    com.applytrack.letters.application.StoredLetter importCandidate(
+    ImportedGeneration importCandidate(
             UUID owner,
             UUID applicationId,
             UUID jobId,
             UUID requestId,
             OffsetDateTime now
     );
+
+    record ImportedGeneration(com.applytrack.letters.application.StoredLetter letter, boolean created) {}
 
     record InsertedGeneration(StoredLetterGeneration stored, boolean created) {
     }

@@ -101,7 +101,7 @@ public class LetterGenerationController {
     }
 
     @PostMapping("/{jobId}/import")
-    public LetterView importCandidate(
+    public ResponseEntity<LetterView> importCandidate(
             @PathVariable UUID applicationId,
             @PathVariable UUID jobId,
             @RequestBody ImportLetterGenerationRequest body,
@@ -111,12 +111,13 @@ public class LetterGenerationController {
         if (body == null) {
             throw new LetterGenerationFailure.Invalid();
         }
-        return generations.importCandidate(
+        var result = generations.importCandidate(
                 user.requireUserId(),
                 applicationId,
                 jobId,
                 new ImportLetterGenerationInput(body.requestId())
         );
+        return ResponseEntity.status(result.created() ? 201 : 200).body(result.letter());
     }
 
     private LetterGenerationInputRef toRef(CreateLetterGenerationRequest.LetterGenerationInputRequest input) {
