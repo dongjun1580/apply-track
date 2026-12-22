@@ -162,8 +162,9 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
 
     private void unknown(ClaimedGenerationJob job) {
         try {
-            store.completeUnknown(job, nowMicros());
-            log.info("letter generation job {} finished with OUTCOME_UNKNOWN", job.id());
+            if (store.completeUnknown(job, nowMicros())) {
+                log.info("letter generation job {} finished with OUTCOME_UNKNOWN", job.id());
+            }
         } catch (RuntimeException ignored) {
             // Leave the durable row unchanged when the acknowledgement cannot be confirmed.
         }
