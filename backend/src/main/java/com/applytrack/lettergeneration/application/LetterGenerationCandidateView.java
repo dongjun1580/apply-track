@@ -4,6 +4,6 @@ import java.util.List;
 
 public record LetterGenerationCandidateView(
         List<String> warnings,
-        List<LetterGenerationAnswerView> answers
+        List<LetterGenerationCandidateAnswerView> answers
 ) {
 }

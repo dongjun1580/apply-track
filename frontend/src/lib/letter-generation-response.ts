@@ -1,6 +1,6 @@
 import { isUuid } from "./application-response.ts";
 import { parseIsoDateTime } from "./application-edit-request.ts";
-import { isDocumentKind, isFileInfo, type DocumentKind, type FileInfo, type PageResult } from "./document-response.ts";
+import { type PageResult } from "./document-response.ts";
 import {
   isLetterInputView, isLetterPosting, isNormalizedAnswerText, MAX_ANSWER_LENGTH, MAX_LETTER_QUESTIONS,
   type LetterInputView, type LetterPosting,
@@ -176,8 +176,8 @@ export function isLetterGenerationCapability(value: unknown): value is LetterGen
 export function isLetterGenerationInputView(value: unknown): value is LetterGenerationInputView {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  return hasExactKeys(item, INPUT_KEYS) && isLetterInputView(item)
-    && isUuid(item.extractionId) && isPositiveInt(item.reviewRevision);
+  return hasExactKeys(item, INPUT_KEYS) && isUuid(item.extractionId)
+    && isPositiveInt(item.reviewRevision) && isLetterInputView(item);
 }
 
 function uniqueInputs(inputs: LetterGenerationInputView[]): boolean {

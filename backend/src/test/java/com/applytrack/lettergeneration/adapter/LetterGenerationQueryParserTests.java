@@ -38,8 +38,12 @@ class LetterGenerationQueryParserTests {
         });
         MockHttpServletRequest detail = new MockHttpServletRequest();
         detail.addParameter("page", "0");
+        detail.setQueryString("page=0");
         assertThatThrownBy(() -> LetterGenerationQueryParser.requireNoQuery(detail))
                 .isInstanceOf(LetterGenerationFailure.Invalid.class);
+        MockHttpServletRequest csrfOnly = new MockHttpServletRequest();
+        csrfOnly.addParameter("_csrf", "synthetic-test-token");
+        LetterGenerationQueryParser.requireNoQuery(csrfOnly);
     }
 
     private static void assertInvalid(java.util.function.Consumer<MockHttpServletRequest> mutate) {

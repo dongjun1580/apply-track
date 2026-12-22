@@ -13,7 +13,7 @@ public final class LetterGenerationQueryParser {
     }
 
     public static void requireNoQuery(HttpServletRequest request) {
-        if (!request.getParameterMap().isEmpty()) {
+        if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
             throw new LetterGenerationFailure.Invalid();
         }
     }

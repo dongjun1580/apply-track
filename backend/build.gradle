@@ -41,6 +41,7 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// Cached Spring test contexts share PostgreSQL; workers are driven explicitly by each test.
 	systemProperty 'applytrack.extraction.polling-enabled', 'false'
+	systemProperty 'applytrack.letter-generation.polling-enabled', 'false'
 	// Ordinary contract tests do not depend on a native binary; native flow opts in explicitly.
 	systemProperty 'applytrack.ocr.enabled', 'false'
 	systemProperty 'spring.datasource.hikari.maximum-pool-size', '4'

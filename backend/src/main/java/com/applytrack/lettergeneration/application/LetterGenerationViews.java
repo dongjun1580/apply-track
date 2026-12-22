@@ -21,7 +21,10 @@ public final class LetterGenerationViews {
                 ))
                 .toList();
         LetterGenerationCandidateView candidate = "SUCCEEDED".equals(stored.status())
-                ? new LetterGenerationCandidateView(stored.candidateWarnings(), stored.answers())
+                ? new LetterGenerationCandidateView(stored.candidateWarnings(), stored.answers().stream()
+                        .map(answer -> new LetterGenerationCandidateAnswerView(
+                                answer.questionId(), answer.text(), answer.usedSourceKinds()))
+                        .toList())
                 : null;
         return new LetterGenerationView(
                 stored.id(),

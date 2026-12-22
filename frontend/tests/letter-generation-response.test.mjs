@@ -117,7 +117,7 @@ test("rejects outdated aliases, list bodies, QUESTIONS, and invalid unknown outc
   }, { applicationId, jobId }), false);
   assert.equal(isLetterGenerationView({
     ...queued,
-    inputs: inputs.map(({ documentTitle, ...rest }) => rest),
+    inputs: inputs.map(input => Object.fromEntries(Object.entries(input).filter(([key]) => key !== "documentTitle"))),
   }, { applicationId, jobId }), false);
   assert.equal(isLetterGenerationView({
     ...succeeded,
