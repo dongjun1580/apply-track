@@ -2,7 +2,13 @@
 
 지원한 회사, 채용 마감일, 전형 진행 상황과 합격·불합격 결과를 관리하는 개인용 웹 서비스.
 
-백엔드 취업용 포트폴리오로 약 한 달 동안 개발할 예정이다. 컨테이너 실행 기반, Google 내부 계정 연결, 지원 준비 중 저장·목록·상세, 실제 제출 확인·당시 공고 보존, 기본 서류 파일·불변 버전·지원별 제출본 보관, 문항 캡처 보관·직접 입력/확인, 기본 문서 특정 버전 선택, 직접 작성 초안 중간 저장과 사람인 공고 추출 코드를 구현했다. 실제 Google·사람인 연결은 외부 설정 후 검증한다. [자기소개서 확정·복사·제출본 연결 계약](docs/letter-confirmation-contract.md)과 V11 스키마를 추가했고, 확정·fork·클립보드·확정본 제출 연결의 letters 백엔드와 프론트를 구현·통합했다. 실행 검증 범위는 인수인계를 따른다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](docs/application-list-contract.md)을 따른다. 백엔드와 프론트를 구현·통합하고 실행 검증했다. 상세 결과는 인수인계를 따른다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](docs/application-management-contract.md)을 따르며, 기존 V1~V11의 `revision`/`trashed_at`을 재사용한다. 백엔드·프론트 구현과 실행 검증을 완료했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](docs/application-progress-contract.md)과 V12를 따른다. 제출 상태, 개별 전형 결과 `UNKNOWN`/`PASSED`/`FAILED`, 전체 상태 `IN_PROGRESS`/`FINAL_PASSED`/`FINAL_FAILED`/`WITHDRAWN`은 각각 독립이다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 상세 결과는 인수인계를 따른다. 면접·시험 일정과 확인할 일 직접 관리는 [일정·할 일 직접 관리 계약](docs/schedules-tasks-contract.md)과 V13을 따른다. 개념 `SCHEDULE`/`REVIEW_TASK`는 `application_schedule`/`review_task`로 두고, 기존 지원·전형을 재사용한다. 일정은 같은 지원·소유자의 선택적 전형에 연결하고, 할 일은 지원에 종속된다. 할 일은 준비 중·지원 완료 모두 변경할 수 있고, 일정의 새 변경은 지원 완료에서만 허용한다. 현재는 계약·V13 스키마·지원 목록 다가오는 일정 5개·지원별 `/applications/{id}/planning` 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 정확한 PDF/DOCX 문서 버전의 로컬 텍스트 추출은 [로컬 문서 추출 구현 계약](docs/local-document-extraction-contract.md)과 V14를 따른다. 사용자는 이미 승인한 PDFBox 3.0.8·POI 6.0.1 도입과 이번 구현을 진행하도록 했다. 백엔드 API·파서·V14 코드는 있으며, 백엔드279건/bootJar·프론트168건/lint/typecheck/build·HTTP282조건과 health/HTML을 통과했다. 실제 파서·PG·파일 결합 및 독립 V13→V14 보존/제약 검증을 확인했다. 문항 자동 판독·AI 자기소개서·메일 추적·고급 편집기·채용 사이트 자동 제출은 후속이다.
+백엔드 취업용 포트폴리오로 약 한 달 동안 개발하는 프로젝트다. 지원 등록·마감일·휴지통/복구·실제 제출 확인, 문서의 불변 버전/제출본 보관, 문항 준비와 자기소개서 직접 작성·중간 저장·확정·복사, 전형 결과·일정·할 일 관리를 구현했다.
+
+PDF/DOCX 내용을 로컬에서 추출하고, PNG/JPEG 문항 캡처는 Tesseract 한국어·영어 OCR로 읽는다. 읽은 글은 사용자가 수정해 미확인 문항 초안에 넣고 직접 저장·확인한다. 목록에서 제거한 캡처의 원본과 판독 결과도 지원별 이력 화면에서 다시 확인할 수 있다. [문서 추출 계약](docs/local-document-extraction-contract.md)과 [캡처 OCR 계약](docs/capture-ocr-contract.md), [판독 이력 계약](docs/capture-history-contract.md)을 따른다.
+
+Google 로그인과 사람인 공고 추출 코드는 있으며 실제 외부 연결·로그인 브라우저 검증은 남아 있다. AI 자기소개서 수정안 생성은 [계약 검토 단계](docs/ai-letter-generation-contract.md)이고 실제 호출은 연결하지 않았다. Gmail 자동 추적은 미구현이다. 복잡한 문서 편집기와 채용 사이트 자동 제출은 [후속 목록](docs/backlog.md)에 유지한다. 전체 MVP 완료 상태가 아니다.
+
+최신 구현·검증·다음 작업은 [인수인계](docs/project-context.md)를 기준으로 확인한다.
 
 - 백엔드: Java · Spring Boot · Spring Data JPA
 - DB: PostgreSQL
