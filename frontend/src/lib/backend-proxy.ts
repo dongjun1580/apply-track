@@ -1,3 +1,5 @@
+import { isCanonicalCaptureHistoryPath } from "./capture-history-query.ts";
+import { isCaptureHistoryPage } from "./capture-history-response.ts";
 import "server-only";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
 import { isCanonicalStageListPath } from "./application-progress-query.ts";
@@ -25,6 +27,7 @@ const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 
 function applicationPathAllowed(path: string, method: string): boolean {
   if (path === "/api/applications") return method === "POST";
+  if (isCanonicalCaptureHistoryPath(path)) return method === "GET";
   if (isCanonicalApiListPath(path)) return method === "GET";
   if (isCanonicalTrashListPath(path)) return method === "GET";
   if (new RegExp(`^/api/applications/${uuid}$`).test(path)) return method === "GET" || method === "PUT";
@@ -194,6 +197,7 @@ export async function proxyBackend(request: Request, path: string) {
       signal: AbortSignal.timeout(15000),
     });
     if (upstream.status >= 300 && upstream.status < 400) throw new Error("redirect");
+    if (isCanonicalCaptureHistoryPath(path) && upstream.ok && upstream.status !== 200) throw new Error("invalid history status");
     if (upstream.status === 204) {
       const headers = new Headers({ "Cache-Control": "no-store" });
       for (const cookie of upstream.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
@@ -218,6 +222,10 @@ export async function proxyBackend(request: Request, path: string) {
     for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
     const parsed: unknown = JSON.parse(new TextDecoder().decode(output));
     if (parsed === null || typeof parsed !== "object") throw new Error("invalid response");
+    if (isCanonicalCaptureHistoryPath(path) && upstream.ok) {
+      const query = new URL(path, "http://local").searchParams;
+      if (!isCaptureHistoryPage(parsed, {page: Number(query.get("page")), size: Number(query.get("size"))})) throw new Error("invalid history");
+    }
     const contentType = upstream.headers.get("content-type") ?? "";
     const responseHeaders = new Headers({ "Cache-Control": "no-store", "Content-Type": contentType.includes("problem+json") ? "application/problem+json" : "application/json" });
     for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append("Set-Cookie", cookie);

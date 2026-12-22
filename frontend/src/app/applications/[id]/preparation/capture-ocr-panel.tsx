@@ -50,6 +50,7 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
 }
 
 export default function CaptureOcrPanel({
+  historyOnly = false,
   applicationId,
   capture,
   preparing,
@@ -59,6 +60,7 @@ export default function CaptureOcrPanel({
   questionCount,
   onAddQuestion,
 }: {
+  historyOnly?: boolean;
   applicationId: string;
   capture: CaptureView;
   preparing: boolean;
@@ -317,7 +319,7 @@ export default function CaptureOcrPanel({
   }, [applicationId, capture.id]);
 
   async function submitCreate(retryOf: string | null) {
-    if (busy) return;
+    if (historyOnly || busy) return;
     if (!preparing) {
       setFailed(true); setMessage("지원 완료된 지원에서는 새 읽기를 시작할 수 없습니다. 이전 기록은 볼 수 있습니다.");
       return;
@@ -407,6 +409,7 @@ export default function CaptureOcrPanel({
   }
 
   function applyChunk(position: number, selectedOnly: boolean, field: HTMLTextAreaElement | null) {
+    if (historyOnly) return;
     if (!job) return;
     const key = captureChunkCandidateId(job.id, position);
     const raw = selectedOnly && field
@@ -423,15 +426,15 @@ export default function CaptureOcrPanel({
   }
 
   const sourceHidden = items.some(item => item.sourceHidden) || job?.sourceHidden === true;
-  const showRequest = preparing && !sourceHidden && (requestAllowed || createPending);
-  const showRetry = Boolean(job && job.status === "FAILED" && preparing && !job.sourceHidden
+  const showRequest = !historyOnly && preparing && !sourceHidden && (requestAllowed || createPending);
+  const showRetry = !historyOnly && Boolean(job && job.status === "FAILED" && preparing && !job.sourceHidden
     && (captureRetryAllowed(job, { preparing, available }) || retryPending));
 
   return <section className="status-card" aria-labelledby={`ocr-${capture.id}`}>
     <h3 id={`ocr-${capture.id}`}>캡처 읽기</h3>
-    {!available && <p className="note">지금은 캡처 읽기를 사용할 수 없습니다. 문항을 직접 입력해 주세요. 이전 읽기 기록은 볼 수 있습니다.</p>}
+    {!historyOnly && !available && <p className="note">지금은 캡처 읽기를 사용할 수 없습니다. 문항을 직접 입력해 주세요. 이전 읽기 기록은 볼 수 있습니다.</p>}
     {available && preparing && <p className="note">읽은 글은 바로 문항이 되지 않습니다. 내용을 고친 뒤 초안에 넣고, 문항 저장으로 반영합니다.</p>}
-    {!preparing && <p className="note">지원 완료된 지원에서는 이전 읽기 기록만 볼 수 있습니다.</p>}
+    {!historyOnly && !preparing && <p className="note">지원 완료된 지원에서는 이전 읽기 기록만 볼 수 있습니다.</p>}
     {sourceHidden && <p className="note">이 캡처는 목록에서 숨겨져 있습니다. 이전 읽기 기록만 볼 수 있습니다.</p>}
 
     {showRequest && <p>
@@ -482,7 +485,7 @@ export default function CaptureOcrPanel({
           return <article key={key}>
             <h5>{item.position}번째 부분</h5>
             <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, fontFamily: "inherit" }}>{item.text}</pre>
-            {canEditQuestions && <p>
+            {!historyOnly && canEditQuestions && <p>
               <label htmlFor={`ocr-chunk-${key}`}>초안에 넣을 글</label>
               <textarea
                 id={`ocr-chunk-${key}`}
@@ -492,7 +495,7 @@ export default function CaptureOcrPanel({
                 onChange={event => setChunkDrafts(current => ({ ...current, [key]: event.target.value }))}
               />
             </p>}
-            {canEditQuestions && <p className="actions">
+            {!historyOnly && canEditQuestions && <p className="actions">
               <button type="button" onClick={event => {
                 const field = event.currentTarget.form?.querySelector(`#ocr-chunk-${CSS.escape(key)}`) as HTMLTextAreaElement | null
                   ?? document.getElementById(`ocr-chunk-${key}`) as HTMLTextAreaElement | null;
@@ -511,7 +514,7 @@ export default function CaptureOcrPanel({
             ? <button type="button" onClick={() => setPreviewPage(page => page + 1)}>다음</button>
             : <span>다음</span>}
         </nav>
-        {canEditQuestions && <p className="note">문항은 최대 30개까지입니다. 지금 {questionCount}개입니다. 5000자를 넘으면 먼저 글을 줄여 주세요.</p>}
+        {!historyOnly && canEditQuestions && <p className="note">문항은 최대 30개까지입니다. 지금 {questionCount}개입니다. 5000자를 넘으면 먼저 글을 줄여 주세요.</p>}
       </section>}
 
       {job.status === "FAILED" && showRetry && <p>
