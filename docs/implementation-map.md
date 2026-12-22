@@ -1,5 +1,7 @@
 # 구현과 검증 대응
 
+AI 수정안 생성의 다음 제안은 [공급자 중립 생성·검토 계약](ai-letter-generation-contract.md)과 [설계 PR #20](https://github.com/dongjun1580/apply-track/pull/20)에 정리했다. 독립 후보/명시적 새 초안 가져오기·검토 입력 고정·불확실 전송의 자동 재호출 금지이며, 아직 코드/DDL/SDK/실제 모델 호출은 없다. 문서 준비를 AI 기능 완료로 계산하지 않는다.
+
 2026-12-22 F07 후속: 제거한 캡처를 다시 찾는 [읽기 전용 판독 이력](capture-history-contract.md)을 구현했다. 기존 파일·V15 작업과 패널을 재사용하며 마이그레이션은 없다. 최종 백엔드308건/bootJar·프론트182건/lint/typecheck/build·HTTP300조건/readiness/홈HTML을 통과했다. [검증 기록](capture-history-validation.md)을 따르며 아래 이전 기능의 건수와 합산하지 않는다. 실제 로그인 브라우저 조작과 AI 실제 생성은 별도다.
 
 F07/F08 후속: [로컬 문서 추출 구현 계약](local-document-extraction-contract.md)에 따라 정확한 PDF/DOCX 문서 버전의 로컬 텍스트 추출을 구현했다. 설계 배경은 [통합 설계](content-extraction-plan.md)에 둔다. 사용자는 PDFBox 3.0.8·POI 6.0.1 도입과 이번 구현을 이미 승인했다. 백엔드 API·파서·V14 코드는 있으며, 백엔드279건/bootJar, 프론트168건/lint/typecheck/build, HTTP282조건/health/HTML을 통과했다. 독립 V13→V14 보존/제약과 실제 파서·PG·원본 파일 결합 검증을 확인했으며 아래 이전 기능의 테스트 건수와 합산하지 않는다.

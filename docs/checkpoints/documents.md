@@ -1,18 +1,18 @@
 # Checkpoint: documents
 
-- Updated (UTC): 2026-12-21T08:29:39Z
-- Work item: F07 캡처 OCR 구현 문서 통합 완료
-- Branch: feature/capture-ocr
+- Updated (UTC): 2026-12-22T00:44:08Z
+- Work item: 판독 이력 검증·AI 제안 인수인계 완료
+- Branch: design/ai-letter-generation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: d38d3fc
+- Existing commit before this checkpoint: 39959e1
 
 ## Progress
 
-V15 ERD/계약/개발환경/검증기록/구현대응/아키텍처/인수인계 최종 갱신. 설계안은 과거 기록으로 구분.
+history계약/검증·기존OCR제한해소·개발검사명령/init·README·AI생성계약·대응표·최신인수인계 갱신. 코드PR19/설계PR20 분리.
 
 ## Validation
 
-백엔드306/bootJar, 프론트179/lint/typecheck/build, HTTP277+health/HTML 및 V14→V15 보존/제약 결과 반영. 문서 상대링크 누락0·diff 검사 통과.
+실제308/182/HTTP300과 설계검토만의 경계를 구분. README/문서 상대링크 누락0·diff 검사 통과.
 
 ## Running commands / sessions
 
@@ -24,23 +24,11 @@ None
 
 ## Next action
 
-AI 수정안 생성 공급자/계약 및 제거한 캡처 이력 UI 요구사항을 다음 구현과 연결.
+AI내부 작업/화면 구현 때 미확정DTO/DDL·상태·한도를 구체화하고 실제공급자검증과 구분.
 
 ## Changes before this checkpoint write
 
--  M docs/architecture.md
--  M docs/capture-ocr-adoption-plan.md
--  M docs/capture-ocr-contract.md
--  M docs/capture-recognition-design.md
--  M docs/checkpoints/capture-api.md
--  M docs/checkpoints/capture-native.md
--  M docs/checkpoints/capture-parser.md
--  M docs/checkpoints/capture-ui.md
 -  M docs/checkpoints/documents.md
 -  M docs/checkpoints/integration.md
--  M docs/checkpoints/ocr-cleanup.md
--  M docs/data-model.md
 -  M docs/implementation-map.md
--  M docs/ocr-engine-runtime.md
 -  M docs/project-context.md
-- ?? docs/capture-ocr-validation.md
