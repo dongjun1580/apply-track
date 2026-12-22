@@ -2,6 +2,8 @@
 
 Windows의 Docker Desktop Linux 엔진과 Docker Compose를 사용한다. 호스트에 프로젝트용 Java·Node.js·PostgreSQL을 추가 설치하지 않고 컨테이너에서 빌드·실행한다. 로컬 실행 설정이며 실제 서버 배포 설정은 아니다.
 
+backend는 Docker 내장 `init: true`를 사용해 프로세스 신호 전달과 고아 자식 회수를 맡긴다. 기존 이미지·서비스·패키지 버전은 유지하며 별도 프로그램을 설치하지 않는다. `compose run` 테스트에도 같은 옵션이 적용된다. 원리와 설정은 [Docker init 문서](https://docs.docker.com/reference/compose-file/container-spec/#init)를 따른다. OCR 가짜 CLI의 손자는 한 번만 생성하고 PID를 원자적으로 기록하며, 자손 생성 지연을 감안한3초 timeout에서도 부모·자식·손자 종료와 후속 호출 단언을 유지한다.
+
 ## 1. 고정한 버전
 
 | 항목 | 버전과 관리 위치 |

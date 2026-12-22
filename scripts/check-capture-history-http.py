@@ -41,6 +41,8 @@ def main():
     expect(base, 405, 'DELETE')
     expect('/applications/' + app + '/preparation/capture-history', 200)
     expect('/applications/not-a-uuid/preparation/capture-history', 404)
+    preparation = expect('/applications/' + app + '/preparation', 200).decode('utf-8')
+    assert '/preparation/capture-history' in preparation and '캡처 판독 이력' in preparation
     health = json.loads(expect('/api/health', 200))
     assert health.get('status') == 'UP'
     print(f'{count} capture history HTTP conditions passed; no login or business writes.')

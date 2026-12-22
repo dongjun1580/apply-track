@@ -115,18 +115,11 @@ class CaptureHistoryHttpTests {
                 foreign, foreignApp, file(foreign, "other.png", CaptureImageMedia.PNG), 1, "2026-01-01T00:00:00Z", false);
         extraction(foreign, foreignCapture, "QUEUED", null, null);
 
-        List<UUID> expected = jdbc.query("""
-                select c.id
-                from question_capture c
-                where c.owner_id = ? and c.application_id = ?
-                  and exists (
-                      select 1 from content_extraction e
-                      where e.owner_id = c.owner_id and e.application_id = c.application_id
-                        and e.capture_id = c.id and e.file_asset_id = c.file_asset_id
-                        and e.kind = 'QUESTION_CAPTURE'
-                  )
-                order by c.created_at desc, c.id asc
-                """, (row, index) -> row.getObject(1, UUID.class), owner, main);
+        List<UUID> expected = new ArrayList<>();
+        expected.add(hidden); // Newest known capture; the newer no-job capture must be absent.
+        java.util.stream.Stream.of(twice, tie)
+                .sorted(java.util.Comparator.comparing(UUID::toString))
+                .forEach(expected::add);
         assertThat(expected).containsExactlyInAnyOrder(hidden, twice, tie);
         assertThat(expected.getFirst()).isEqualTo(hidden);
 

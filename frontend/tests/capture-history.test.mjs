@@ -46,3 +46,4 @@ test("history proxy restricts canonical GET scope and validates upstream metadat
   assert.equal((await proxyBackend(request(path),path)).status,502);
  }finally{globalThis.fetch=previous;}
 });
+/* global URLSearchParams, Request, Response */

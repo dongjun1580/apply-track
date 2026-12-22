@@ -17,6 +17,7 @@ services:
     mem_limit: 512m
 
   backend:
+    init: true
     build:
       context: ./backend
       dockerfile: Dockerfile.dev

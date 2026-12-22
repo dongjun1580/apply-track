@@ -433,7 +433,7 @@ export default function CaptureOcrPanel({
   return <section className="status-card" aria-labelledby={`ocr-${capture.id}`}>
     <h3 id={`ocr-${capture.id}`}>캡처 읽기</h3>
     {!historyOnly && !available && <p className="note">지금은 캡처 읽기를 사용할 수 없습니다. 문항을 직접 입력해 주세요. 이전 읽기 기록은 볼 수 있습니다.</p>}
-    {available && preparing && <p className="note">읽은 글은 바로 문항이 되지 않습니다. 내용을 고친 뒤 초안에 넣고, 문항 저장으로 반영합니다.</p>}
+    {!historyOnly && available && preparing && <p className="note">읽은 글은 바로 문항이 되지 않습니다. 내용을 고친 뒤 초안에 넣고, 문항 저장으로 반영합니다.</p>}
     {!historyOnly && !preparing && <p className="note">지원 완료된 지원에서는 이전 읽기 기록만 볼 수 있습니다.</p>}
     {sourceHidden && <p className="note">이 캡처는 목록에서 숨겨져 있습니다. 이전 읽기 기록만 볼 수 있습니다.</p>}
 

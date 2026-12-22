@@ -1,22 +1,22 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-22T00:23:51Z
-- Work item: F07 판독 이력 API 통합·UI 대기
+- Updated (UTC): 2026-12-22T00:31:52Z
+- Work item: F07 판독 이력 통합 회귀 검사
 - Branch: feature/capture-history
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 4bbe319
+- Existing commit before this checkpoint: 49a421e
 
 ## Progress
 
-서버 GET capture-history와 엄격한 query/metadata DTO·권한·읽기전용 테스트 통합. root SQL에 부모 비휴지통 조건 추가. AI 설계 초안 reviewed804c8a0는 별도분기 보관; UI는 실행중.
+API/UI통합. Cursor UI 지연으로 별도구현담당 전환 후 루트에서 UTF8 제품문구·정확다운로드경로·실패/로딩/인증상태 보완. AI계약 reviewed804c8a0 별도보관. 기존OCR 테스트2건 flaky 확인해 Docker내장init·단일손자/원자PID·3초 timeout하네스 교정.
 
 ## Validation
 
-백엔드 전체test/bootJar26718 진행, 신규검증통과 아직아님. 초기CLI 정체를 세션유지 재지시로 해소했고 API/AI 파일변경 결과 확인.
+첫전체308 중 기존OCR2실패/신규이력통과, 최종전체96396 진행. front183 예상 node통과 및 lint/typecheck/build16704 진행. 임의기대값/종료단언 완화하지 않음.
 
 ## Running commands / sessions
 
-백엔드26718, Cursor UI46438, db
+backend96396/frontend16704/db
 
 ## Blockers
 
@@ -24,8 +24,17 @@ None
 
 ## Next action
 
-UI 통합 프론트checks, 새 이력HTTP/기존OCR회귀, backend결과 확인. 두PR과 인수인계 정리.
+최종backend/front결과 확인, 실제이력HTTP/기존회귀, 코드PR·AI설계PR 분리 저장 후 중단.
 
 ## Changes before this checkpoint write
 
--  M docs/project-context.md
+-  M backend/src/test/java/com/applytrack/extraction/adapter/CaptureHistoryHttpTests.java
+-  M backend/src/test/java/com/applytrack/extraction/adapter/ocr/FakeTesseractCli.java
+-  M backend/src/test/java/com/applytrack/extraction/adapter/ocr/LocalCaptureOcrProviderTests.java
+-  M compose.yaml
+-  M docs/development.md
+-  M frontend/src/app/applications/[id]/preparation/capture-ocr-panel.tsx
+-  M frontend/src/app/applications/[id]/preparation/page.tsx
+-  M frontend/src/app/applications/application-view.tsx
+-  M frontend/tests/capture-history.test.mjs
+-  M scripts/check-capture-history-http.py

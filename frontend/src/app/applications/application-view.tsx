@@ -152,7 +152,7 @@ export default function ApplicationView({ id }: { id: string }) {
       <p className="nav-links">
         <Link href={`/applications/${detail.id}/edit`}>지원 내용 수정</Link>
         <Link href={`/applications/${detail.id}/preparation`}>지원 준비</Link>
-        <Link href={`/applications/${detail.id}/preparation/capture-history`}>?? ?? ??</Link>
+        <Link href={`/applications/${detail.id}/preparation/capture-history`}>캡처 판독 이력</Link>
       <Link href={`/applications/${detail.id}/preparation/sources`}>기본 문서 선택</Link>
         <Link href={`/applications/${detail.id}/letters`}>자기소개서 초안</Link>
         <Link href={`/applications/${detail.id}/progress`}>전형·결과 관리</Link>
