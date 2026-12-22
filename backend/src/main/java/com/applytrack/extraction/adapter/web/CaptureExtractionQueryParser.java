@@ -10,6 +10,7 @@ import java.util.UUID;
 public final class CaptureExtractionQueryParser {
     private static final Set<String> LIST_ALLOWED = Set.of("captureId", "page", "size");
     private static final Set<String> PREVIEW_ALLOWED = Set.of("page", "size");
+    private static final Set<String> HISTORY_ALLOWED = Set.of("page", "size");
 
     private CaptureExtractionQueryParser() {
     }
@@ -55,6 +56,24 @@ public final class CaptureExtractionQueryParser {
         int size = params.containsKey("size")
                 ? parseSize(params.get("size")[0], ExtractionLimits.MAX_PREVIEW_PAGE_SIZE)
                 : ExtractionLimits.DEFAULT_PREVIEW_PAGE_SIZE;
+        return new ExtractionQueryParser.PageQuery(page, size);
+    }
+
+    public static ExtractionQueryParser.PageQuery parseHistory(HttpServletRequest request) {
+        Map<String, String[]> params = request.getParameterMap();
+        for (var entry : params.entrySet()) {
+            if (!HISTORY_ALLOWED.contains(entry.getKey())) {
+                throw new ExtractionFailure.Invalid();
+            }
+            String[] values = entry.getValue();
+            if (values == null || values.length != 1 || values[0] == null || values[0].isBlank()) {
+                throw new ExtractionFailure.Invalid();
+            }
+        }
+        int page = params.containsKey("page") ? parsePage(params.get("page")[0]) : 0;
+        int size = params.containsKey("size")
+                ? parseSize(params.get("size")[0], ExtractionLimits.MAX_LIST_PAGE_SIZE)
+                : ExtractionLimits.DEFAULT_LIST_PAGE_SIZE;
         return new ExtractionQueryParser.PageQuery(page, size);
     }
 

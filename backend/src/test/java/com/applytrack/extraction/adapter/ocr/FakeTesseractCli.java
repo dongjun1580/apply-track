@@ -163,15 +163,13 @@ final class FakeTesseractCli {
                     trap '' TERM
                     trap '' INT
                     limit=$(cat "$DIR/child-sleep.txt")
-                    elapsed=0
-                    while [ "$elapsed" -lt "$limit" ]; do
-                      sleep 1 &
-                      printf '%s\\n' "$!" > "$DIR/grandchild.pid"
-                      wait
-                      elapsed=$((elapsed + 1))
-                    done
+                    sleep "$limit" &
+                    printf '%s\\n' "$!" > "$DIR/grandchild.pid.tmp"
+                    mv "$DIR/grandchild.pid.tmp" "$DIR/grandchild.pid"
+                    wait
                   ) &
-                  printf '%s\\n' "$!" > "$DIR/child.pid"
+                  printf '%s\\n' "$!" > "$DIR/child.pid.tmp"
+                  mv "$DIR/child.pid.tmp" "$DIR/child.pid"
                 fi
                 if [ -f "$DIR/sleep.txt" ]; then
                   sleep "$(cat "$DIR/sleep.txt")"

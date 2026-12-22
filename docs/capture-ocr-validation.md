@@ -1,5 +1,7 @@
 # 캡처 OCR 구현·검증 기록
 
+후속 갱신(2026-12-22): 당시 없었던 제거 캡처 재탐색은 [판독 이력 구현](capture-history-validation.md)으로 추가했다. 아래 건수/제한은 2026-12-21 당시 기록이다.
+
 2026-12-21. [구현 계약](capture-ocr-contract.md), [초안 PR #18](https://github.com/dongjun1580/apply-track/pull/18). 캡처 OCR 첫 흐름 검증이며 전체 MVP 완료가 아니다.
 
 | 검증 | 실제 결과·범위 |

@@ -13,6 +13,7 @@ export default async function PreparationPage({ params }: { params: Promise<{ id
     <p className="nav-links">
       <Link href="/applications">지원 목록</Link>
       <Link href={`/applications/${id}`}>지원 상세</Link>
+      <Link href={`/applications/${id}/preparation/capture-history`}>캡처 판독 이력</Link>
       <Link href={`/applications/${id}/preparation/sources`}>기본 문서 선택</Link>
       <Link href={`/applications/${id}/letters`}>자기소개서 초안</Link>
     </p>

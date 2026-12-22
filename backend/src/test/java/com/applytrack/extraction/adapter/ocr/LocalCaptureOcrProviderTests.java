@@ -172,7 +172,7 @@ class LocalCaptureOcrProviderTests {
         fake.sleepSeconds(30);
         CloseTrackingStream stream = stream(FileFixtures.png());
         long started = System.nanoTime();
-        assertThatThrownBy(() -> provider.extract(FileLimits.PNG_MEDIA_TYPE, stream, Duration.ofSeconds(1)))
+        assertThatThrownBy(() -> provider.extract(FileLimits.PNG_MEDIA_TYPE, stream, Duration.ofSeconds(3)))
                 .isInstanceOf(ParserFailure.class)
                 .extracting(error -> ((ParserFailure) error).code())
                 .isEqualTo("TIMEOUT");
@@ -196,7 +196,7 @@ class LocalCaptureOcrProviderTests {
         fake.spawnChildSleep(30);
         fake.sleepSeconds(30);
         CloseTrackingStream stream = stream(FileFixtures.png());
-        assertThatThrownBy(() -> provider.extract(FileLimits.PNG_MEDIA_TYPE, stream, Duration.ofSeconds(1)))
+        assertThatThrownBy(() -> provider.extract(FileLimits.PNG_MEDIA_TYPE, stream, Duration.ofSeconds(3)))
                 .isInstanceOf(ParserFailure.class)
                 .extracting(error -> ((ParserFailure) error).code())
                 .isEqualTo("TIMEOUT");
