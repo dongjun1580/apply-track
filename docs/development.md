@@ -59,15 +59,19 @@ DB 사용자/이름·호스트 포트는 `.env`에서 바꿀 수 있다. DB 볼�
 소스는 각각 `/workspace`에 연결한다. 프론트는 개발 서버가 변경을 감지하며, 백엔드는 수정 후 재시작하면 Wrapper가 다시 컴파일한다. 백엔드 자동 재시작용 별도 도구는 아직 추가하지 않았다.
 
 ```powershell
-docker compose restart backend
-docker compose exec backend sh ./gradlew test bootJar --no-daemon
+docker compose stop backend frontend
+docker compose up -d --wait db
+docker compose run --rm --no-deps backend sh ./gradlew test bootJar --no-daemon
+docker compose up -d --wait --wait-timeout 600 backend frontend
 docker compose exec frontend npm run lint
 docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run typecheck
 docker compose exec -e NEXT_DIST_DIR=.next-build frontend npm run build
 ./scripts/check-foundation.ps1
 ```
 
-빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비·기본 문서 선택·직접 작성 초안 저장/조회를 포함한다. V1~V15는 Flyway로 적용하고 `ddl-auto=validate`를 사용한다. 일정·할 일 계약은 V13으로 `application_schedule`/`review_task`를 추가하며 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 로컬 문서 추출은 V14로 `content_extraction`을 추가하고 기존 V1~V13은 수정하지 않는다. V14 적용·제약/기존 이력 보존과 추출 통합 검증을 통과했다. 캡처 OCR은 V15로 같은 테이블에 출처 XOR·정확한 캡처 FK·종류별 재시도를 확장하며 기존 V1~V14는 수정하지 않는다. 독립 스키마의 V14→V15 보존/제약 확인과 롤백은 통과했다. 백엔드 집중/전체 테스트는 아직 진행 중/대기이며 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 확정·fork·제출본 확정본 연결도 실제 PG/보안 필터 통합 테스트에서 검증한다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며 기존 V1~V11을 재사용한다. 전역 정렬 뒤 페이지·개수 일치, 한국 시간 마감 경계, 화면 URL/쿼리·프록시 허용 목록 검증을 통과했으며 상세 결과는 인수인계를 따른다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며 기존 V1~V11의 `revision`/`trashed_at`을 재사용하고 새 마이그레이션은 없다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따른다. V12는 기존 `job_application`에 전체 상태 컬럼을 추가하고 `application_stage`를 새로 두며, 기존 V11 지원·서류·초안을 유지한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 상세 결과는 인수인계를 따른다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다.
+백엔드 검사는 서비스 worker를 중단한 뒤 일회성 컨테이너에서 실행한다. 같은 DB의 실행 중 서비스가 테스트용 추출 작업을 먼저 claim하지 않게 하며, 테스트 worker는 검사에서 명시적으로 호출한다. 일회성 검사에도 backend의 내장 init 설정이 적용된다.
+
+빌드 산출물 `.next-build`는 개발 서버의 `.next`와 분리한다. 포트를 바꾼 경우 확인 스크립트에 `-FrontendPort`, `-BackendPort`를 전달한다. 백엔드 통합 테스트는 Compose에 주입한 실제 PostgreSQL 연결을 사용하며 계정·지원·문서·문항 준비·기본 문서 선택·직접 작성 초안 저장/조회를 포함한다. V1~V15는 Flyway로 적용하고 `ddl-auto=validate`를 사용한다. 일정·할 일 계약은 V13으로 `application_schedule`/`review_task`를 추가하며 기존 V1~V12는 수정하지 않는다. V13 스키마를 적용하고 실행 검증했다. 로컬 문서 추출은 V14로 `content_extraction`을 추가하고 기존 V1~V13은 수정하지 않는다. V14 적용·제약/기존 이력 보존과 추출 통합 검증을 통과했다. 캡처 OCR은 V15로 같은 테이블에 출처 XOR·정확한 캡처 FK·종류별 재시도를 확장하며 기존 V1~V14는 수정하지 않는다. 독립 스키마의 V14→V15 보존/제약 확인과 롤백은 통과했다. 현재 최종 전체 검사와 실행 검증은 [판독 이력 검증 기록](capture-history-validation.md) 및 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다. 확정·fork·제출본 확정본 연결도 실제 PG/보안 필터 통합 테스트에서 검증한다. 지원 목록의 마감 정렬·필터는 [지원 목록 계약](application-list-contract.md)을 따르며 기존 V1~V11을 재사용한다. 전역 정렬 뒤 페이지·개수 일치, 한국 시간 마감 경계, 화면 URL/쿼리·프록시 허용 목록 검증을 통과했으며 상세 결과는 인수인계를 따른다. 지원 내용 수정·휴지통·복구는 [지원 내용 수정·휴지통·복구 계약](application-management-contract.md)을 따르며 기존 V1~V11의 `revision`/`trashed_at`을 재사용하고 새 마이그레이션은 없다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 실제 로그인 브라우저 조작은 미검증이다. 전형 단계·결과 직접 기록은 [전형 단계·결과 직접 기록 계약](application-progress-contract.md)과 V12를 따른다. V12는 기존 `job_application`에 전체 상태 컬럼을 추가하고 `application_stage`를 새로 두며, 기존 V11 지원·서류·초안을 유지한다. 백엔드·프론트를 구현·통합하고 실행 검증했다. 상세 결과는 인수인계를 따른다. 일정·할 일 직접 관리는 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)과 V13을 따른다. 현재 계약·V13 스키마·다가오는 일정 5개·지원별 planning 화면을 구현·통합하고 실행 검증했다. 상세 검증 결과는 인수인계를 따른다. 실제 로그인 브라우저 조작은 미검증이다.
 
 백엔드는 기동 시 빌드한 JAR을 컨테이너 내부 `/tmp/apply-track-runtime.jar`로 복사해 실행한다. 검증의 bootJar가 공유 workspace 산출물을 다시 써도 실행 중인 Boot loader가 읽는 파일은 바뀌지 않는다. 소스 변경 반영은 백엔드를 재기동한다. 임시 JAR은 제품 업로드 파일/DB 볼륨과 별개다.
 

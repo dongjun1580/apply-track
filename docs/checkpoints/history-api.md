@@ -1,3 +1,5 @@
+최종 통합(2026-12-22): feature/capture-history/PR19에서 root 검토·보완 후 전체backend308/bootJar, frontend182/lint/typecheck/build, HTTP300+health/HTML 통과. 실제 브라우저 조작은 미검증. 담당 worktree는 중간 스냅샷이며 최종 구현은 통합 분기를 따른다. 모든 작업/CLI/프로젝트 컨테이너 중단, 볼륨/worktree 보존.
+
 # Checkpoint: history-api
 
 - Updated (UTC): 2026-12-22T00:20:00Z
