@@ -1,6 +1,8 @@
-# AI 맞춤 자기소개서 수정안 계약 (설계 전용, 2026-12-22)
+# AI 맞춤 자기소개서 수정안 계약 (2026-12-22)
 
-상태: **설계·기존 코드 대조 완료 / 미구현·실제 모델 미검증**. 스키마·API·한도는 공급자 중립 제안이며 세부 DTO/DDL은 구현 착수 때 고정한다. 실제 AI·Gmail·SDK 설치·외부 호출은 하지 않았다. 기준은 [초안](letter-draft-contract.md), [확정](letter-confirmation-contract.md), [문서 추출](local-document-extraction-contract.md), [캡처 OCR](capture-ocr-contract.md), [데이터 모델](data-model.md) 12·13·17·18절, [아키텍처](architecture.md)다. 기존 입력 포트 `LetterOperations`와 출력 포트 `LetterStore`는 수동 초안·답변 저장·확정·fork를 제공한다. 입력 포트 `ExtractionOperations`와 출력 포트 `ExtractionStore`의 검토된 DOCUMENT_TEXT를 사용하며 캡처 작업 원문을 직접 AI 입력으로 쓰지 않는다.
+최신 상태: 공급자 중립 작업 큐·후보 검토·명시적 새 AI 초안 가져오기를 구현하고 통합 검증했다(12월27일 최종 확인). **실제 공급자·모델·SDK·외부 전송은 미연결**이다. 아래 1~8절은 설계 근거이며 정확한 현재 API는9절, 실행 결과는 [검증 기록](ai-letter-generation-validation.md)을 따른다.
+
+설계 근거: 아래1~8절은 구현 전 검토 기록이다. 공급자 중립 내부 흐름은9절의 계약과 V16으로 구체화했다. 실제 모델 품질은 미검증이다. 실제 AI·Gmail·SDK 설치·외부 호출은 하지 않았다. 기준은 [초안](letter-draft-contract.md), [확정](letter-confirmation-contract.md), [문서 추출](local-document-extraction-contract.md), [캡처 OCR](capture-ocr-contract.md), [데이터 모델](data-model.md) 12·13·17·18절, [아키텍처](architecture.md)다. 기존 입력 포트 `LetterOperations`와 출력 포트 `LetterStore`는 수동 초안·답변 저장·확정·fork를 제공한다. 입력 포트 `ExtractionOperations`와 출력 포트 `ExtractionStore`의 검토된 DOCUMENT_TEXT를 사용하며 캡처 작업 원문을 직접 AI 입력으로 쓰지 않는다.
 
 ## 1. 첫 구현 조각
 
@@ -72,7 +74,9 @@ API 제안: POST `/api/applications/{id}/letter-generations`로 예약, GET 목�
 
 다음 공급자/모델·자료 보관/학습 정책·외부 전송 범위·저장소 밖 키 설정·호출당/월 예산을 구체적인 도입안으로 확인한다. 공급자 선정 전에도 출력 포트·지속 작업·미구성503·사용자 검토 화면과 스텁 계약 검사는 구현할 수 있다. 특정 SDK·실제 외부 호출·비용 발생은 아직 승인·설정·실행하지 않았다. 이 문서 작성 자체를 기능 구현이나 실제 모델 검증으로 표시하지 않는다.
 
-## 9. 공급자 중립 구현 계약 고정 (2026-12-22, 구현·검증 진행 중)
+## 9. 공급자 중립 구현 계약 고정 (2026-12-22 구현, 12월27일 검증 확인)
+
+실제 공급자 도입 전 추가 조건: 화면에서 확인한 공급자/모델과 POST 동의가 같은 구성을 가리키도록 정책 식별자를 결합하고, capability 조회와 예약 사이 구성이 바뀌면 재동의를 요구해야 한다. 현재 정책 `letter-generation-v1`은 내부 흐름 검사용이고 운영 제공자는 항상 미구성이다. 저장 작업과 현재 제공자/모델이 다르면 worker는 전송 전 거절하지만, 이것만으로 화면→예약 사이의 동의를 보장하지 않는다.
 
 이번 조각은 F08의 지속 작업·후보 검토·새 초안 가져오기다. 실제 공급자는 연결하지 않는다. 미구성 어댑터는 새 예약을503으로 거절하고 행을 만들지 않는다. 기존 성공 후보 가져오기와 조회는 공급자 가용성을 요구하지 않는다. 실제 모델 품질·전송·비용 검증을 이 조각의 완료 조건으로 대체하지 않는다.
 

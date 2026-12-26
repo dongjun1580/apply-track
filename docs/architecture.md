@@ -1,5 +1,7 @@
 # 아키텍처 검토 초안
 
+2026-12-22 F08: `lettergeneration`의 입력 포트→애플리케이션→저장/제공자 출력 포트를 구현했다. 웹·JDBC·스케줄러·미구성 제공자는 어댑터이며 실제 SDK는 없다. 같은 PostgreSQL의 별도 작업 큐를 사용하고 DISPATCHED를 호출 전에 커밋하며 외부 호출 중 DB 잠금을 유지하지 않는다. 응답 유실은 OUTCOME_UNKNOWN으로 남겨 자동 재호출하지 않고, 시간 초과 뒤 실제 실행이 끝나지 않으면 새 호출을 받지 않는다. 성공은 후보이며 사용자 가져오기만 지원→작업 잠금과 입력 일치 검사 후 새 AI DRAFT를 만든다. [계약](ai-letter-generation-contract.md)과 [실행 검증](ai-letter-generation-validation.md)을 따른다.
+
 2026-12-22 판독 이력은 기존 캡처 추출 입력/출력 포트의 읽기 메서드로 추가했다. 같은 지원·소유자·원본의 작업이 있는 캡처를 EXISTS로 중복 없이 조회하고 파일 메타데이터만 투영한다. 원문은 선택 후 기존 조회를 사용한다. 스키마·별도 큐·worker는 추가하지 않으며 [이력 계약](capture-history-contract.md)과 [실행 검증](capture-history-validation.md)을 따른다.
 
 2026-12-21 캡처 OCR 확장: 기존 `extraction`의 지속 큐·단일 worker·PostgreSQL을 재사용한다. 애플리케이션은 `CaptureOcrProvider`/`CaptureImageProbe` 출력 포트를 사용하고, 외부 프로세스·ImageIO·SQL은 어댑터 안에 둔다. 기존 backend 이미지 내부의 고정 Tesseract CLI만 호출하며 새 서비스·JNI·외부 OCR API는 추가하지 않는다. 캡처 전용 입력 포트/웹 응답으로 문서 API를 유지한다. 현재 구현·검증은 [캡처 OCR 계약](capture-ocr-contract.md)과 [최종 기록](capture-ocr-validation.md)을 따른다. 아래 미구현·설계 당시 설명보다 이 실제 결과와 [인수인계](project-context.md)를 우선한다.
