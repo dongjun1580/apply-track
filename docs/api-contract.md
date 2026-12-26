@@ -257,4 +257,3 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 ## 공고 붙여넣기 보완 안내
 
 2026-12-27 F06: 사람인 API 신청 승인 대기로 `/applications/new`에 로컬 본문 붙여넣기→후보 확인→선택 반영을 추가했다. 별도 서버 API·DB·외부 전송은 없으며 기존 지원 저장 계약을 재사용한다. [붙여넣기 계약](pasted-posting-contract.md)과 [검증](pasted-posting-validation.md)을 따른다. 기존 사람인 공식 조회 경로는 유지한다.
-
