@@ -203,6 +203,8 @@ test("accepts only a full explicit calendar date or full OPEN deadline", () => {
   assert.deepEqual(parseOk("마감일: 2027.03.01").deadline, { kind: "DATE", date: "2027-03-01" });
   assert.deepEqual(parseOk("마감일: 2027/03/01").deadline, { kind: "DATE", date: "2027-03-01" });
   assert.deepEqual(parseOk("마감일: 2024-02-29").deadline, { kind: "DATE", date: "2024-02-29" });
+  assert.deepEqual(parseOk("마감일: 0099-02-28").deadline, { kind: "DATE", date: "0099-02-28" });
+  assert.deepEqual(parseOk("마감일: 0000-01-01").deadline, { kind: "UNKNOWN" });
   assert.deepEqual(parseOk("마감일: 상시 채용").deadline, { kind: "OPEN" });
   assert.deepEqual(parseOk("마감일: 상시 모집").deadline, { kind: "OPEN" });
   assert.deepEqual(parseOk("마감일:\n2027-03-01").deadline, { kind: "DATE", date: "2027-03-01" });

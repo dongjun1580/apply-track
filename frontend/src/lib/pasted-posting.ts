@@ -243,7 +243,8 @@ function parseDeadlineValue(value: string): PastedPostingDeadline {
 }
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const utc = new Date(0);
+  utc.setUTCFullYear(year, month - 1, day);
   return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
 }
