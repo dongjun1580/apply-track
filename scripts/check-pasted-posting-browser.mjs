@@ -1,0 +1,609 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const LOCAL_DIR = path.join(ROOT, ".local");
+const PROFILE_PREFIX = "pasted-posting-browser-";
+const DEFAULT_URL = "http://localhost:3000/applications/new";
+const MAX_PASTED_POSTING_LENGTH = 20000;
+const FIELD_IDS = [
+  "companyName",
+  "postingTitle",
+  "jobDescription",
+  "qualifications",
+  "deadline",
+];
+const FIXTURE = {
+  companyName: "한빛소프트",
+  postingTitle: "백엔드 개발자",
+  qualifications: "Java와 Spring 경험",
+  deadlineDate: "2027-01-15",
+  body: [
+    "회사명: 한빛소프트",
+    "공고 제목: 백엔드 개발자",
+    "주요 업무",
+    "API와 배치를 개발합니다.",
+    "자격 요건",
+    "Java와 Spring 경험",
+    "우대 사항",
+    "클라우드 경험",
+    "마감일: 2027-01-15",
+  ].join("\n"),
+};
+
+const counters = { pass: 0, fail: 0 };
+
+function usage() {
+  return [
+    "Usage: node scripts/check-pasted-posting-browser.mjs [--url URL] [--browser PATH]",
+    "  --url       localhost page URL (default http://localhost:3000/applications/new)",
+    "  --browser   Chrome executable path",
+  ].join("\n");
+}
+
+function parseArgs(argv) {
+  const options = { url: DEFAULT_URL, browser: "" };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--help" || arg === "-h") {
+      options.help = true;
+      continue;
+    }
+    if (arg === "--url" || arg === "--browser") {
+      const value = argv[index + 1];
+      if (!value || value.startsWith("--")) {
+        throw new Error(`${arg} requires a value`);
+      }
+      options[arg.slice(2)] = value;
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+  return options;
+}
+
+function assertLocalhostUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Only http(s) localhost URLs are allowed");
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") {
+    throw new Error("Only localhost URLs are allowed");
+  }
+  return parsed.toString();
+}
+
+function isWindowsChrome(browserPath) {
+  return browserPath.toLowerCase().endsWith(".exe") || browserPath.includes("/mnt/c/") || /^[a-zA-Z]:[\\/]/.test(browserPath);
+}
+
+function toWindowsPath(linuxPath) {
+  const resolved = path.resolve(linuxPath);
+  const match = /^\/mnt\/([a-zA-Z])\/(.*)$/.exec(resolved);
+  if (match) {
+    return `${match[1].toUpperCase()}:\\${match[2].replaceAll("/", "\\")}`;
+  }
+  return resolved;
+}
+
+function candidateBrowsers(explicit) {
+  if (explicit) return [explicit];
+  const home = os.homedir();
+  return [
+    "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe",
+    "/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    path.join("/mnt/c/Users", os.userInfo().username, "AppData/Local/Google/Chrome/Application/chrome.exe"),
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    path.join(home, "AppData/Local/Google/Chrome/Application/chrome.exe"),
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ];
+}
+
+function resolveBrowser(explicit) {
+  for (const candidate of candidateBrowsers(explicit)) {
+    if (candidate && fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error(explicit ? `Browser not found: ${explicit}` : "Existing Chrome executable was not found");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(predicate, timeoutMs, label) {
+  const started = Date.now();
+  let lastError;
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const value = await predicate();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(100);
+  }
+  const suffix = lastError instanceof Error ? `: ${lastError.message}` : "";
+  throw new Error(`Timed out waiting for ${label}${suffix}`);
+}
+
+function pass(name) {
+  counters.pass += 1;
+  console.log(`PASS ${name}`);
+}
+
+function fail(name, detail) {
+  counters.fail += 1;
+  console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`);
+}
+
+function isOwnedProfile(profileDir) {
+  const resolved = path.resolve(profileDir);
+  const localResolved = path.resolve(LOCAL_DIR);
+  return resolved.startsWith(localResolved + path.sep) && path.basename(resolved).startsWith(PROFILE_PREFIX);
+}
+
+async function removeOwnedProfile(profileDir) {
+  if (!profileDir || !isOwnedProfile(profileDir)) return;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    try {
+      fs.rmSync(profileDir, { recursive: true, force: true });
+      if (!fs.existsSync(profileDir)) return;
+    } catch {
+      // Chrome may keep Windows profile files locked briefly.
+    }
+    await sleep(200);
+  }
+}
+
+class CdpClient {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Set();
+    socket.addEventListener("message", (event) => {
+      const message = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
+      if (message.id && this.pending.has(message.id)) {
+        const { resolve, reject } = this.pending.get(message.id);
+        this.pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message || JSON.stringify(message.error)));
+        else resolve(message.result ?? {});
+        return;
+      }
+      for (const listener of this.listeners) listener(message);
+    });
+    socket.addEventListener("close", () => {
+      for (const { reject } of this.pending.values()) reject(new Error("CDP socket closed"));
+      this.pending.clear();
+    });
+  }
+
+  on(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId;
+    this.nextId += 1;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  close() {
+    if (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING) {
+      this.socket.close();
+    }
+  }
+}
+
+async function connectWebSocket(url) {
+  const socket = new WebSocket(url);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`CDP socket timeout: ${url}`)), 10000);
+    socket.addEventListener("open", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    socket.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error(`CDP socket failed: ${url}`));
+    });
+  });
+  return socket;
+}
+
+function debugHosts() {
+  const hosts = ["127.0.0.1", "localhost"];
+  try {
+    const resolv = fs.readFileSync("/etc/resolv.conf", "utf8");
+    const match = /^nameserver\s+([0-9.]+)\s*$/m.exec(resolv);
+    if (match && !hosts.includes(match[1])) hosts.push(match[1]);
+  } catch {
+    // Optional WSL host fallback for the local Chrome debugging port.
+  }
+  return hosts;
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  return response.json();
+}
+
+async function discoverPageSocket(port) {
+  return waitFor(async () => {
+    let lastError;
+    for (const host of debugHosts()) {
+      try {
+        const targets = await fetchJson(`http://${host}:${port}/json/list`);
+        const page = Array.isArray(targets)
+          ? targets.find((target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string")
+          : null;
+        if (!page) continue;
+        const socketUrl = new URL(page.webSocketDebuggerUrl);
+        socketUrl.hostname = host;
+        return socketUrl.toString();
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (lastError) throw lastError;
+    return null;
+  }, 15000, "Chrome page target");
+}
+
+async function readDevToolsActivePort(profileDir) {
+  const filePath = path.join(profileDir, "DevToolsActivePort");
+  const text = await waitFor(() => {
+    if (!fs.existsSync(filePath)) return null;
+    const content = fs.readFileSync(filePath, "utf8").trim();
+    return content || null;
+  }, 20000, "DevToolsActivePort");
+  const [portLine] = text.split(/\r?\n/);
+  const port = Number(portLine);
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error(`Invalid DevToolsActivePort contents: ${text}`);
+  }
+  return port;
+}
+
+function launchChrome(browserPath, profileDir) {
+  const windowsChrome = isWindowsChrome(browserPath);
+  const userDataDir = windowsChrome && process.platform !== "win32" ? toWindowsPath(profileDir) : profileDir;
+  const args = [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-default-apps",
+    "--disable-popup-blocking",
+    "--metrics-recording-only",
+    "--password-store=basic",
+    `--user-data-dir=${userDataDir}`,
+    "--remote-debugging-port=0",
+    "--remote-debugging-address=127.0.0.1",
+    "about:blank",
+  ];
+  return spawn(browserPath, args, {
+    windowsHide: true,
+    stdio: "ignore",
+    detached: false,
+  });
+}
+
+async function stopChrome(child, cdp) {
+  if (cdp) {
+    try {
+      await Promise.race([cdp.send("Browser.close"), sleep(2000)]);
+    } catch {
+      // The browser may already be gone.
+    }
+    cdp.close();
+  }
+  if (!child || child.exitCode !== null) return;
+  child.kill();
+  const exited = await Promise.race([
+    new Promise((resolve) => child.once("exit", () => resolve(true))),
+    sleep(3000).then(() => false),
+  ]);
+  if (!exited && child.pid) {
+    try {
+      if (process.platform === "win32" || isWindowsChrome(child.spawnfile ?? "")) {
+        spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      } else {
+        child.kill("SIGKILL");
+      }
+    } catch {
+      child.kill("SIGKILL");
+    }
+    await Promise.race([
+      new Promise((resolve) => child.once("exit", resolve)),
+      sleep(3000),
+    ]);
+  }
+}
+
+async function evaluate(cdp, expression) {
+  const result = await cdp.send("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (result.exceptionDetails) {
+    const text = result.exceptionDetails.text || result.exceptionDetails.exception?.description || "Runtime.evaluate failed";
+    throw new Error(text);
+  }
+  return result.result?.value;
+}
+
+async function waitForSelector(cdp, selector, timeoutMs = 15000) {
+  await waitFor(
+    () => evaluate(cdp, `Boolean(document.querySelector(${JSON.stringify(selector)}))`),
+    timeoutMs,
+    selector,
+  );
+}
+
+async function clickId(cdp, id) {
+  const clicked = await evaluate(
+    cdp,
+    `(() => {
+      const element = document.getElementById(${JSON.stringify(id)});
+      if (!element) return false;
+      element.click();
+      return true;
+    })()`,
+  );
+  if (!clicked) throw new Error(`Missing element #${id}`);
+}
+
+async function readForm(cdp) {
+  return evaluate(
+    cdp,
+    `(() => ({
+      companyName: document.getElementById("companyName")?.value ?? null,
+      postingTitle: document.getElementById("postingTitle")?.value ?? null,
+      jobDescription: document.getElementById("jobDescription")?.value ?? null,
+      qualifications: document.getElementById("qualifications")?.value ?? null,
+      deadlineKind: document.getElementById("deadline-kind")?.value ?? null,
+      deadlineDate: document.getElementById("deadline-value")?.value ?? "",
+      raw: document.getElementById("pasted-posting-body")?.value ?? null,
+      previewVisible: Boolean(document.getElementById("pasted-posting-apply")),
+      reviewed: Boolean(document.getElementById("pasted-posting-reviewed")?.checked),
+      saveDisabled: (() => {
+        const button = [...document.querySelectorAll("button")].find((item) => (item.textContent || "").includes("준비 중으로 저장"));
+        return button ? button.disabled : null;
+      })(),
+      statusText: [...document.querySelectorAll("[role='status']")].map((item) => item.textContent || "").join("\\n"),
+    }))()`,
+  );
+}
+
+function emptyForm(form) {
+  return form.companyName === ""
+    && form.postingTitle === ""
+    && form.jobDescription === ""
+    && form.qualifications === ""
+    && form.deadlineKind === "UNKNOWN"
+    && (form.deadlineDate === "" || form.deadlineDate == null);
+}
+
+function filledForm(form) {
+  return form.companyName === FIXTURE.companyName
+    && form.postingTitle === FIXTURE.postingTitle
+    && form.jobDescription === FIXTURE.body
+    && form.qualifications === FIXTURE.qualifications
+    && form.deadlineKind === "DATE"
+    && form.deadlineDate === FIXTURE.deadlineDate;
+}
+
+async function insertRawText(cdp, text) {
+  await waitForSelector(cdp, "#pasted-posting-body");
+  const focused = await evaluate(
+    cdp,
+    `(() => {
+      const element = document.getElementById("pasted-posting-body");
+      if (!element) return false;
+      element.focus();
+      element.select();
+      return document.activeElement === element;
+    })()`,
+  );
+  if (!focused) throw new Error("Could not focus #pasted-posting-body");
+  await cdp.send("Input.insertText", { text });
+  await waitFor(
+    async () => {
+      const form = await readForm(cdp);
+      return form.raw === text;
+    },
+    10000,
+    "pasted body value",
+  );
+}
+
+async function ensureChecked(cdp, id) {
+  await waitForSelector(cdp, `#${id}`);
+  const checked = await evaluate(cdp, `Boolean(document.getElementById(${JSON.stringify(id)})?.checked)`);
+  if (!checked) await clickId(cdp, id);
+  await waitFor(
+    () => evaluate(cdp, `Boolean(document.getElementById(${JSON.stringify(id)})?.checked)`),
+    5000,
+    `#${id} checked`,
+  );
+}
+
+function isJobExtractionUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname.includes("/api/job-extractions") || parsed.pathname.includes("/job-extractions");
+  } catch {
+    return String(url).includes("job-extractions");
+  }
+}
+
+async function exercise(cdp, pageUrl) {
+  const extractionRequests = [];
+  const stop = cdp.on((message) => {
+    if (message.method === "Network.requestWillBeSent") {
+      const url = message.params?.request?.url;
+      if (typeof url === "string" && isJobExtractionUrl(url)) extractionRequests.push(url);
+    }
+  });
+
+  try {
+    await cdp.send("Network.enable");
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    const navigated = await cdp.send("Page.navigate", { url: pageUrl });
+    if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
+    await waitForSelector(cdp, "#pasted-posting-body", 20000);
+    await waitFor(
+      async () => {
+        const form = await readForm(cdp);
+        return form.saveDisabled === true;
+      },
+      10000,
+      "signed-out save button",
+    );
+
+    const initial = await readForm(cdp);
+    if (initial.saveDisabled === true) pass("signedout-save-disabled");
+    else fail("signedout-save-disabled", "save button was not disabled");
+
+    await insertRawText(cdp, FIXTURE.body);
+    await clickId(cdp, "pasted-posting-preview");
+    await waitForSelector(cdp, "#pasted-posting-apply");
+    const afterPreview = await readForm(cdp);
+    const previewHasFixture = afterPreview.statusText.includes(FIXTURE.companyName)
+      || (await evaluate(cdp, `document.body.innerText.includes(${JSON.stringify(FIXTURE.companyName)})`));
+    if (afterPreview.previewVisible && emptyForm(afterPreview) && previewHasFixture) {
+      pass("preview-no-autofill");
+    } else {
+      fail("preview-no-autofill", JSON.stringify(afterPreview));
+    }
+
+    await clickId(cdp, "pasted-posting-apply");
+    await sleep(200);
+    const afterUnreviewedApply = await readForm(cdp);
+    if (emptyForm(afterUnreviewedApply) && afterUnreviewedApply.previewVisible) {
+      pass("review-required-apply");
+    } else {
+      fail("review-required-apply", JSON.stringify(afterUnreviewedApply));
+    }
+
+    for (const field of FIELD_IDS) {
+      await ensureChecked(cdp, `pasted-field-${field}`);
+    }
+    await ensureChecked(cdp, "pasted-posting-reviewed");
+    await clickId(cdp, "pasted-posting-apply");
+    await waitFor(async () => filledForm(await readForm(cdp)), 10000, "fields filled after apply");
+    const afterApply = await readForm(cdp);
+    if (filledForm(afterApply)) pass("fields-fill-after-apply");
+    else fail("fields-fill-after-apply", JSON.stringify(afterApply));
+
+    await insertRawText(cdp, `${FIXTURE.body}\n추가 확인`);
+    await waitFor(async () => {
+      const form = await readForm(cdp);
+      return form.previewVisible === false;
+    }, 5000, "preview invalidation");
+    const afterRawEdit = await readForm(cdp);
+    if (!afterRawEdit.previewVisible && filledForm(afterRawEdit)) pass("rawedit-invalidates-preview");
+    else fail("rawedit-invalidates-preview", JSON.stringify(afterRawEdit));
+
+    const oversized = "가".repeat(MAX_PASTED_POSTING_LENGTH + 1);
+    await insertRawText(cdp, oversized);
+    await clickId(cdp, "pasted-posting-preview");
+    await waitFor(async () => {
+      const form = await readForm(cdp);
+      return form.previewVisible === false && form.statusText.includes("20000");
+    }, 5000, "oversized rejection");
+    const afterOversized = await readForm(cdp);
+    if (!afterOversized.previewVisible && filledForm(afterOversized) && afterOversized.raw === oversized) {
+      pass("oversized-20001-rejected");
+    } else {
+      fail("oversized-20001-rejected", JSON.stringify({
+        previewVisible: afterOversized.previewVisible,
+        rawLength: afterOversized.raw?.length,
+        companyName: afterOversized.companyName,
+      }));
+    }
+
+    const afterAll = await readForm(cdp);
+    if (afterAll.saveDisabled === true) pass("signedout-save-still-disabled");
+    else fail("signedout-save-still-disabled", "save button became enabled");
+
+    if (extractionRequests.length === 0) pass("no-job-extraction-requests");
+    else fail("no-job-extraction-requests", extractionRequests.join(", "));
+  } finally {
+    stop();
+  }
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    console.log(usage());
+    return;
+  }
+  if (typeof WebSocket !== "function") {
+    throw new Error("This script requires the Node WebSocket builtin");
+  }
+
+  const pageUrl = assertLocalhostUrl(options.url);
+  const browserPath = resolveBrowser(options.browser);
+  fs.mkdirSync(LOCAL_DIR, { recursive: true });
+  const profileDir = path.join(LOCAL_DIR, `${PROFILE_PREFIX}${process.pid}-${randomUUID()}`);
+  fs.mkdirSync(profileDir, { recursive: false });
+
+  let child;
+  let cdp;
+  try {
+    child = launchChrome(browserPath, profileDir);
+    child.once("error", (error) => {
+      console.error(`Chrome launch failed: ${error.message}`);
+    });
+    const port = await readDevToolsActivePort(profileDir);
+    const pageSocket = await discoverPageSocket(port);
+    const socket = await connectWebSocket(pageSocket);
+    cdp = new CdpClient(socket);
+    await exercise(cdp, pageUrl);
+  } finally {
+    await stopChrome(child, cdp);
+    await removeOwnedProfile(profileDir);
+  }
+
+  console.log(`PASS ${counters.pass}`);
+  console.log(`FAIL ${counters.fail}`);
+  if (counters.fail > 0) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  counters.fail += 1;
+  console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
+  console.log(`PASS ${counters.pass}`);
+  console.log(`FAIL ${counters.fail}`);
+  process.exitCode = 1;
+});
