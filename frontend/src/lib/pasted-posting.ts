@@ -193,7 +193,7 @@ function pickQualifications(lines: string[], warnings: string[]): string | null 
   }
 
   const body = trimBlankEdges(collected.join("\n"));
-  return body.length === 0 ? null : body;
+  return body.trim().length === 0 ? null : body;
 }
 
 function matchHeadingLine(line: string): HeadingHit | null {

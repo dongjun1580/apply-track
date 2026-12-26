@@ -19,6 +19,13 @@ function parseError(text) {
   return result.error;
 }
 
+test("whitespace-only qualification sections do not produce an applicable value", () => {
+  const source = "자격 요건\n  \t\n담당업무\n서비스 개발";
+  const candidate = parseOk(source);
+  assert.equal(candidate.qualifications, null);
+  assert.equal(candidate.jobDescription, source);
+});
+
 test("exports the pasted posting length limit and keeps the full normalized body", () => {
   assert.equal(MAX_PASTED_POSTING_LENGTH, 20000);
   const source = [
