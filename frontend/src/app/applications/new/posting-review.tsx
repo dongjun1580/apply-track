@@ -5,6 +5,8 @@ import { isExtractionResponse } from "@/lib/extraction-response";
 import { saveAttempt } from "@/lib/save-attempt";
 import { loginReadiness } from "@/lib/login-readiness";
 import { validDeadline } from "@/lib/application-response";
+import { hasUnappliedPastedPostingRaw, type PastedPostingCurrent } from "@/lib/pasted-posting-draft";
+import PastedPostingPanel from "./pasted-posting-panel";
 
 type Fields = { companyName: string; postingTitle: string; jobDescription: string; qualifications: string };
 const empty: Fields = { companyName: "", postingTitle: "", jobDescription: "", qualifications: "" };
@@ -14,6 +16,7 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [memo, setMemo] = useState("");
+  const [pastedRaw, setPastedRaw] = useState("");
   const retry = useRef<{body:string;id:string}|null>(null);
   const allowNavigation = useRef(false);
   const [fields, setFields] = useState(empty);
@@ -30,7 +33,7 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
   const [resultSource, setResultSource] = useState("");
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  const hasUnsavedInput = Boolean(sourceUrl || memo || date || kind !== "UNKNOWN" || Object.values(fields).some(Boolean));
+  const hasUnsavedInput = Boolean(sourceUrl || memo || date || kind !== "UNKNOWN" || Object.values(fields).some(Boolean) || hasUnappliedPastedPostingRaw(pastedRaw));
   useEffect(() => {
     const abort = new AbortController();
     setAuthState("loading");
@@ -66,6 +69,20 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
     };
   }, [hasUnsavedInput]);
   function invalidate() { generation.current++; controller.current?.abort(); setBusy(false); }
+  function applyPastedCandidate(next: PastedPostingCurrent) {
+    invalidate();
+    setResultSource("");
+    setWarnings([]);
+    setFields({
+      companyName: next.companyName,
+      postingTitle: next.postingTitle,
+      jobDescription: next.jobDescription,
+      qualifications: next.qualifications,
+    });
+    setKind(next.deadlineKind);
+    setDate(next.deadlineDate);
+    setMessage("선택한 붙여넣기 후보를 반영했습니다. 저장 전에 내용을 확인해 주세요.");
+  }
   async function logout() {
     setLoggingOut(true);
     try {
@@ -157,6 +174,14 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
       <button type="submit" disabled={busy}>공고 정보 가져오기</button>
       <button type="button" onClick={() => { invalidate(); setMessage("아래에 공고 정보를 직접 입력해 주세요."); requestAnimationFrame(() => document.getElementById("companyName")?.focus()); }}>직접 입력하기</button>
     </form></fieldset>
+    <PastedPostingPanel
+      disabled={saving}
+      raw={pastedRaw}
+      current={{ ...fields, deadlineKind: kind, deadlineDate: date }}
+      onRawChange={setPastedRaw}
+      onActivity={invalidate}
+      onApply={applyPastedCandidate}
+    />
     <div role="status" aria-live="polite"><p>{message}</p>{warnings.length > 0 && <><p>마지막 추출 공고의 확인 사항</p><ul>{warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></>}</div>
     {resultSource && <p>현재 입력란 주소와 별개로, 아래 내용은 마지막으로 가져온 공고 정보입니다: {resultSource}</p>}
     <fieldset disabled={busy || saving}><legend>공고 정보 확인·수정</legend>
