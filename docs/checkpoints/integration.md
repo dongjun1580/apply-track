@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-22T00:43:36Z
-- Work item: 판독 이력 완료·AI 수정안 계약 정리
-- Branch: design/ai-letter-generation
+- Updated (UTC): 2026-12-26T21:17:53Z
+- Work item: F08
+- Branch: feature/ai-letter-generation
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 39959e1
+- Existing commit before this checkpoint: 758464d
 
 ## Progress
 
-CodePR19 완료기준 보존한 design/ai-letter-generation/PR20 문서 통합. AI 제안은 공급자 중립 작업/검토입력/동의/UNKNOWN 비용중복/명시적 새 AI DRAFT 가져오기. 실제AI 구현·SDK·호출없음. 모든 담당/CLI/검사/컨테이너중단.
+공급자 중립 생성 큐·후보 검토·명시적 AI 초안 가져오기 완료. PR21, base design/ai-letter-generation. 실제 공급자 미연결503. 12-27 중단 작업 재개 후 전체 완료 결과와 실행HTTP 확인, 문서 갱신·컨테이너중단.
 
 ## Validation
 
-제품(basePR19): 전체backend308/bootJar frontend182/lint/typecheck/build HTTP300+health/HTML 통과. Flyway1~15·업무17테이블0행. AI설계는 기존포트/DDL/문서검토/확정·제출 불변 대조와 Markdown검증만. 미검증:실제Google/사람인/브라우저/AI/Gmail.
+12-22 전체backend334 fail/error/skip0·bootJar, frontend193 fail/cancel/skip0·lint/typecheck/build, 독립 V15→V16 5PASS rollback. 12-27 HTTP332/readiness/health/HTML, Flyway1~16 success·업무21테이블0행. 실제모델/Google/사람인/브라우저/Gmail 미검증.
 
 ## Running commands / sessions
 
@@ -24,9 +24,15 @@ None
 
 ## Next action
 
-AI 제안의 정확API/DDL·UNKNOWN상태 계약 고정 후 키없는 지속 작업·출력포트/미구성503·검토/가져오기 UI 병렬 구현. 공급자/모델/키·예산/자료정책 실제연결은별도확인.
+실제 AI 제공자·모델/데이터 정책/예산 결정→화면-POST 동의 결합→어댑터 연결. Google/사람인 실연결·Gmail은 독립 후속. 현재 모든 프로젝트 컨테이너·CLI·검사 중단.
 
 ## Changes before this checkpoint write
 
+-  M README.md
+-  M docs/ai-letter-generation-contract.md
+-  M docs/architecture.md
+-  M docs/checkpoints/integration.md
+-  M docs/data-model.md
 -  M docs/implementation-map.md
 -  M docs/project-context.md
+- ?? docs/ai-letter-generation-validation.md

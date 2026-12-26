@@ -1,6 +1,8 @@
-# AI 맞춤 자기소개서 수정안 계약 (설계 전용, 2026-12-22)
+# AI 맞춤 자기소개서 수정안 계약 (2026-12-22)
 
-상태: **설계·기존 코드 대조 완료 / 미구현·실제 모델 미검증**. 스키마·API·한도는 공급자 중립 제안이며 세부 DTO/DDL은 구현 착수 때 고정한다. 실제 AI·Gmail·SDK 설치·외부 호출은 하지 않았다. 기준은 [초안](letter-draft-contract.md), [확정](letter-confirmation-contract.md), [문서 추출](local-document-extraction-contract.md), [캡처 OCR](capture-ocr-contract.md), [데이터 모델](data-model.md) 12·13·17·18절, [아키텍처](architecture.md)다. 기존 입력 포트 `LetterOperations`와 출력 포트 `LetterStore`는 수동 초안·답변 저장·확정·fork를 제공한다. 입력 포트 `ExtractionOperations`와 출력 포트 `ExtractionStore`의 검토된 DOCUMENT_TEXT를 사용하며 캡처 작업 원문을 직접 AI 입력으로 쓰지 않는다.
+최신 상태: 공급자 중립 작업 큐·후보 검토·명시적 새 AI 초안 가져오기를 구현하고 통합 검증했다(12월27일 최종 확인). **실제 공급자·모델·SDK·외부 전송은 미연결**이다. 아래 1~8절은 설계 근거이며 정확한 현재 API는9절, 실행 결과는 [검증 기록](ai-letter-generation-validation.md)을 따른다.
+
+설계 근거: 아래1~8절은 구현 전 검토 기록이다. 공급자 중립 내부 흐름은9절의 계약과 V16으로 구체화했다. 실제 모델 품질은 미검증이다. 실제 AI·Gmail·SDK 설치·외부 호출은 하지 않았다. 기준은 [초안](letter-draft-contract.md), [확정](letter-confirmation-contract.md), [문서 추출](local-document-extraction-contract.md), [캡처 OCR](capture-ocr-contract.md), [데이터 모델](data-model.md) 12·13·17·18절, [아키텍처](architecture.md)다. 기존 입력 포트 `LetterOperations`와 출력 포트 `LetterStore`는 수동 초안·답변 저장·확정·fork를 제공한다. 입력 포트 `ExtractionOperations`와 출력 포트 `ExtractionStore`의 검토된 DOCUMENT_TEXT를 사용하며 캡처 작업 원문을 직접 AI 입력으로 쓰지 않는다.
 
 ## 1. 첫 구현 조각
 
@@ -71,3 +73,23 @@ API 제안: POST `/api/applications/{id}/letter-generations`로 예약, GET 목�
 ## 8. 루트가 사용자에게 물을 항목
 
 다음 공급자/모델·자료 보관/학습 정책·외부 전송 범위·저장소 밖 키 설정·호출당/월 예산을 구체적인 도입안으로 확인한다. 공급자 선정 전에도 출력 포트·지속 작업·미구성503·사용자 검토 화면과 스텁 계약 검사는 구현할 수 있다. 특정 SDK·실제 외부 호출·비용 발생은 아직 승인·설정·실행하지 않았다. 이 문서 작성 자체를 기능 구현이나 실제 모델 검증으로 표시하지 않는다.
+
+## 9. 공급자 중립 구현 계약 고정 (2026-12-22 구현, 12월27일 검증 확인)
+
+실제 공급자 도입 전 추가 조건: 화면에서 확인한 공급자/모델과 POST 동의가 같은 구성을 가리키도록 정책 식별자를 결합하고, capability 조회와 예약 사이 구성이 바뀌면 재동의를 요구해야 한다. 현재 정책 `letter-generation-v1`은 내부 흐름 검사용이고 운영 제공자는 항상 미구성이다. 저장 작업과 현재 제공자/모델이 다르면 worker는 전송 전 거절하지만, 이것만으로 화면→예약 사이의 동의를 보장하지 않는다.
+
+이번 조각은 F08의 지속 작업·후보 검토·새 초안 가져오기다. 실제 공급자는 연결하지 않는다. 미구성 어댑터는 새 예약을503으로 거절하고 행을 만들지 않는다. 기존 성공 후보 가져오기와 조회는 공급자 가용성을 요구하지 않는다. 실제 모델 품질·전송·비용 검증을 이 조각의 완료 조건으로 대체하지 않는다.
+
+| 경로 | 고정 계약 |
+|---|---|
+| GET `/api/applications/{id}/letter-generations/capability` | `{available,policyVersion,providerName,modelName}`. 미구성은 `false,null,null,null`; 공급자·모델·예산을 만들어 표시하지 않음 |
+| POST `/api/applications/{id}/letter-generations` | `{requestId,applicationRevision,preparationRevision,inputs,incompleteSourceAcknowledged,externalTransmissionConfirmed,policyVersion,retryOf,possibleDuplicateCostAcknowledged}`. 새 예약202/동일 재요청200 |
+| GET 같은 collection | 기본 `page=0,size=20`, size1~100, page0~2147483647. `{items,page,size,totalElements,totalPages}`. 목록은 작업 메타데이터만 포함 |
+| GET `/{jobId}` | 아래 상세. 후보 전문은 이 경로에서만 조회 |
+| POST `/{jobId}/import` | `{requestId}`. 새 AI 초안201/같은 명령 재전송200. 기존 `LetterView` 응답 사용 |
+
+입력 배열은 RESUME·COVER_LETTER 각 한 개이며 `{kind,documentVersionId,extractionId,reviewRevision}`를 받는다. 정확한 문서/파일/소유자와 표시명은 서버에서 결정한다. 목록 항목은 `{id,applicationId,status,applicationRevision,preparationRevision,policyVersion,providerName,modelName,retryOf,importedLetterId,failureCode,createdAt,startedAt,completedAt}`이다. 상세는 여기에 `posting,inputs,questions,candidate`를 포함한다.
+
+`posting`은 기존 공고5필드이며 상세 `inputs`는 기존 `LetterInputView`의 `{kind,documentId,documentVersionId,versionNo,documentTitle,file}`에 `extractionId,reviewRevision`을 추가한다. 문항은 `{questionId,position,prompt,limitValue,limitUnit,spacePolicy}`다. `candidate`는 성공 전 null, 성공하면 `{answers:[{questionId,text,usedSourceKinds}],warnings}`다. 출처 종류는 `RESUME,COVER_LETTER,POSTING,QUESTION`만 허용한다. 기존 `LetterView`와 목록 응답 형태는 유지하고 `origin`에 AI를 허용한다.
+
+목록에서 모든 답변을 읽지 않도록 전문을 분리한다. BFF는 상세의 합법적인 최대 답변량을 수용하며, 요청 본문 한도와 추출 텍스트 합계10만 UTF-16자 한도는 서로 별개다. 구현 파일·실행 결과·스키마 보존 검증은 통합 후 별도 검증 기록과 인수인계에 기록한다.

@@ -534,12 +534,12 @@ export default function LetterScreen({
     </p>}
 
     {view && parentStatus && <>
-      <p>{letterStatusLabel(view.status)} · 저장 번호 {view.revision} · {parentStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
+      <p>{letterStatusLabel(view.status, view.origin)} · 저장 번호 {view.revision} · {parentStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
       {view.parentLetterId && <p className="note">확정본에서 만든 초안입니다. 원본 확정본의 공고·문항·답변을 복사했습니다.</p>}
       {view.status === "CONFIRMED" && <p className="note">확정 시각 {view.confirmedAt}. 확정본은 수정할 수 없습니다. 고치려면 새 초안을 만드세요.</p>}
       {readonly && view.status === "DRAFT" && <p className="note">지원 완료된 지원의 초안은 읽기만 할 수 있습니다. 초안 상태가 작성 중이어도 지원 완료이면 수정하지 않습니다.</p>}
       {readonly && view.status === "CONFIRMED" && parentStatus === "SUBMITTED" && <p className="note">지원 완료된 지원의 확정본은 읽기와 복사만 할 수 있습니다.</p>}
-      <p className="note">자동 생성 결과가 아닙니다. 중간 저장은 공고별 글자 수·바이트 제한을 검사하지 않습니다. 확정 전에 이 앱의 글자 수 기준과 실제 사이트 제한을 확인합니다.</p>
+      <p className="note">{view.origin === "AI" ? "생성 수정안을 가져와 만든 초안입니다." : "직접 작성 초안입니다."} 중간 저장은 공고별 글자 수·바이트 제한을 검사하지 않습니다. 확정 전에 이 앱의 글자 수 기준과 실제 사이트 제한을 확인합니다.</p>
       <p className="note">{countBasisNote()}</p>
 
       <section className="status-card" aria-labelledby="posting-heading">

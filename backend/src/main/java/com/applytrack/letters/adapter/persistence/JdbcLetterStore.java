@@ -303,14 +303,15 @@ public class JdbcLetterStore implements LetterStore {
                 insert into letter_version(
                     id, application_id, owner_id, request_id, preparation_revision, origin, status, revision,
                     company_name, posting_title, source_url, job_description, qualifications,
-                    created_at, updated_at, confirmed_at, parent_letter_id)
-                values (?, ?, ?, ?, ?, 'MANUAL', 'DRAFT', 0, ?, ?, ?, ?, ?, ?, ?, null, ?)
+                    created_at, updated_at, confirmed_at, parent_letter_id, generation_job_id)
+                values (?, ?, ?, ?, ?, ?, 'DRAFT', 0, ?, ?, ?, ?, ?, ?, ?, null, ?, ?)
                 """,
                 derivedId,
                 applicationId,
                 owner,
                 requestId,
                 source.preparationRevision(),
+                source.origin(),
                 source.posting().companyName(),
                 source.posting().postingTitle(),
                 source.posting().sourceUrl(),
@@ -318,7 +319,8 @@ public class JdbcLetterStore implements LetterStore {
                 source.posting().qualifications(),
                 now,
                 now,
-                letterId
+                letterId,
+                source.generationJobId()
         );
         for (StoredLetterInput input : source.inputs()) {
             jdbc.update("""
@@ -362,7 +364,10 @@ public class JdbcLetterStore implements LetterStore {
             RequestReplay existing,
             long preparationRevision
     ) {
-        if (existing.parentLetterId() != null || existing.preparationRevision() != preparationRevision) {
+        if (existing.parentLetterId() != null
+                || existing.preparationRevision() != preparationRevision
+                || !"MANUAL".equals(existing.origin())
+                || existing.generationJobId() != null) {
             throw new LetterFailure.RequestConflict();
         }
         return loadLetter(owner, applicationId, existing.id());
@@ -444,7 +449,7 @@ public class JdbcLetterStore implements LetterStore {
     private Optional<StoredLetter> findOwnedLetter(UUID owner, UUID applicationId, UUID letterId) {
         var rows = jdbc.query("""
                 select id, application_id, owner_id, origin, status, confirmed_at, parent_letter_id,
-                       revision, preparation_revision,
+                       revision, preparation_revision, generation_job_id,
                        company_name, posting_title, source_url, job_description, qualifications,
                        created_at, updated_at
                 from letter_version
@@ -468,19 +473,22 @@ public class JdbcLetterStore implements LetterStore {
                 loadInputs(letterId, owner),
                 loadAnswers(letterId),
                 header.createdAt(),
-                header.updatedAt()
+                header.updatedAt(),
+                header.generationJobId()
         ));
     }
 
     private Optional<RequestReplay> findByRequest(UUID applicationId, UUID requestId) {
         var rows = jdbc.query("""
-                select id, preparation_revision, parent_letter_id
+                select id, preparation_revision, parent_letter_id, origin, generation_job_id
                 from letter_version
                 where application_id = ? and request_id = ?
                 """, (row, index) -> new RequestReplay(
                 row.getObject("id", UUID.class),
                 row.getLong("preparation_revision"),
-                row.getObject("parent_letter_id", UUID.class)
+                row.getObject("parent_letter_id", UUID.class),
+                row.getString("origin"),
+                row.getObject("generation_job_id", UUID.class)
         ), applicationId, requestId);
         return rows.stream().findFirst();
     }
@@ -620,6 +628,7 @@ public class JdbcLetterStore implements LetterStore {
                 row.getObject("parent_letter_id", UUID.class),
                 row.getLong("revision"),
                 row.getLong("preparation_revision"),
+                row.getObject("generation_job_id", UUID.class),
                 new LetterPostingView(
                         row.getString("company_name"),
                         row.getString("posting_title"),
@@ -664,7 +673,13 @@ public class JdbcLetterStore implements LetterStore {
     private record LetterLock(UUID id, String status, long revision) {
     }
 
-    private record RequestReplay(UUID id, long preparationRevision, UUID parentLetterId) {
+    private record RequestReplay(
+            UUID id,
+            long preparationRevision,
+            UUID parentLetterId,
+            String origin,
+            UUID generationJobId
+    ) {
     }
 
     private record ActiveQuestion(
@@ -688,6 +703,7 @@ public class JdbcLetterStore implements LetterStore {
             UUID parentLetterId,
             long revision,
             long preparationRevision,
+            UUID generationJobId,
             LetterPostingView posting,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt
