@@ -480,6 +480,10 @@ async function exercise(cdp, pageUrl) {
     const navigated = await cdp.send("Page.navigate", { url: pageUrl });
     if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
     await waitForSelector(cdp, "#pasted-posting-body", 20000);
+    await waitFor(() => evaluate(cdp, `(() => {
+      const status = document.getElementById("login-status")?.textContent || "";
+      return status.length > 0 && !status.includes("로그인 상태를 확인하는 중");
+    })()`), 20000, "hydrated login status");
     await waitFor(
       async () => {
         const form = await readForm(cdp);
