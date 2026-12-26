@@ -1,18 +1,18 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-26T21:17:53Z
-- Work item: F08
-- Branch: feature/ai-letter-generation
+- Updated (UTC): 2026-12-26T21:48:03Z
+- Work item: F06
+- Branch: feature/pasted-posting-import
 - Worktree: H:/apply-track
-- Existing commit before this checkpoint: 758464d
+- Existing commit before this checkpoint: f72c462
 
 ## Progress
 
-공급자 중립 생성 큐·후보 검토·명시적 AI 초안 가져오기 완료. PR21, base design/ai-letter-generation. 실제 공급자 미연결503. 12-27 중단 작업 재개 후 전체 완료 결과와 실행HTTP 확인, 문서 갱신·컨테이너중단.
+사람인 API 신청 승인 대기 대안 완료. 본문 붙여넣기→로컬 명확라벨 후보→원문확인·선택반영. 원문전체보존·덮어쓰기확인·추측/조용한절단없음. PR22, base feature/ai-letter-generation.
 
 ## Validation
 
-12-22 전체backend334 fail/error/skip0·bootJar, frontend193 fail/cancel/skip0·lint/typecheck/build, 독립 V15→V16 5PASS rollback. 12-27 HTTP332/readiness/health/HTML, Flyway1~16 success·업무21테이블0행. 실제모델/Google/사람인/브라우저/Gmail 미검증.
+프론트214건 fail/cancel/skip0·lint/typecheck/build, 실제Chrome11조건, HTTP64/readiness/health/HTML 통과. 업무21테이블0행. backend코드변경없음(334는직전기록). 전용브라우저/프로필정리·프로젝트3컨테이너중단. 실제로그인저장/사람인키/실조회 미검증.
 
 ## Running commands / sessions
 
@@ -24,15 +24,13 @@ None
 
 ## Next action
 
-실제 AI 제공자·모델/데이터 정책/예산 결정→화면-POST 동의 결합→어댑터 연결. Google/사람인 실연결·Gmail은 독립 후속. 현재 모든 프로젝트 컨테이너·CLI·검사 중단.
+AI 제공자·모델/정책·예산/화면-POST동의 계약 후실연결. 사람인 승인 후 실조회·Google실로그인은독립검증. 현재실행중명령/CLI/컨테이너없음.
 
 ## Changes before this checkpoint write
 
 -  M README.md
--  M docs/ai-letter-generation-contract.md
--  M docs/architecture.md
+-  M docs/api-contract.md
 -  M docs/checkpoints/integration.md
--  M docs/data-model.md
 -  M docs/implementation-map.md
 -  M docs/project-context.md
-- ?? docs/ai-letter-generation-validation.md
+- ?? docs/pasted-posting-validation.md

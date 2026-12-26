@@ -254,3 +254,7 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 `ExtractionView`는 `{id,kind:"DOCUMENT_TEXT",documentId,documentVersionId,versionNo,file,status,engine,pipelineVersion:"doc-text-v1",failureCode,retryOf,charCount,pageCount,completeness,warnings,reviewed,revision,reviewedAt,createdAt,startedAt,finishedAt}`다. 성공 전 `charCount`/`pageCount`/`completeness`는 null, `warnings`는 `[]`다. 성공 `completeness`는 `UNVERIFIED`만 두고, 경고에는 `LAYOUT_UNVERIFIED`/`OCR_NOT_PERFORMED`를 항상 포함한다. DOCX 성공의 `pageCount`는 null이다. 파서 실패는 작업 `FAILED`와 안전한 코드로 남기고 상태 조회는 200이다. 보호·무텍스트·손상·한도 초과를 전체 성공으로 표시하지 않는다. 검토는 성공 작업의 명시적 `reviewed=true`만 받으며, 같은 완료 재전송은 stale revision에도 변경 없이 반환한다. 검토 metadata revision은 작업 결과와 독립이다. 추출·검토는 부모 문서·초안/확정본·원본 파일·지원/준비 revision을 바꾸지 않는다.
 
 미리보기는 저장된 원문을 서버에서 2000 UTF-16자 단위로 나눈 페이지이며, 원본 PDF 쪽수와 다르다. 원문을 잘라 저장하지 않는다. 계약상 화면은 `/document-versions/{versionId}/extractions`에서 목록·등록·원본 파일 보기를, `/extractions/{id}`에서 상태·폴링·미리보기·경고·사용자 검토·실패 재시도를 제공한다. `/documents`의 현재/버전, 준비 선택의 정확한 버전, 초안 입력, 파일형 제출본에서 진입 링크를 둔다. 캡처와 letter형 제출본처럼 버전이 없으면 링크를 두지 않는다. 새 `GET /api/document-versions/{versionId}`는 추가하지 않는다. 원문 텍스트는 일반 텍스트로만 그리고, 완료가 AI/문항 반영을 뜻하지 않는다고 안내한다. 화면·BFF 통합과 실행 검증을 완료했다. 캡처 OCR·AI·Gmail은 후속이다.
+## 공고 붙여넣기 보완 안내
+
+2026-12-27 F06: 사람인 API 신청 승인 대기로 `/applications/new`에 로컬 본문 붙여넣기→후보 확인→선택 반영을 추가했다. 별도 서버 API·DB·외부 전송은 없으며 기존 지원 저장 계약을 재사용한다. [붙여넣기 계약](pasted-posting-contract.md)과 [검증](pasted-posting-validation.md)을 따른다. 기존 사람인 공식 조회 경로는 유지한다.
+

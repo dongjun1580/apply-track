@@ -1,5 +1,7 @@
 # 구현과 검증 대응
 
+2026-12-27 F06 보완: 사람인 API는 사용자가 신청 후 승인을 대기 중이다. `/applications/new`의 [공고 본문 붙여넣기](pasted-posting-contract.md)를 구현해 API 없이도 명확한 라벨 후보를 확인하고 선택 반영한다. 기존 지원 저장을 재사용하고 새 서버/DB/의존성은 없다. 프론트214건/lint/typecheck/build·실제 브라우저11조건·관련HTTP64조건과 health/HTML을 통과했다. [검증 결과](pasted-posting-validation.md)를 따르며 실제 사람인 연결·로그인 저장 클릭은 별도다.
+
 AI 수정안 생성의 설계 근거는 [공급자 중립 생성·검토 계약](ai-letter-generation-contract.md)과 [설계 PR #20](https://github.com/dongjun1580/apply-track/pull/20)에 정리했다. 독립 후보/명시적 새 초안 가져오기·검토 입력 고정·불확실 전송의 자동 재호출 금지이며, 공급자 중립 작업 큐·후보 검토·새 AI 초안 가져오기와 V16을 구현했다. 실제 SDK/모델 호출은 없다. 실행 결과는 [생성 검증](ai-letter-generation-validation.md)을 따른다. 내부 흐름 구현과 실제 AI 작성 품질 검증을 구분한다.
 
 2026-12-22 F07 후속: 제거한 캡처를 다시 찾는 [읽기 전용 판독 이력](capture-history-contract.md)을 구현했다. 기존 파일·V15 작업과 패널을 재사용하며 마이그레이션은 없다. 최종 백엔드308건/bootJar·프론트182건/lint/typecheck/build·HTTP300조건/readiness/홈HTML을 통과했다. [검증 기록](capture-history-validation.md)을 따르며 아래 이전 기능의 건수와 합산하지 않는다. 실제 로그인 브라우저 조작과 AI 실제 생성은 별도다.

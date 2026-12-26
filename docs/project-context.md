@@ -4,7 +4,18 @@
 
 ## 2026-12-27 최신 상태 — 여기서 재개
 
-- 현재 `feature/ai-letter-generation`, base=`design/ai-letter-generation`, [초안 PR #21](https://github.com/dongjun1580/apply-track/pull/21). 공급자 중립 생성 작업·후보 검토·명시적 새 AI 초안 가져오기를 구현했다. [계약](ai-letter-generation-contract.md)·[검증](ai-letter-generation-validation.md)이 기준이며 실제 모델 호출·SDK·외부 전송·비용은 없다. 새 요청은 미구성503/행 없음, 기존 성공 후보 가져오기는 가능하다.
+### 현재: 공고 본문 붙여넣기 완료 (F06)
+
+- 현재 `feature/pasted-posting-import`, base=`feature/ai-letter-generation`, [초안 PR #22](https://github.com/dongjun1580/apply-track/pull/22). 사용자가 사람인 API 신청 후 승인을 대기 중이라고 확인했다. 발급 중단으로 단정하지 않으며 기존 사람인 조회 어댑터는 유지한다.
+- `/applications/new`에 API 없는 본문 입력→로컬 후보 미리보기→원문 확인·필드 선택→반영을 추가했다. 본문 전체를 상세 업무 후보로 보존하고 명확한 회사/제목/자격/마감 라벨만 분리한다. 중복·애매한 값은 비워두고 시간 포함 마감은 날짜로 잘라내지 않는다.20000 UTF-16자 초과는 오류, 기존 값을 바꾸면 확인을 받는다. 본문 편집은 이전 미리보기와 API 요청 세대를 무효화한다.
+- 현재 화면 메모리에서만 파싱하며 localStorage·외부 AI/API·새 서버·DB·패키지는 없다. 사용자가 반영한 필드를 기존 로그인·준비 중 저장 흐름으로 저장한다. 원문 확인 전에는 편집란을 바꾸지 않고, 빈 후보/선택 안 한 항목/UNKNOWN 마감은 기존 값을 보존한다.
+- 검증: 프론트 전체214건(실패/취소/스킵0)/lint/typecheck/build, 실제 Chrome11조건, 관련HTTP64조건/readiness/health/홈HTML 통과. 파서·선택 반영21건은 전체에 포함. 브라우저는 격리 프로필로 확인/취소·20001자·HTML 비실행·비로그인 저장 차단·사람인 조회0회를 확인했다. 초기 자동 검사의 화면 준비 전 입력 문제를 로그인 상태 효과 완료 대기로 보완했다. [계약](pasted-posting-contract.md)·[검증](pasted-posting-validation.md) 참조.
+- 백엔드 수정은 없고 직전334건 결과를 이번 재실행으로 계산하지 않는다. 실제 로그인·저장 클릭·사람인 승인/키·실공고 조회·AI 정리는 이번에 검증하지 않았다. 종료 시 업무21테이블0행, 전용 브라우저/프로필 정리, 프로젝트3컨테이너 중단을 확인했다. 볼륨/worktree 보존, CLI·검사 실행 없음, main 병합/배포 없음.
+- 다음은 실제 AI 공급자/모델·정책·예산/전송 동의 계약과 어댑터 연결이다. Google 실로그인·사람인 승인 후 실조회는 독립 검증 가능하다. 붙여넣기는 의미 요약 AI가 아닌 명확한 라벨 정리이며, 라벨 없는 회사/제목은 사용자가 입력한다. Cursor 파서·화면·검사 초안을 통합 검토했고 개인 자료/키는 전달하지 않았다.
+
+### 직전: 공급자 중립 AI 생성 내부 흐름 완료 (F08)
+
+- 직전 통합은 `feature/ai-letter-generation`, base=`design/ai-letter-generation`, [초안 PR #21](https://github.com/dongjun1580/apply-track/pull/21). 공급자 중립 생성 작업·후보 검토·명시적 새 AI 초안 가져오기를 구현했다. [계약](ai-letter-generation-contract.md)·[검증](ai-letter-generation-validation.md)이 기준이며 실제 모델 호출·SDK·외부 전송·비용은 없다. 새 요청은 미구성503/행 없음, 기존 성공 후보 가져오기는 가능하다.
 - V16은 생성 작업/입력/문항/답변4테이블과 정확한 추출 출처 FK, AI origin/생성 계보를 둔다. 입력은 현재 선택한 RESUME+COVER_LETTER의 정확 버전·검토 추출·확인 문항·공고·지원/준비 revision이다. 작업 성공은 후보일 뿐이고, 현재 입력이 일치하는 PREPARING에서 가져오기201/동일 명령200으로 새 AI DRAFT를 만든다. 기존 수동·확정·제출본과 부모 revision은 유지하며 AI fork는 출처를 보존한다.
 - DISPATCHED는 호출 전 커밋한다. 호출 후 응답 유실은 OUTCOME_UNKNOWN으로 남겨 자동 재호출하지 않고, 실제 호출이 끝나지 않으면 다음 호출을 받지 않는다. token/세대/유효 lease의 CAS와 미전송 최대3회 복구를 검사했다. 저장한 제공자/모델과 현재 구성이 달라지면 전송 전 거절한다.
 - 12월22일 코드 검증: 전체 백엔드334건(실패/오류/스킵0)/bootJar, 프론트193건(실패/취소/스킵0)/lint/typecheck/build 통과. 생성 관련26건은 전체에 포함된다. 독립 V15→V16 보존·제약5그룹 PASS 후 전체 롤백.12월27일 중단 작업 재개 후 완료 로그/XML을 확인하고 실행HTTP332조건(생성32+기존300)/readiness/health/홈HTML을 통과했다. 전체 코드 검사를27일 다시 실행했다고 기록하지 않는다.
