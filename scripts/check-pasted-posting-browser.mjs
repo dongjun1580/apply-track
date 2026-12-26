@@ -551,6 +551,35 @@ async function exercise(cdp, pageUrl) {
       }));
     }
 
+    await evaluate(cdp, `(() => { const el = document.getElementById('companyName'); el.focus(); el.select(); })()`);
+    await cdp.send("Input.insertText", { text: "Manually edited company" });
+    await insertRawText(cdp, FIXTURE.body);
+    await clickId(cdp, "pasted-posting-preview");
+    await waitForSelector(cdp, "#pasted-posting-reviewed");
+    await ensureChecked(cdp, "pasted-field-companyName");
+    await ensureChecked(cdp, "pasted-posting-reviewed");
+    await evaluate(cdp, "window.confirm = () => false");
+    await clickId(cdp, "pasted-posting-apply");
+    const afterCancel = await readForm(cdp);
+    if (afterCancel.companyName === "Manually edited company" && afterCancel.jobDescription === FIXTURE.body) pass("overwrite-cancel-preserves-manual");
+    else fail("overwrite-cancel-preserves-manual", JSON.stringify(afterCancel));
+    await evaluate(cdp, "window.confirm = () => true");
+    await clickId(cdp, "pasted-posting-apply");
+    await waitFor(async () => (await readForm(cdp)).companyName === FIXTURE.companyName, 5000, "confirmed overwrite");
+    pass("overwrite-confirm-applies-selected-company");
+
+    const literal = '<script>window.__pastedExecuted = true</script>\n<img onerror="window.__pastedExecuted = true">';
+    await evaluate(cdp, "window.__pastedExecuted = false");
+    await insertRawText(cdp, literal);
+    await clickId(cdp, "pasted-posting-preview");
+    await waitForSelector(cdp, "#pasted-posting-reviewed");
+    await ensureChecked(cdp, "pasted-field-jobDescription");
+    await ensureChecked(cdp, "pasted-posting-reviewed");
+    await clickId(cdp, "pasted-posting-apply");
+    await waitFor(async () => (await readForm(cdp)).jobDescription === literal, 5000, "literal text applied");
+    if (await evaluate(cdp, "window.__pastedExecuted === false")) pass("html-remains-literal-without-execution");
+    else fail("html-remains-literal-without-execution", "HTML executed");
+
     const afterAll = await readForm(cdp);
     if (afterAll.saveDisabled === true) pass("signedout-save-still-disabled");
     else fail("signedout-save-still-disabled", "save button became enabled");
