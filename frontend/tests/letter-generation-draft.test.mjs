@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canImportLetterGeneration, canRetryLetterGeneration, canStartLetterGeneration, generationBlockedReason,
-  generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure, nextLetterGenerationCreateAttempt,
+  buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration, canStartLetterGeneration,
+  currentGenerationConsentTarget, generationBlockedReason, generationInputsFromSelection,
+  isConfirmedLetterGenerationCreateFailure, isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt,
   nextLetterGenerationImportAttempt, providerUnavailableBanner, reviewedExtractionsForVersion,
   selectedGenerationSources, shouldApplyLetterGenerationFetch,
 } from "../src/lib/letter-generation-draft.ts";
@@ -130,4 +131,74 @@ test("keeps pending request bodies and allows succeeded import while capability 
   assert.equal(isConfirmedLetterGenerationCreateFailure(503, "LETTER_GENERATION_UNAVAILABLE"), true);
   assert.equal(shouldApplyLetterGenerationFetch({ generation: 2, currentGeneration: 2, aborted: false }), true);
   assert.equal(shouldApplyLetterGenerationFetch({ generation: 1, currentGeneration: 2, aborted: false }), false);
+});
+
+test("builds new create bodies from the current capability names and freezes them on retry", () => {
+  const inputs = generationInputsFromSelection(resumeExtraction, coverExtraction);
+  const payload = buildLetterGenerationCreateRequest({
+    requestId: "b2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  });
+  assert.deepEqual(currentGenerationConsentTarget(capability), {
+    policyVersion: "policy-v1", expectedProviderName: "stub", expectedModelName: "stub-model",
+  });
+  assert.equal(payload.expectedProviderName, "stub");
+  assert.equal(payload.expectedModelName, "stub-model");
+  const first = nextLetterGenerationCreateAttempt(null, payload);
+  const changedCapability = nextLetterGenerationCreateAttempt(first, buildLetterGenerationCreateRequest({
+    requestId: "c2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: { ...capability, providerName: "other", modelName: "other-model", policyVersion: "policy-v2" },
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }));
+  assert.equal(changedCapability.body, first.body);
+  assert.equal(JSON.parse(changedCapability.body).expectedProviderName, "stub");
+  assert.equal(JSON.parse(changedCapability.body).expectedModelName, "stub-model");
+  assert.equal(JSON.parse(changedCapability.body).policyVersion, "policy-v1");
+  const unavailableRetry = nextLetterGenerationCreateAttempt(first, buildLetterGenerationCreateRequest({
+    requestId: "d2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: { available: false, policyVersion: null, providerName: null, modelName: null },
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }));
+  assert.equal(unavailableRetry.body, first.body);
+  assert.equal(buildLetterGenerationCreateRequest({
+    requestId: "e2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: { available: false, policyVersion: null, providerName: null, modelName: null },
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }), null);
+});
+
+test("classifies generation policy change as a confirmed no-job rejection", () => {
+  assert.equal(isLetterGenerationPolicyChanged(409, "GENERATION_POLICY_CHANGED"), true);
+  assert.equal(isConfirmedLetterGenerationCreateFailure(409, "GENERATION_POLICY_CHANGED"), true);
+  assert.equal(isLetterGenerationPolicyChanged(409, "REQUEST_CONFLICT"), false);
+  assert.equal(isLetterGenerationPolicyChanged(400, "GENERATION_POLICY_CHANGED"), false);
+  assert.equal(isConfirmedLetterGenerationCreateFailure(409, "UNKNOWN_CONFLICT"), false);
+  assert.equal(generationBlockedReason({
+    application, preparation, sources, capability: null, resumeExtraction, coverLetterExtraction: coverExtraction,
+  })?.includes("생성 가능 여부"), true);
+  assert.equal(canStartLetterGeneration({
+    application, preparation, sources, capability: null, resumeExtraction, coverLetterExtraction: coverExtraction,
+    unresolvedCreate: false,
+  }), false);
+  assert.equal(canStartLetterGeneration({
+    application, preparation, sources, capability: null, resumeExtraction, coverLetterExtraction: coverExtraction,
+    unresolvedCreate: true,
+  }), true);
 });

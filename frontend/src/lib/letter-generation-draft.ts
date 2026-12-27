@@ -4,7 +4,8 @@ import type { ExtractionView } from "./document-extraction-response.ts";
 import type { PreparationView } from "./preparation-response.ts";
 import { sourceForKind, type SourceSelectionView, type SourceView } from "./source-response.ts";
 import {
-  letterGenerationCreatePayload, type LetterGenerationCreateRequest, type LetterGenerationInputRequest,
+  isExpectedGenerationName, letterGenerationCreatePayload, type LetterGenerationCreateRequest,
+  type LetterGenerationInputRequest,
 } from "./letter-generation-request.ts";
 import type { LetterGenerationCapability, LetterGenerationView } from "./letter-generation-response.ts";
 
@@ -70,7 +71,52 @@ export function generationBlockedReason(options: {
   if (!options.capability.available || !options.capability.policyVersion) {
     return "생성 제공자가 아직 준비되지 않았습니다. 기존 성공 작업의 가져오기는 할 수 있습니다.";
   }
+  if (!currentGenerationConsentTarget(options.capability)) {
+    return "현재 전송 대상의 제공자와 모델을 확인한 뒤 요청할 수 있습니다.";
+  }
   return null;
+}
+
+export function currentGenerationConsentTarget(capability: LetterGenerationCapability | null): {
+  policyVersion: string;
+  expectedProviderName: string;
+  expectedModelName: string;
+} | null {
+  if (!capability?.available || !capability.policyVersion) return null;
+  if (!isExpectedGenerationName(capability.providerName) || !isExpectedGenerationName(capability.modelName)) {
+    return null;
+  }
+  return {
+    policyVersion: capability.policyVersion,
+    expectedProviderName: capability.providerName,
+    expectedModelName: capability.modelName,
+  };
+}
+
+export function buildLetterGenerationCreateRequest(options: {
+  requestId: string;
+  applicationRevision: number;
+  preparationRevision: number;
+  inputs: LetterGenerationInputRequest[];
+  capability: LetterGenerationCapability | null;
+  retryOf: string | null;
+  possibleDuplicateCostAcknowledged: boolean;
+}): LetterGenerationCreateRequest | null {
+  const target = currentGenerationConsentTarget(options.capability);
+  if (!target) return null;
+  return letterGenerationCreatePayload({
+    requestId: options.requestId,
+    applicationRevision: options.applicationRevision,
+    preparationRevision: options.preparationRevision,
+    inputs: options.inputs,
+    incompleteSourceAcknowledged: true,
+    externalTransmissionConfirmed: true,
+    policyVersion: target.policyVersion,
+    retryOf: options.retryOf,
+    possibleDuplicateCostAcknowledged: options.possibleDuplicateCostAcknowledged,
+    expectedProviderName: target.expectedProviderName,
+    expectedModelName: target.expectedModelName,
+  });
 }
 
 export function providerUnavailableBanner(capability: LetterGenerationCapability | null): string | null {
@@ -122,11 +168,16 @@ export function nextLetterGenerationImportAttempt(
   return { requestId, body: JSON.stringify({ requestId }) };
 }
 
+export function isLetterGenerationPolicyChanged(status: number, code: unknown): boolean {
+  return status === 409 && code === "GENERATION_POLICY_CHANGED";
+}
+
 export function isConfirmedLetterGenerationCreateFailure(status: number, code: unknown): boolean {
   if (status === 400 || status === 404 || status === 413 || status === 429 || status === 503) return true;
   if (status === 409 && (code === "REQUEST_CONFLICT" || code === "REVISION_CONFLICT"
     || code === "PREPARATION_CLOSED" || code === "QUESTIONS_NOT_CONFIRMED" || code === "SOURCE_REQUIRED"
-    || code === "SOURCE_TEXT_MISSING" || code === "GENERATION_IN_PROGRESS")) {
+    || code === "SOURCE_TEXT_MISSING" || code === "GENERATION_IN_PROGRESS"
+    || code === "GENERATION_POLICY_CHANGED")) {
     return true;
   }
   return false;

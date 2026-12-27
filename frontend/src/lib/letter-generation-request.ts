@@ -19,6 +19,8 @@ export type LetterGenerationCreateRequest = {
   policyVersion: string;
   retryOf: string | null;
   possibleDuplicateCostAcknowledged: boolean;
+  expectedProviderName?: string;
+  expectedModelName?: string;
 };
 
 export type LetterGenerationImportRequest = {
@@ -31,18 +33,44 @@ const CREATE_KEYS = [
   "retryOf", "possibleDuplicateCostAcknowledged",
 ] as const;
 
+const CREATE_KEYS_WITH_NAMES = [...CREATE_KEYS, "expectedProviderName", "expectedModelName"] as const;
 const INPUT_KEYS = ["kind", "documentVersionId", "extractionId", "reviewRevision"] as const;
 const IMPORT_KEYS = ["requestId"] as const;
 export const MAX_POLICY_VERSION_LENGTH = 200;
+export const MAX_EXPECTED_GENERATION_NAME_LENGTH = 64;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
+function hasOwn(item: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(item, key);
+}
+
 function hasExactKeys(item: Record<string, unknown>, keys: readonly string[]): boolean {
   const actual = Object.keys(item);
   if (actual.length !== keys.length) return false;
-  return keys.every(key => Object.prototype.hasOwnProperty.call(item, key));
+  return keys.every(key => hasOwn(item, key));
+}
+
+function hasC0OrC1Control(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
+export function isExpectedGenerationName(value: unknown): value is string {
+  return typeof value === "string" && value.trim() === value && value.length >= 1
+    && value.length <= MAX_EXPECTED_GENERATION_NAME_LENGTH && !hasC0OrC1Control(value);
+}
+
+function hasCreateRequestKeys(item: Record<string, unknown>): boolean {
+  const hasProvider = hasOwn(item, "expectedProviderName");
+  const hasModel = hasOwn(item, "expectedModelName");
+  if (hasProvider !== hasModel) return false;
+  return hasProvider ? hasExactKeys(item, CREATE_KEYS_WITH_NAMES) : hasExactKeys(item, CREATE_KEYS);
 }
 
 export function isPolicyVersion(value: unknown): value is string {
@@ -68,7 +96,7 @@ function uniqueGenerationInputs(inputs: LetterGenerationInputRequest[]): boolean
 
 export function isLetterGenerationCreateRequest(value: unknown): value is LetterGenerationCreateRequest {
   const item = asRecord(value);
-  if (!item || !hasExactKeys(item, CREATE_KEYS)) return false;
+  if (!item || !hasCreateRequestKeys(item)) return false;
   if (!isUuid(item.requestId) || !isSafeRevision(item.applicationRevision)
     || !isSafeRevision(item.preparationRevision) || !Array.isArray(item.inputs)
     || !item.inputs.every(isLetterGenerationInputRequest)
@@ -78,6 +106,10 @@ export function isLetterGenerationCreateRequest(value: unknown): value is Letter
   }
   if (item.retryOf !== null && !isUuid(item.retryOf)) return false;
   if (item.retryOf === item.requestId) return false;
+  if (hasOwn(item, "expectedProviderName")
+    && (!isExpectedGenerationName(item.expectedProviderName) || !isExpectedGenerationName(item.expectedModelName))) {
+    return false;
+  }
   return uniqueGenerationInputs(item.inputs as LetterGenerationInputRequest[]);
 }
 
@@ -90,7 +122,8 @@ export function isLetterGenerationImportRequest(value: unknown): value is Letter
 export function letterGenerationCreatePayload(
   request: LetterGenerationCreateRequest,
 ): LetterGenerationCreateRequest | null {
-  return isLetterGenerationCreateRequest(request) ? {
+  if (!isLetterGenerationCreateRequest(request)) return null;
+  const payload: LetterGenerationCreateRequest = {
     requestId: request.requestId,
     applicationRevision: request.applicationRevision,
     preparationRevision: request.preparationRevision,
@@ -105,7 +138,12 @@ export function letterGenerationCreatePayload(
     policyVersion: request.policyVersion,
     retryOf: request.retryOf,
     possibleDuplicateCostAcknowledged: request.possibleDuplicateCostAcknowledged,
-  } : null;
+  };
+  if (request.expectedProviderName !== undefined && request.expectedModelName !== undefined) {
+    payload.expectedProviderName = request.expectedProviderName;
+    payload.expectedModelName = request.expectedModelName;
+  }
+  return payload;
 }
 
 export function letterGenerationImportPayload(requestId: string): LetterGenerationImportRequest | null {

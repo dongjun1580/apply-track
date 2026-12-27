@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  isLetterGenerationCreateRequest, isLetterGenerationImportRequest, letterGenerationCreatePayload,
-  letterGenerationImportPayload, parseLetterGenerationJsonBody,
+  isExpectedGenerationName, isLetterGenerationCreateRequest, isLetterGenerationImportRequest,
+  letterGenerationCreatePayload, letterGenerationImportPayload, parseLetterGenerationJsonBody,
 } from "../src/lib/letter-generation-request.ts";
 
 const requestId = "12345678-1234-1234-1234-123456789012";
@@ -27,12 +27,45 @@ const create = {
   possibleDuplicateCostAcknowledged: false,
 };
 
+const namedCreate = {
+  ...create,
+  expectedProviderName: "stub",
+  expectedModelName: "stub-model",
+};
+
 test("accepts exact generation create and import payloads", () => {
   assert.equal(isLetterGenerationCreateRequest(create), true);
   assert.deepEqual(letterGenerationCreatePayload(create), create);
   assert.equal(isLetterGenerationCreateRequest({ ...create, retryOf, possibleDuplicateCostAcknowledged: true }), true);
   assert.deepEqual(letterGenerationImportPayload(requestId), { requestId });
   assert.equal(isLetterGenerationImportRequest({ requestId }), true);
+});
+
+test("accepts bound provider and model names and keeps them when serializing", () => {
+  assert.equal(isLetterGenerationCreateRequest(namedCreate), true);
+  assert.deepEqual(letterGenerationCreatePayload(namedCreate), namedCreate);
+  assert.equal(JSON.stringify(letterGenerationCreatePayload(namedCreate)).includes("expectedProviderName"), true);
+  assert.equal(JSON.stringify(letterGenerationCreatePayload(create)).includes("expectedProviderName"), false);
+  assert.equal(isExpectedGenerationName("a".repeat(64)), true);
+  assert.equal(isExpectedGenerationName("제공자"), true);
+});
+
+test("rejects partial, null, control, untrimmed, and overlong expected names", () => {
+  assert.equal(isLetterGenerationCreateRequest({ ...create, expectedProviderName: "stub" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...create, expectedModelName: "stub-model" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: null }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: null }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: "" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: " stub-model" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: "stub\u0000" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: "stub\u001f" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: "stub\u007f" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: "stub\u0080" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: "stub\u009f" }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedProviderName: "a".repeat(65) }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: 1 }), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, extra: true }), false);
+  assert.equal(letterGenerationCreatePayload({ ...namedCreate, expectedProviderName: "stub\n" }), null);
 });
 
 test("rejects missing consent, extra keys, one source, and invalid retry fields", () => {
