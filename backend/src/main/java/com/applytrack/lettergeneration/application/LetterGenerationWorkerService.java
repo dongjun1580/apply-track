@@ -118,6 +118,10 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             kinds.add("POSTING");
             kinds.add("QUESTION");
             prompt.sources().forEach(source -> kinds.add(source.kind()));
+            if (prompt.reviewedTransmissionText() != null) {
+                kinds.add("RESUME");
+                kinds.add("COVER_LETTER");
+            }
             var answers = LetterGenerationOutput.validate(result, prompt.questions(), kinds);
             if (!store.completeSuccess(job, answers, LetterGenerationOutput.SUCCESS_WARNINGS, nowMicros())) {
                 unknown(job);
