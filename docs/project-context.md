@@ -4,6 +4,8 @@
 
 ## 2026-12-28 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `test/letter-workflow-browser-integration`, [초안 PR #27](https://github.com/dongjun1580/apply-track/pull/27), base=`test/application-list-browser-integration` (#26). 구현/검증 커밋 `bc90c74` push 완료. 아래 #26 현재 브랜치 설명은 이전 상태다.
+
 - 2026-12-28 F05 일부 추가: `scripts/check-letter-workflow-browser.mjs` Chrome19조건 PASS/FAIL0. 문항 확인 저장→직접 초안→답변 중간 저장/새로고침→두 확인과 편집 초기화/빈 답변·초과 차단→확정→문항·전체 복사/실패 시 대체 글→확정본 새로고침을 연결했다. 확정 후에도 PREPARING이며 실제 제출은 하지 않는다. Cursor Grok 4.7 초안을 분리 worktree에서 회수해 검토했고 취소된 조회를 Chrome 취소 이벤트와 대조하도록 보완했다. 모든 API·클립보드는 합성 구현, 실제 로그인/DB/AI/OS 클립보드 검증은 아니다. 제품/의존성 변경 없음, 기존234개/378개와 빌드 재실행 없음. 프로젝트 컨테이너·전용 Chrome/프로필 정리 완료.
 - 외부 설정 없는 다음 독립 검증 후보는 실제 제출 확인 화면과 제출본 연결/열람의 브라우저 흐름이다. 무료 Gemini 프로젝트 확인 대기 상태와 B01/B02 후속 범위는 유지한다.
 
