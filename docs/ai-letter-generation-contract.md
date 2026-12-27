@@ -76,14 +76,14 @@ API 제안: POST `/api/applications/{id}/letter-generations`로 예약, GET 목�
 
 ## 9. 공급자 중립 구현 계약 고정 (2026-12-22 구현, 12월27일 검증 확인)
 
-실제 공급자 도입 전 추가 조건: 화면에서 확인한 공급자/모델과 POST 동의가 같은 구성을 가리키도록 정책 식별자를 결합하고, capability 조회와 예약 사이 구성이 바뀌면 재동의를 요구해야 한다. 현재 정책 `letter-generation-v1`은 내부 흐름 검사용이고 운영 제공자는 항상 미구성이다. 저장 작업과 현재 제공자/모델이 다르면 worker는 전송 전 거절하지만, 이것만으로 화면→예약 사이의 동의를 보장하지 않는다.
+12월27일 전송 대상 동의 보완: 새 화면은 확인한 `expectedProviderName`/`expectedModelName`을 요청에 넣고, capability 조회 뒤 구성이 바뀌면 서버가409 `GENERATION_POLICY_CHANGED`/행 없음으로 거절한다. 화면은 전송 대상을 다시 읽고 동의를 초기화한다. 자세한 이전 요청 호환·누락/null 구분·검증 결과는 [전송 대상 계약](generation-consent-binding-contract.md)을 따른다. 현재 정책 `letter-generation-v1`은 내부 검사용이고 운영 제공자는 미구성이다. 실제 제공자 도입 때 데이터 정책·예산도 정책 버전과 결합해야 한다.
 
 이번 조각은 F08의 지속 작업·후보 검토·새 초안 가져오기다. 실제 공급자는 연결하지 않는다. 미구성 어댑터는 새 예약을503으로 거절하고 행을 만들지 않는다. 기존 성공 후보 가져오기와 조회는 공급자 가용성을 요구하지 않는다. 실제 모델 품질·전송·비용 검증을 이 조각의 완료 조건으로 대체하지 않는다.
 
 | 경로 | 고정 계약 |
 |---|---|
 | GET `/api/applications/{id}/letter-generations/capability` | `{available,policyVersion,providerName,modelName}`. 미구성은 `false,null,null,null`; 공급자·모델·예산을 만들어 표시하지 않음 |
-| POST `/api/applications/{id}/letter-generations` | `{requestId,applicationRevision,preparationRevision,inputs,incompleteSourceAcknowledged,externalTransmissionConfirmed,policyVersion,retryOf,possibleDuplicateCostAcknowledged}`. 새 예약202/동일 재요청200 |
+| POST `/api/applications/{id}/letter-generations` | `{requestId,applicationRevision,preparationRevision,inputs,incompleteSourceAcknowledged,externalTransmissionConfirmed,policyVersion,retryOf,possibleDuplicateCostAcknowledged,expectedProviderName,expectedModelName}`. 새 예약202/동일 재요청200. 두 기대 이름이 없는 이전 body는 저장 결과 재조회 호환용 |
 | GET 같은 collection | 기본 `page=0,size=20`, size1~100, page0~2147483647. `{items,page,size,totalElements,totalPages}`. 목록은 작업 메타데이터만 포함 |
 | GET `/{jobId}` | 아래 상세. 후보 전문은 이 경로에서만 조회 |
 | POST `/{jobId}/import` | `{requestId}`. 새 AI 초안201/같은 명령 재전송200. 기존 `LetterView` 응답 사용 |

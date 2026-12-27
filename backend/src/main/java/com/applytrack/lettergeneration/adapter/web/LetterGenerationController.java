@@ -64,7 +64,9 @@ public class LetterGenerationController {
                         body.externalTransmissionConfirmed(),
                         body.policyVersion(),
                         body.retryOf(),
-                        body.possibleDuplicateCostAcknowledged()
+                        body.possibleDuplicateCostAcknowledged(),
+                        body.expectedProviderNameValue(),
+                        body.expectedModelNameValue()
                 )
         );
         return result.created()
@@ -147,6 +149,7 @@ public class LetterGenerationController {
             LetterGenerationFailure.MissingExtraction.class,
             LetterGenerationFailure.MissingJob.class,
             LetterGenerationFailure.RequestConflict.class,
+            LetterGenerationFailure.PolicyChanged.class,
             LetterGenerationFailure.RevisionConflict.class,
             LetterGenerationFailure.Closed.class,
             LetterGenerationFailure.QuestionsNotConfirmed.class,

@@ -1,5 +1,6 @@
 package com.applytrack.lettergeneration.application;
 
+import com.applytrack.lettergeneration.domain.LetterGenerationExpectedTarget;
 import com.applytrack.lettergeneration.domain.LetterGenerationLimits;
 import java.util.HashSet;
 import java.util.List;
@@ -15,8 +16,36 @@ public record CreateLetterGenerationInput(
         Boolean externalTransmissionConfirmed,
         String policyVersion,
         UUID retryOf,
-        Boolean possibleDuplicateCostAcknowledged
+        Boolean possibleDuplicateCostAcknowledged,
+        String expectedProviderName,
+        String expectedModelName
 ) {
+    public CreateLetterGenerationInput(
+            UUID requestId,
+            Long applicationRevision,
+            Long preparationRevision,
+            List<LetterGenerationInputRef> inputs,
+            Boolean incompleteSourceAcknowledged,
+            Boolean externalTransmissionConfirmed,
+            String policyVersion,
+            UUID retryOf,
+            Boolean possibleDuplicateCostAcknowledged
+    ) {
+        this(
+                requestId,
+                applicationRevision,
+                preparationRevision,
+                inputs,
+                incompleteSourceAcknowledged,
+                externalTransmissionConfirmed,
+                policyVersion,
+                retryOf,
+                possibleDuplicateCostAcknowledged,
+                null,
+                null
+        );
+    }
+
     public CreateLetterGenerationInput {
         if (requestId == null
                 || applicationRevision == null
@@ -49,6 +78,23 @@ public record CreateLetterGenerationInput(
                     || !kinds.add(input.kind())) {
                 throw new LetterGenerationFailure.Invalid();
             }
+        }
+        if (!LetterGenerationExpectedTarget.validOrAbsent(expectedProviderName, expectedModelName)) {
+            throw new LetterGenerationFailure.Invalid();
+        }
+    }
+
+    public boolean hasExpectedTarget() {
+        return LetterGenerationExpectedTarget.pairedPresent(expectedProviderName, expectedModelName);
+    }
+
+    public void requireReplayTarget(StoredLetterGeneration stored) {
+        if (!hasExpectedTarget()) {
+            return;
+        }
+        if (!expectedProviderName.equals(stored.providerName())
+                || !expectedModelName.equals(stored.modelName())) {
+            throw new LetterGenerationFailure.RequestConflict();
         }
     }
 }

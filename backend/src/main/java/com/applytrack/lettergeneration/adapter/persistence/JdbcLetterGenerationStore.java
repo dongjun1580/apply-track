@@ -137,6 +137,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                 if (!fingerprint.equals(replay.get().creationFingerprint())) {
                     throw new LetterGenerationFailure.RequestConflict();
                 }
+                input.requireReplayTarget(replay.get());
                 return new InsertedGeneration(replay.get(), false);
             }
             if (hasActiveApplication(applicationId)) {
@@ -289,6 +290,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
             if (!fingerprint.equals(existing.get().creationFingerprint())) {
                 throw new LetterGenerationFailure.RequestConflict();
             }
+            input.requireReplayTarget(existing.get());
             return new InsertedGeneration(existing.get(), false);
         }
         requirePreparing(application);

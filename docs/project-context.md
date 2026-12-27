@@ -4,9 +4,18 @@
 
 ## 2026-12-27 최신 상태 — 여기서 재개
 
-### 현재: 공고 본문 붙여넣기 완료 (F06)
+### 현재: 생성 전송 대상 동의 결합 완료 (F08)
 
-- 현재 `feature/pasted-posting-import`, base=`feature/ai-letter-generation`, [초안 PR #22](https://github.com/dongjun1580/apply-track/pull/22). 사용자가 사람인 API 신청 후 승인을 대기 중이라고 확인했다. 발급 중단으로 단정하지 않으며 기존 사람인 조회 어댑터는 유지한다.
+- 현재 `feature/generation-consent-binding`, base=`feature/pasted-posting-import`, [초안 PR #23](https://github.com/dongjun1580/apply-track/pull/23). [전송 대상 계약](generation-consent-binding-contract.md)·[검증](generation-consent-binding-validation.md)이 기준이다. 실제 AI 제공자/SDK/외부 호출/비용은 없다.
+- 새 생성·실패 재요청은 화면 capability에서 확인한 `expectedProviderName`/`expectedModelName`을 보내며 현재 이름과 다르면409 `GENERATION_POLICY_CHANGED`/행 없음으로 거절한다. 이전 body는 저장 결과 재조회용으로 허용하며 대상이 제공되면 저장된 이름과도 비교한다. 기존 지문·V16·과거 행·가져오기를 유지한다. 명시적 null/다른 JSON 타입은 웹 어댑터 JsonNode로 누락과 구분하고 내부에는 문자열만 전달한다.
+- 두 화면은 409 뒤 고정 요청·동의와 capability를 초기화하고, 문서 선택은 보존한다. 명시적 대상 재조회 뒤 다시 확인받는다. 전체 재조회와 대상 재조회가 경합해도 오래된 응답은 무시한다. 응답 유실은 이전 body/키를 새 대상에 맞춰 바꾸지 않고 그대로 재시도한다.
+- 검증: 전체 백엔드338건(실패/오류/스킵0)/bootJar, 프론트218건(실패/취소/스킵0)/lint/typecheck/build 통과. 관련 서버30건은 전체에 포함. 실제 Chrome에서 합성 API 동의 흐름20조건·기존 붙여넣기11조건, 미인증HTTP78조건/readiness/health/홈HTML 통과. 모델 품질·실로그인·실제 지원 저장 클릭 검증이 아니다.
+- 종료 시 V16·업무21테이블0행, 전용 Chrome/프로필 정리·backend/frontend/db 중단을 확인했다. 볼륨/worktree 보존, main 병합·배포 없음. 보조 담당이 사용량 한도로 종료됐지만 Cursor가 완료한 파일을 루트에서 검토/통합했고, 남은 브라우저 검사는 별도 Cursor CLI 결과를 검토·실행했다. 실행 중 CLI/검사는 없다.
+- 다음 결정 자료는 [실제 AI 도입안](ai-provider-proposal.md)이다. OpenAI Responses + GPT-5.4 mini 스냅샷·앱 월예산$5/호출예약$0.10·출력8000토큰을 **제안**했으며 승인/구현/키 설정/실제 호출은 하지 않았다. API는 ChatGPT와 별도 청구이며 이력서·자소서 텍스트가 외부로 전송되므로 제공자/보관 정책/예산 결정을 먼저 받는다. 계정별 접근·비용/토큰 사전 예약·데이터 정책 버전·키 없는 비활성 상태를 구현한 뒤 합성 호출부터 검증해야 한다. 실제 원문은 채팅/저장소에 키와 함께 넣지 않는다.
+
+### 직전: 공고 본문 붙여넣기 완료 (F06)
+
+- 직전 통합은 `feature/pasted-posting-import`, base=`feature/ai-letter-generation`, [초안 PR #22](https://github.com/dongjun1580/apply-track/pull/22). 사용자가 사람인 API 신청 후 승인을 대기 중이라고 확인했다. 발급 중단으로 단정하지 않으며 기존 사람인 조회 어댑터는 유지한다.
 - `/applications/new`에 API 없는 본문 입력→로컬 후보 미리보기→원문 확인·필드 선택→반영을 추가했다. 본문 전체를 상세 업무 후보로 보존하고 명확한 회사/제목/자격/마감 라벨만 분리한다. 중복·애매한 값은 비워두고 시간 포함 마감은 날짜로 잘라내지 않는다.20000 UTF-16자 초과는 오류, 기존 값을 바꾸면 확인을 받는다. 본문 편집은 이전 미리보기와 API 요청 세대를 무효화한다.
 - 현재 화면 메모리에서만 파싱하며 localStorage·외부 AI/API·새 서버·DB·패키지는 없다. 사용자가 반영한 필드를 기존 로그인·준비 중 저장 흐름으로 저장한다. 원문 확인 전에는 편집란을 바꾸지 않고, 빈 후보/선택 안 한 항목/UNKNOWN 마감은 기존 값을 보존한다.
 - 검증: 프론트 전체214건(실패/취소/스킵0)/lint/typecheck/build, 실제 Chrome11조건, 관련HTTP64조건/readiness/health/홈HTML 통과. 파서·선택 반영21건은 전체에 포함. 브라우저는 격리 프로필로 확인/취소·20001자·HTML 비실행·비로그인 저장 차단·사람인 조회0회를 확인했다. 초기 자동 검사의 화면 준비 전 입력 문제를 로그인 상태 효과 완료 대기로 보완했다. [계약](pasted-posting-contract.md)·[검증](pasted-posting-validation.md) 참조.

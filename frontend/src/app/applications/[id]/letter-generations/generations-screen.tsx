@@ -10,16 +10,16 @@ import { extractionDetailHref, extractionListHref } from "@/lib/document-extract
 import { isExtractionPage, type ExtractionView } from "@/lib/document-extraction-response";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
-  canStartLetterGeneration, generationBlockedReason, generationInputsFromSelection,
-  isConfirmedLetterGenerationCreateFailure, nextLetterGenerationCreateAttempt,
-  providerUnavailableBanner, reviewedExtractionsForVersion, selectedGenerationSources,
-  shouldApplyLetterGenerationFetch, type LetterGenerationCreateAttempt,
+  buildLetterGenerationCreateRequest, canStartLetterGeneration, currentGenerationConsentTarget,
+  generationBlockedReason, generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
+  isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt, providerUnavailableBanner,
+  reviewedExtractionsForVersion, selectedGenerationSources, shouldApplyLetterGenerationFetch,
+  type LetterGenerationCreateAttempt,
 } from "@/lib/letter-generation-draft";
 import {
   apiLetterGenerationCapabilityPath, apiLetterGenerationCreatePath, apiLetterGenerationListPath,
   letterGenerationJobHref, letterGenerationListHref, LETTER_GENERATION_LIST_DEFAULTS,
 } from "@/lib/letter-generation-query";
-import { letterGenerationCreatePayload } from "@/lib/letter-generation-request";
 import {
   isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus, isLetterGenerationSummaryPage,
   isLetterGenerationView, letterGenerationStatusLabel, type LetterGenerationCapability,
@@ -55,6 +55,9 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
   }
   if (status === 409 && problem?.code === "GENERATION_IN_PROGRESS") {
     return "이 지원의 생성 작업이 이미 진행 중입니다.";
+  }
+  if (status === 409 && problem?.code === "GENERATION_POLICY_CHANGED") {
+    return "전송 대상이 바뀌어 생성하지 못했습니다. 현재 제공자와 모델을 다시 확인한 뒤 다시 동의해 주세요.";
   }
   if (status === 429) return "진행 중인 생성 작업이 있어 새 요청을 받지 못했습니다.";
   if (status === 503) return "생성 제공자가 아직 준비되지 않았습니다. 기존 작업은 그대로 볼 수 있습니다.";
@@ -128,10 +131,14 @@ export default function LetterGenerationsScreen({
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
   const [createRetry, setCreateRetry] = useState(false);
+  const [capabilityRefreshRequired, setCapabilityRefreshRequired] = useState(false);
+  const [capabilityRefreshing, setCapabilityRefreshing] = useState(false);
   const createAttempt = useRef<LetterGenerationCreateAttempt | null>(null);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const loadGeneration = useRef(0);
+  const capabilityGeneration = useRef(0);
+  const capabilityController = useRef<AbortController | null>(null);
   const loadedApplicationId = useRef(applicationId);
 
   const signedIn = login?.kind === "signed-in";
@@ -145,6 +152,8 @@ export default function LetterGenerationsScreen({
     application, preparation, sources, capability, resumeExtraction, coverLetterExtraction,
     unresolvedCreate: createRetry,
   });
+  const consentTarget = currentGenerationConsentTarget(capability);
+  const formReady = Boolean(application && preparation && sources && (capability || capabilityRefreshRequired));
 
   useEffect(() => {
     const abort = new AbortController();
@@ -177,7 +186,11 @@ export default function LetterGenerationsScreen({
       setCoverLetterExtractionId("");
       setIncompleteAck(false);
       setTransmissionAck(false);
+      setCapabilityRefreshRequired(false);
     }
+    const capabilityEpoch = ++capabilityGeneration.current;
+    capabilityController.current?.abort();
+    setCapabilityRefreshing(false);
     setApplication(null); setPreparation(null); setSources(null); setCapability(null);
     setResumeExtractions([]); setCoverLetterExtractions([]); setItems([]);
     setLoadFailed(false); setTotalPages(0); setLoadMessage("불러오는 중입니다.");
@@ -245,7 +258,14 @@ export default function LetterGenerationsScreen({
         setApplication(applicationData);
         setPreparation(preparationData);
         setSources(sourcesData);
-        setCapability(capabilityData);
+        if (capabilityEpoch === capabilityGeneration.current) {
+          setCapability(capabilityData);
+          setCapabilityRefreshRequired(false);
+          if (!createAttempt.current) {
+            setIncompleteAck(false);
+            setTransmissionAck(false);
+          }
+        }
         setResumeExtractions(resumeItems);
         setCoverLetterExtractions(coverItems);
         if (!createAttempt.current) {
@@ -269,8 +289,52 @@ export default function LetterGenerationsScreen({
   useEffect(() => () => {
     generation.current += 1;
     loadGeneration.current += 1;
+    capabilityGeneration.current += 1;
     controller.current?.abort();
+    capabilityController.current?.abort();
   }, [applicationId]);
+
+  async function refreshCapability() {
+    if (capabilityRefreshing) return;
+    const current = ++capabilityGeneration.current;
+    capabilityController.current?.abort();
+    const abort = new AbortController();
+    capabilityController.current = abort;
+    setCapabilityRefreshing(true);
+    try {
+      const response = await fetch(apiLetterGenerationCapabilityPath(applicationId), {
+        signal: abort.signal, cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "로그인 후 생성 가능 여부를 확인할 수 있습니다."
+          : response.status === 404 ? "지원 정보를 찾지 못했습니다."
+          : "생성 가능 여부를 불러오지 못했습니다.");
+      }
+      const data: unknown = await response.json();
+      if (!shouldApplyLetterGenerationFetch({
+        generation: current, currentGeneration: capabilityGeneration.current, aborted: abort.signal.aborted,
+      })) return;
+      if (!isLetterGenerationCapability(data)) throw new Error("생성 가능 여부 응답을 확인하지 못했습니다.");
+      setCapability(data);
+      setCapabilityRefreshRequired(false);
+      if (!createAttempt.current) {
+        setIncompleteAck(false);
+        setTransmissionAck(false);
+      }
+      setFailed(false);
+      setMessage("현재 전송 대상을 다시 확인했습니다. 제공자와 모델을 확인한 뒤 다시 동의해 주세요.");
+    } catch (error) {
+      if (!shouldApplyLetterGenerationFetch({
+        generation: current, currentGeneration: capabilityGeneration.current, aborted: abort.signal.aborted,
+      })) return;
+      setCapability(null);
+      setCapabilityRefreshRequired(true);
+      setFailed(true);
+      setMessage(koreanError(error, "현재 전송 대상을 다시 확인하지 못했습니다. 선택한 내용은 유지됩니다."));
+    } finally {
+      if (current === capabilityGeneration.current) setCapabilityRefreshing(false);
+    }
+  }
 
   async function createGeneration() {
     if (busy) return;
@@ -280,7 +344,7 @@ export default function LetterGenerationsScreen({
     }
     if (!createAttempt.current) {
       if (!application || !preparation || !capability?.available || !capability.policyVersion
-        || !resumeExtraction || !coverLetterExtraction) {
+        || !resumeExtraction || !coverLetterExtraction || capabilityRefreshRequired) {
         setFailed(true); setMessage(blocked ?? "수정안을 만들 수 없습니다.");
         return;
       }
@@ -289,14 +353,12 @@ export default function LetterGenerationsScreen({
         return;
       }
       const inputs = generationInputsFromSelection(resumeExtraction, coverLetterExtraction);
-      const payload = inputs ? letterGenerationCreatePayload({
+      const payload = inputs ? buildLetterGenerationCreateRequest({
         requestId: crypto.randomUUID(),
         applicationRevision: application.revision,
         preparationRevision: preparation.revision,
         inputs,
-        incompleteSourceAcknowledged: true,
-        externalTransmissionConfirmed: true,
-        policyVersion: capability.policyVersion,
+        capability,
         retryOf: null,
         possibleDuplicateCostAcknowledged: false,
       }) : null;
@@ -333,6 +395,15 @@ export default function LetterGenerationsScreen({
         createAttempt.current = null;
         setCreateRetry(false);
       }
+      if (isLetterGenerationPolicyChanged(response.status, problemOf(data)?.code)) {
+        capabilityGeneration.current += 1;
+        capabilityController.current?.abort();
+        setCapabilityRefreshing(false);
+        setIncompleteAck(false);
+        setTransmissionAck(false);
+        setCapability(null);
+        setCapabilityRefreshRequired(true);
+      }
       if (!response.ok) throw new Error(mutationMessage(response.status, data, "수정안 생성 작업을 만들지 못했습니다."));
       if (!isLetterGenerationCreateSuccessStatus(response.status) || !isLetterGenerationView(data, { applicationId })) {
         throw new Error("생성 작업 응답을 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
@@ -365,11 +436,18 @@ export default function LetterGenerationsScreen({
     <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
     {loadFailed && <button type="button" onClick={() => setReload(value => value + 1)}>생성 화면 다시 불러오기</button>}
 
-    {application && preparation && sources && capability && <>
+    {formReady && application && preparation && sources && <>
       <p>{application.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"} · 지원 저장 번호 {application.revision} · 준비 저장 번호 {preparation.revision}</p>
       <section className="status-card" aria-labelledby="capability-heading">
         <h2 id="capability-heading">생성 가능 여부</h2>
-        {capability.available ? <>
+        {capabilityRefreshRequired && !capability ? <>
+          <p role="alert">전송 대상이 바뀌었습니다. 현재 제공자와 모델을 다시 확인하기 전에는 새 요청을 보낼 수 없습니다.</p>
+          <p>
+            <button type="button" disabled={capabilityRefreshing} onClick={() => { void refreshCapability(); }}>
+              {capabilityRefreshing ? "확인 중" : "현재 전송 대상 다시 확인"}
+            </button>
+          </p>
+        </> : capability?.available ? <>
           <p>제공자 {capability.providerName} · 모델 {capability.modelName}</p>
           <p>정책 버전 {capability.policyVersion}</p>
         </> : <p className="note">{providerUnavailableBanner(capability)}</p>}
@@ -434,24 +512,26 @@ export default function LetterGenerationsScreen({
       <section className="status-card" aria-labelledby="consent-heading">
         <h2 id="consent-heading">전송 전 확인</h2>
         <p className="note">읽기 성공은 내용이 완전하다는 뜻이 아닙니다. 아래 두 확인은 서로 별개입니다.</p>
+        {consentTarget ? <p>현재 전송 대상: 제공자 {consentTarget.expectedProviderName} · 모델 {consentTarget.expectedModelName}</p>
+          : <p className="note">현재 전송 대상의 제공자와 모델을 확인한 뒤에만 동의할 수 있습니다.</p>}
         <p>
           <label htmlFor="incomplete-source-ack">
-            <input id="incomplete-source-ack" type="checkbox" checked={incompleteAck} disabled={busy || createRetry}
+            <input id="incomplete-source-ack" type="checkbox" checked={incompleteAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
               onChange={event => { setIncompleteAck(event.target.checked); setFailed(false); setMessage(""); }} />
             {" "}문서 배치·그림 글자가 빠질 수 있음을 확인했습니다.
           </label>
         </p>
         <p>
           <label htmlFor="external-transmission-ack">
-            <input id="external-transmission-ack" type="checkbox" checked={transmissionAck} disabled={busy || createRetry}
+            <input id="external-transmission-ack" type="checkbox" checked={transmissionAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
               onChange={event => { setTransmissionAck(event.target.checked); setFailed(false); setMessage(""); }} />
-            {" "}위에 표시한 파일명·버전·회사·모집명과 검토된 본문·확인 문항을 외부로 보내는 데 동의합니다.
+            {" "}위에 표시한 제공자·모델·파일명·버전·회사·모집명과 검토된 본문·확인 문항을 외부로 보내는 데 동의합니다.
           </label>
         </p>
         {blocked && !createRetry && <p className="note">{blocked}</p>}
         {createRetry && <p className="note">이전 생성 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
         <p>
-          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || capability.available === false))}
+          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || !capability?.available || capabilityRefreshRequired))}
             onClick={() => { void createGeneration(); }}>
             {busy ? "요청 중" : createRetry ? "같은 요청으로 다시 만들기" : "수정안 생성 요청"}
           </button>

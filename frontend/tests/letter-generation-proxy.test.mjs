@@ -119,6 +119,11 @@ const createBody = JSON.stringify({
   retryOf: null,
   possibleDuplicateCostAcknowledged: false,
 });
+const namedCreateBody = JSON.stringify({
+  ...JSON.parse(createBody),
+  expectedProviderName: "stub",
+  expectedModelName: "stub-model",
+});
 
 test("proxies generation capability, list summaries, create, job, and import with CSRF", async () => {
   await withUpstream(async (url, options) => {
@@ -144,6 +149,10 @@ test("proxies generation capability, list summaries, create, job, and import wit
     )).status, 200);
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", createBody),
+      `/api/applications/${applicationId}/letter-generations`,
+    )).status, 202);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", namedCreateBody),
       `/api/applications/${applicationId}/letter-generations`,
     )).status, 202);
     assert.equal((await proxyBackend(
@@ -176,6 +185,18 @@ test("rejects invalid generation methods, queries, bodies, 204, list bodies, and
     }
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", "{}"),
+      `/api/applications/${applicationId}/letter-generations`,
+    )).status, 400);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", JSON.stringify({
+        ...JSON.parse(createBody), expectedProviderName: "stub",
+      })),
+      `/api/applications/${applicationId}/letter-generations`,
+    )).status, 400);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", JSON.stringify({
+        ...JSON.parse(namedCreateBody), expectedModelName: null,
+      })),
       `/api/applications/${applicationId}/letter-generations`,
     )).status, 400);
     assert.equal((await proxyBackend(

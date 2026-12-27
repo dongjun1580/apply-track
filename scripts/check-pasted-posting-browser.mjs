@@ -6,8 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const LOCAL_DIR = path.join(ROOT, ".local");
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const LOCAL_DIR = path.join(ROOT, ".local");
 const PROFILE_PREFIX = "pasted-posting-browser-";
 const DEFAULT_URL = "http://localhost:3000/applications/new";
 const MAX_PASTED_POSTING_LENGTH = 20000;
@@ -68,7 +68,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function assertLocalhostUrl(rawUrl) {
+export function assertLocalhostUrl(rawUrl) {
   let parsed;
   try {
     parsed = new URL(rawUrl);
@@ -115,18 +115,18 @@ function candidateBrowsers(explicit) {
   ];
 }
 
-function resolveBrowser(explicit) {
+export function resolveBrowser(explicit) {
   for (const candidate of candidateBrowsers(explicit)) {
     if (candidate && fs.existsSync(candidate)) return candidate;
   }
   throw new Error(explicit ? `Browser not found: ${explicit}` : "Existing Chrome executable was not found");
 }
 
-function sleep(ms) {
+export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitFor(predicate, timeoutMs, label) {
+export async function waitFor(predicate, timeoutMs, label) {
   const started = Date.now();
   let lastError;
   while (Date.now() - started < timeoutMs) {
@@ -152,14 +152,24 @@ function fail(name, detail) {
   console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`);
 }
 
-function isOwnedProfile(profileDir) {
+export function isOwnedProfile(profileDir, prefix = PROFILE_PREFIX) {
   const resolved = path.resolve(profileDir);
   const localResolved = path.resolve(LOCAL_DIR);
-  return resolved.startsWith(localResolved + path.sep) && path.basename(resolved).startsWith(PROFILE_PREFIX);
+  return resolved.startsWith(localResolved + path.sep) && path.basename(resolved).startsWith(prefix);
 }
 
-async function removeOwnedProfile(profileDir) {
-  if (!profileDir || !isOwnedProfile(profileDir)) return;
+export function createOwnedProfile(prefix = PROFILE_PREFIX) {
+  fs.mkdirSync(LOCAL_DIR, { recursive: true });
+  const profileDir = path.join(LOCAL_DIR, `${prefix}${process.pid}-${randomUUID()}`);
+  if (!isOwnedProfile(profileDir, prefix)) {
+    throw new Error("Refusing to create a browser profile outside the repo .local directory");
+  }
+  fs.mkdirSync(profileDir, { recursive: false });
+  return profileDir;
+}
+
+export async function removeOwnedProfile(profileDir, prefix = PROFILE_PREFIX) {
+  if (!profileDir || !isOwnedProfile(profileDir, prefix)) return;
   for (let attempt = 0; attempt < 25; attempt += 1) {
     try {
       fs.rmSync(profileDir, { recursive: true, force: true });
@@ -171,7 +181,7 @@ async function removeOwnedProfile(profileDir) {
   }
 }
 
-class CdpClient {
+export class CdpClient {
   constructor(socket) {
     this.socket = socket;
     this.nextId = 1;
@@ -215,7 +225,7 @@ class CdpClient {
   }
 }
 
-async function connectWebSocket(url) {
+export async function connectWebSocket(url) {
   const socket = new WebSocket(url);
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`CDP socket timeout: ${url}`)), 10000);
@@ -249,7 +259,7 @@ async function fetchJson(url) {
   return response.json();
 }
 
-async function discoverPageSocket(port) {
+export async function discoverPageSocket(port) {
   return waitFor(async () => {
     let lastError;
     for (const host of debugHosts()) {
@@ -271,7 +281,7 @@ async function discoverPageSocket(port) {
   }, 15000, "Chrome page target");
 }
 
-async function readDevToolsActivePort(profileDir) {
+export async function readDevToolsActivePort(profileDir) {
   const filePath = path.join(profileDir, "DevToolsActivePort");
   const text = await waitFor(() => {
     if (!fs.existsSync(filePath)) return null;
@@ -286,7 +296,7 @@ async function readDevToolsActivePort(profileDir) {
   return port;
 }
 
-function launchChrome(browserPath, profileDir) {
+export function launchChrome(browserPath, profileDir) {
   const windowsChrome = isWindowsChrome(browserPath);
   const userDataDir = windowsChrome && process.platform !== "win32" ? toWindowsPath(profileDir) : profileDir;
   const args = [
@@ -314,7 +324,7 @@ function launchChrome(browserPath, profileDir) {
   });
 }
 
-async function stopChrome(child, cdp) {
+export async function stopChrome(child, cdp) {
   if (cdp) {
     try {
       await Promise.race([cdp.send("Browser.close"), sleep(2000)]);
@@ -346,7 +356,7 @@ async function stopChrome(child, cdp) {
   }
 }
 
-async function evaluate(cdp, expression) {
+export async function evaluate(cdp, expression) {
   const result = await cdp.send("Runtime.evaluate", {
     expression,
     returnByValue: true,
@@ -359,7 +369,7 @@ async function evaluate(cdp, expression) {
   return result.result?.value;
 }
 
-async function waitForSelector(cdp, selector, timeoutMs = 15000) {
+export async function waitForSelector(cdp, selector, timeoutMs = 15000) {
   await waitFor(
     () => evaluate(cdp, `Boolean(document.querySelector(${JSON.stringify(selector)}))`),
     timeoutMs,
@@ -367,7 +377,7 @@ async function waitForSelector(cdp, selector, timeoutMs = 15000) {
   );
 }
 
-async function clickId(cdp, id) {
+export async function clickId(cdp, id) {
   const clicked = await evaluate(
     cdp,
     `(() => {
@@ -607,9 +617,7 @@ async function main() {
 
   const pageUrl = assertLocalhostUrl(options.url);
   const browserPath = resolveBrowser(options.browser);
-  fs.mkdirSync(LOCAL_DIR, { recursive: true });
-  const profileDir = path.join(LOCAL_DIR, `${PROFILE_PREFIX}${process.pid}-${randomUUID()}`);
-  fs.mkdirSync(profileDir, { recursive: false });
+  const profileDir = createOwnedProfile(PROFILE_PREFIX);
 
   let child;
   let cdp;
@@ -633,10 +641,22 @@ async function main() {
   if (counters.fail > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  counters.fail += 1;
-  console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
-  console.log(`PASS ${counters.pass}`);
-  console.log(`FAIL ${counters.fail}`);
-  process.exitCode = 1;
-});
+function isDirectRun() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectRun()) {
+  main().catch((error) => {
+    counters.fail += 1;
+    console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
+    console.log(`PASS ${counters.pass}`);
+    console.log(`FAIL ${counters.fail}`);
+    process.exitCode = 1;
+  });
+}

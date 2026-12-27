@@ -59,6 +59,18 @@ def main():
     expect(base, 403, 'POST', payload, {'Origin': args.origin, 'Content-Type': 'application/json'})
     expect(base, 403, 'POST', payload, {**trusted, 'Origin': 'https://foreign.example'})
     expect(base, 401, 'POST', payload, trusted)
+    bound = {**request, 'expectedProviderName': 'test-provider', 'expectedModelName': 'test-model'}
+    expect(base, 401, 'POST', json.dumps(bound).encode('utf-8'), trusted)
+    for invalid_target in [
+        {**request, 'expectedProviderName': 'test-provider'},
+        {**request, 'expectedModelName': 'test-model'},
+        {**bound, 'expectedProviderName': None},
+        {**bound, 'expectedProviderName': ' test-provider'},
+        {**bound, 'expectedModelName': 'model\nname'},
+        {**bound, 'expectedModelName': 'x' * 65},
+        {**bound, 'expectedModelName': 123},
+    ]:
+        expect(base, 400, 'POST', json.dumps(invalid_target).encode('utf-8'), trusted)
     expect(base + '?unknown=1', 400, 'POST', payload, trusted)
     expect(base, 400, 'POST', b'{"requestId":"bad"}', trusted)
     expect(base, 413, 'POST', b'x' * 1048577, trusted)
