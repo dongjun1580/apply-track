@@ -6,6 +6,9 @@
 
 ### 현재: 검토 전송문·무료 Gemini 구현 (F08)
 
+- 2026-12-28 키 사용 지시: 사용자가 대화에 제공한 기존 키를 그대로 쓰라고 명시했다. 이전의 재발급 권고로 작업을 막지 않고 숨김 입력으로 읽기 전용 GetModel 조회를 수행해 HTTP200/선택 모델 조회 성공을 확인했다. 비교 검사에서 키 없음403/가짜 키400이므로 제공 키 인증이 확인됐다. 키 원문 없이 결과만 기록하고 ignored 로컬 `.env`의 GEMINI_API_KEY에 설정했다. 코드·커밋·프로젝트 로그·Cursor에 비밀값을 넣지 않았다.
+- 글 생성이나 개인 문서 전송은 아직 없다. 무료 프로젝트 여부는 키 인증으로 알 수 없어서 사용자에게 Free/결제 미연결 여부를 질문했다. 응답 전까지 Gemini 활성·무료확인 플래그는 false로 유지하며 유료 추론을 시작하지 않는다. Gemini API 단독 검증에는 Google 로그인 설정이 필요 없고, 실제 앱 로그인/문서 업로드의 전체 검증에만 별도로 필요하다. 이 최신 지시/결과가 아래 미설정·키 미사용 기록보다 우선한다.
+
 - 2026-12-28 실제 연결 준비 점검: Gemini 키/활성/무료 프로젝트 확인과 Google ID/시크릿이 로컬 `.env`·실행 환경 모두 미설정임을 값 없이 확인했다. 로컬 `.env`에 누락된 Gemini3항목·Google3항목을 추가했다(키/ID/시크릿은 빈칸, Gemini 두 플래그는 false, 로그인 리디렉션은 기존 합의 localhost8080). 기존 값은 변경하지 않았고 `.env`는 git ignored로 커밋하지 않는다. 새 비밀값을 사용자가 로컬에 입력하기 전에는 실제 로그인/모델 호출을 진행할 수 없다. 컨테이너는 중단 상태이며 기능 코드 변경·불필요한 테스트 재실행은 하지 않았다.
 
 - 현재 `feature/gemini-reviewed-transmission`, base=`feature/openai-letter-generation`, [초안 PR #25](https://github.com/dongjun1580/apply-track/pull/25). 사용자가 원본 보존→개인정보·기밀 제거→사용자 확인→무료 Gemini 수정 흐름을 승인했다. [계약](gemini-reviewed-transmission-contract.md)·[검증 기록](gemini-reviewed-transmission-validation.md)·[실제 연결 순서](gemini-live-verification.md)를 따른다. 아래 OpenAI/Groq 설명은 이전 기록이며 유료 자동 전환은 없다.

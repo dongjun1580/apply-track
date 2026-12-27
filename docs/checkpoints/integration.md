@@ -1,6 +1,6 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T16:05:27Z
+- Updated (UTC): 2026-12-27T16:31:08Z
 - Work item: F08
 - Branch/worktree: feature/gemini-reviewed-transmission / H:/apply-track
 - Draft PR: https://github.com/dongjun1580/apply-track/pull/25 (base feature/openai-letter-generation)
@@ -18,6 +18,8 @@
 없음. backend/frontend/db 중단, 활성 프로젝트 컨테이너와 전용 Chrome/프로필 없음. 볼륨/worktree 보존. main 병합·배포 없음. 담당 Cursor 프로세스 없음.
 
 ## Next action / blockers
+
+최신 명시 지시로 기존 제공 키 사용을 허용받았다. 숨김 입력으로 GetModel 인증 조회200/선택 모델 확인, 키 없음403/가짜 키400 비교 확인. 원문 없이 결과만 기록하고 ignored `.env`의 GEMINI_API_KEY에 저장했다. Gemini 활성/무료확인=false 유지. 생성 요청/개인 문서 전송 없음, 컨테이너 기동 없음. 키의 유효성과 무료 계정 여부는 별개라 Free/결제 미연결 여부를 사용자에게 질문했으며 응답 전 생성은 보류한다. API 단독 검증에는 Google 로그인 값이 필요 없다. 이전 미사용/미설정 문구보다 이 기록이 우선한다.
 
 2026-12-28 후속: 실제 연결 설정을 점검했으나 Gemini 키/활성/무료확인 및 Google ID/시크릿 모두 로컬 파일·프로세스에 없다. 로컬 `.env`에 누락6항목만 추가해 입력 칸을 준비했다. 기존 비밀값 변경 없음, 새 비밀값/대화 노출 키 저장 없음, `.env` ignored 확인. 사용자가 재발급 Gemini 키·Google OAuth 값과 무료 프로젝트 확인을 로컬에 설정해야 다음 실제 호출이 가능하다. 기능 코드 변경/테스트 재실행/컨테이너 기동 없음.
 
