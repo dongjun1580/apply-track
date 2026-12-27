@@ -1,6 +1,6 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T07:35:07Z
+- Updated (UTC): 2026-12-27T12:14:00Z
 - Work item: F08
 - Branch: feature/openai-letter-generation
 - Worktree: H:/apply-track
@@ -17,8 +17,8 @@ OpenAI GPT-5.4 mini·앱 월$5 제안 승인 후 예산/core·HTTP·화면의 Cu
 
 ## Running commands / sessions
 
-없음. backend/frontend/db 중단, docker compose ps 활성 컨테이너 없음. 전용 Chrome 프로세스·프로필 없음. 볼륨/worktree 보존. main 병합·배포 없음.
+후속 전체 백엔드 test/bootJar 실행 중: session74221, .local/openai-final-regression.log. DB만 기동했다. 최종368개 결과는 아직 미확정이다. Cursor 담당은 별도 worktree에서 비민감 실제 검증 자료/절차 문서 초안을 작성 중이다.
 
 ## Blockers and next action
 
-실제키는 로컬 비공개 .env에서만 설정한다. 개발 문서에 따라 명시적으로 활성화한 뒤 비민감 합성1건의 실제 접근·품질·요금 확인이 다음이다. Google/사람인 실제 연결은 별도이며 사람인 승인 대기다. 인수인계/검증 기록 갱신분을 검토 후 commit/push하고 PR 본문을 최종 결과로 갱신한다.
+후속 진행 요청 후 확인한 OpenAI 키/활성 플래그와 Google 클라이언트ID/시크릿은 미설정이다(설정 여부 boolean만 확인). 실제 호출은 불가하며 사용자에게 로컬 설정 완료 여부를 요청했다. 키는 채팅·Cursor·커밋에 전달하지 않는다. 키 없이 가능한 전체 회귀와 합성 자료/실제 검증 절차를 마무리한 뒤 결과를 갱신하고 컨테이너를 중단한다. 사람인 승인 대기, main 병합·배포 없음.
