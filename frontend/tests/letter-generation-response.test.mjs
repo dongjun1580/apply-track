@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  formatUsdFromMicros, isLetterGenerationCapability, isLetterGenerationSummary, isLetterGenerationSummaryPage,
-  isLetterGenerationView, isUtcMonthStart, letterGenerationBudgetPeriodLabel, letterGenerationFailureLabel,
-  remainingBudgetMicros,
+  formatUsdFromMicros, generationRequiresReviewedText, isLetterGenerationCapability, isLetterGenerationSummary,
+  isLetterGenerationSummaryPage, isLetterGenerationView, isUtcMonthStart, letterGenerationBudgetPeriodLabel,
+  letterGenerationFailureLabel, remainingBudgetMicros,
 } from "../src/lib/letter-generation-response.ts";
 
 const applicationId = "12345678-1234-1234-1234-123456789012";
@@ -119,6 +119,34 @@ const unavailablePolicyCapability = {
   policy,
   budget,
 };
+const transmissionPolicy = {
+  version: "gemini-free-v1",
+  providerName: "Google Gemini",
+  modelName: "gemini-3.5-flash-lite",
+  requiresReviewedText: true,
+  maxChars: 60000,
+  dataPolicyUrl: "https://ai.google.dev/gemini-api/terms",
+  notice: "무료 서비스는 제품 개선과 사람 검토에 쓰일 수 있습니다.",
+  freeTierOnly: true,
+};
+const availableTransmissionCapability = {
+  available: true,
+  policyVersion: "gemini-free-v1",
+  providerName: "Google Gemini",
+  modelName: "gemini-3.5-flash-lite",
+  policy: null,
+  budget: null,
+  transmissionPolicy,
+};
+const unavailableTransmissionCapability = {
+  available: false,
+  policyVersion: null,
+  providerName: null,
+  modelName: null,
+  policy: null,
+  budget: null,
+  transmissionPolicy,
+};
 
 test("accepts unavailable capability with nullable names and available capability with required names", () => {
   assert.equal(isLetterGenerationCapability({
@@ -149,6 +177,45 @@ test("accepts six-field capability with paired nullable policy and budget", () =
     ...availablePolicyCapability,
     budget: { ...budget, spentMicros: 4900000, reservedMicros: 200000, remainingMicros: 0 },
   }), true);
+});
+
+test("accepts seven-field capability with nullable transmission policy and keeps legacy four and six fields", () => {
+  assert.equal(isLetterGenerationCapability({
+    available: false, policyVersion: null, providerName: null, modelName: null,
+  }), true);
+  assert.equal(isLetterGenerationCapability(availablePolicyCapability), true);
+  assert.equal(isLetterGenerationCapability(availableTransmissionCapability), true);
+  assert.equal(isLetterGenerationCapability(unavailableTransmissionCapability), true);
+  assert.equal(isLetterGenerationCapability({
+    ...availablePolicyCapability, transmissionPolicy: null,
+  }), true);
+  assert.equal(generationRequiresReviewedText(availableTransmissionCapability), true);
+  assert.equal(generationRequiresReviewedText(availablePolicyCapability), false);
+  assert.equal(generationRequiresReviewedText({
+    available: true, policyVersion: "policy-v1", providerName: "stub", modelName: "stub-model",
+  }), false);
+});
+
+test("rejects incomplete or inconsistent transmission policy capability shapes", () => {
+  assert.equal(isLetterGenerationCapability({
+    available: true, policyVersion: "gemini-free-v1", providerName: "Google Gemini",
+    modelName: "gemini-3.5-flash-lite", transmissionPolicy,
+  }), false);
+  assert.equal(isLetterGenerationCapability({
+    ...availableTransmissionCapability, transmissionPolicy: { ...transmissionPolicy, extra: true },
+  }), false);
+  assert.equal(isLetterGenerationCapability({
+    ...availableTransmissionCapability, transmissionPolicy: { ...transmissionPolicy, maxChars: 60001 },
+  }), false);
+  assert.equal(isLetterGenerationCapability({
+    ...availableTransmissionCapability, transmissionPolicy: { ...transmissionPolicy, dataPolicyUrl: "http://ai.google.dev/gemini-api/terms" },
+  }), false);
+  assert.equal(isLetterGenerationCapability({
+    ...availableTransmissionCapability, providerName: "Other",
+  }), false);
+  assert.equal(isLetterGenerationCapability({
+    ...availableTransmissionCapability, transmissionPolicy: { ...transmissionPolicy, requiresReviewedText: "yes" },
+  }), false);
 });
 
 test("rejects malformed policy, budget, dates, remaining, and name consistency", () => {
@@ -215,6 +282,7 @@ test("formats microUSD amounts, UTC month labels, and budget exceeded failures",
   assert.equal(formatUsdFromMicros(-1), null);
   assert.equal(letterGenerationBudgetPeriodLabel("2026-12-01"), "2026-12-01부터의 UTC 월");
   assert.equal(letterGenerationFailureLabel("BUDGET_EXCEEDED"), "앱이 계산한 월 예산을 넘어 생성을 중단했습니다.");
+  assert.equal(letterGenerationFailureLabel("QUOTA_EXCEEDED"), "무료 사용 한도를 넘어 생성을 중단했습니다. 유료로 자동 전환하지 않습니다.");
   assert.equal(isLetterGenerationView({
     ...queued,
     status: "FAILED",
@@ -229,7 +297,19 @@ test("formats microUSD amounts, UTC month labels, and budget exceeded failures",
 
 test("accepts canonical queued and succeeded jobs, summaries, and unknown failure codes", () => {
   assert.equal(isLetterGenerationView(queued, { applicationId, jobId }), true);
+  assert.equal(isLetterGenerationView({ ...queued, reviewedTransmissionText: null }, { applicationId, jobId }), true);
+  assert.equal(isLetterGenerationView({ ...queued, reviewedTransmissionText: "검토한 전송 글" }, { applicationId, jobId }), true);
+  assert.equal(isLetterGenerationView({ ...queued, reviewedTransmissionText: "a".repeat(60001) }, { applicationId, jobId }), false);
+  assert.equal(isLetterGenerationView({ ...queued, reviewedTransmissionText: "검토\u0000글" }, { applicationId, jobId }), false);
+  assert.equal(isLetterGenerationSummary({ ...summary, reviewedTransmissionText: "검토한 전송 글" }, { applicationId, jobId }), false);
   assert.equal(isLetterGenerationView(succeeded, { applicationId, jobId }), true);
+  assert.equal(isLetterGenerationView({
+    ...queued,
+    status: "FAILED",
+    startedAt: "2026-12-22T01:00:01Z",
+    completedAt: "2026-12-22T01:00:08Z",
+    failureCode: "QUOTA_EXCEEDED",
+  }, { applicationId, jobId }), true);
   assert.equal(isLetterGenerationView(unknown, { applicationId, jobId }), true);
   assert.equal(isLetterGenerationView({ ...unknown, failureCode: "TIMEOUT" }, { applicationId, jobId }), true);
   assert.equal(isLetterGenerationView({ ...unknown, failureCode: "WORKER_INTERRUPTED" }, { applicationId, jobId }), true);

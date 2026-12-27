@@ -4,9 +4,10 @@ import {
   buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration, canRetryLetterGenerationNow,
   canStartLetterGeneration, currentGenerationConsentTarget, generationBlockedReason, generationBudgetExhausted,
   generationBudgetExhaustedBanner, generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
-  isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt, nextLetterGenerationImportAttempt,
-  providerUnavailableBanner, reviewedExtractionsForVersion, selectedGenerationSources,
-  shouldApplyLetterGenerationFetch,
+  isLetterGenerationPolicyChanged, isLetterGenerationPrivacyReviewRequired, nextLetterGenerationCreateAttempt,
+  nextLetterGenerationImportAttempt, providerUnavailableBanner, reviewedExtractionsForVersion,
+  retryDuplicateAckLabel, selectedGenerationSources, shouldApplyLetterGenerationFetch,
+  storedReviewedTransmissionText,
 } from "../src/lib/letter-generation-draft.ts";
 
 const applicationId = "12345678-1234-1234-1234-123456789012";
@@ -74,6 +75,19 @@ const exhaustedCapability = { ...billedCapability, budget: exhaustedBudget };
 const missingKeyCapability = {
   available: false, policyVersion: null, providerName: null, modelName: null,
   policy: billingPolicy, budget: openBudget,
+};
+const transmissionPolicy = {
+  version: "gemini-free-v1", providerName: "Google Gemini", modelName: "gemini-3.5-flash-lite",
+  requiresReviewedText: true, maxChars: 60000, dataPolicyUrl: "https://ai.google.dev/gemini-api/terms",
+  notice: "무료 서비스는 제품 개선과 사람 검토에 쓰일 수 있습니다.", freeTierOnly: true,
+};
+const geminiCapability = {
+  available: true, policyVersion: "gemini-free-v1", providerName: "Google Gemini",
+  modelName: "gemini-3.5-flash-lite", policy: null, budget: null, transmissionPolicy,
+};
+const geminiUnavailable = {
+  available: false, policyVersion: null, providerName: null, modelName: null,
+  policy: null, budget: null, transmissionPolicy,
 };
 
 test("requires both sources, confirmed questions, reviewed extractions, and available capability", () => {
@@ -261,6 +275,62 @@ test("blocks only new requests when budget is exhausted and keeps frozen replay 
   assert.equal(replay.body, frozen.body);
   assert.equal(JSON.parse(replay.body).policyVersion, "openai-letter-v1");
   assert.equal("budget" in JSON.parse(replay.body), false);
+});
+
+test("requires reviewed transmission only when capability asks for it and never auto-fills missing stored text", () => {
+  const inputs = generationInputsFromSelection(resumeExtraction, coverExtraction);
+  const legacy = buildLetterGenerationCreateRequest({
+    requestId: "b2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  });
+  assert.equal("reviewedTransmission" in legacy, false);
+  assert.equal(buildLetterGenerationCreateRequest({
+    requestId: "b2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: geminiCapability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }), null);
+  const reviewed = buildLetterGenerationCreateRequest({
+    requestId: "b2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: geminiCapability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+    reviewedTransmissionText: "직접 확인한 전송 글",
+    privacyConfirmed: true,
+  });
+  assert.deepEqual(reviewed.reviewedTransmission, { text: "직접 확인한 전송 글", confirmed: true });
+  const frozen = nextLetterGenerationCreateAttempt(null, reviewed);
+  const replay = nextLetterGenerationCreateAttempt(frozen, buildLetterGenerationCreateRequest({
+    requestId: "c2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs,
+    capability: geminiCapability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+    reviewedTransmissionText: "다른 글",
+    privacyConfirmed: true,
+  }));
+  assert.equal(replay.body, frozen.body);
+  assert.equal(JSON.parse(replay.body).reviewedTransmission.text, "직접 확인한 전송 글");
+  assert.equal(storedReviewedTransmissionText({ reviewedTransmissionText: "저장된 글" }), "저장된 글");
+  assert.equal(storedReviewedTransmissionText({}), null);
+  assert.equal(storedReviewedTransmissionText({ reviewedTransmissionText: null }), null);
+  assert.equal(providerUnavailableBanner(geminiUnavailable)?.includes("무료 계정"), true);
+  assert.equal(retryDuplicateAckLabel(geminiCapability).includes("유료로 자동 전환하지 않습니다"), true);
+  assert.equal(isLetterGenerationPrivacyReviewRequired(400, "GENERATION_PRIVACY_REVIEW_REQUIRED"), true);
+  assert.equal(isConfirmedLetterGenerationCreateFailure(400, "GENERATION_PRIVACY_REVIEW_REQUIRED"), true);
 });
 
 test("classifies generation policy change as a confirmed no-job rejection", () => {

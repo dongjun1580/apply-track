@@ -41,6 +41,24 @@ const file = (id, name) => ({
   id, originalName: name, mediaType: "application/pdf", size: 2048, createdAt: "2026-12-21T01:00:00Z",
 });
 const capability = { available: false, policyVersion: null, providerName: null, modelName: null };
+const transmissionCapability = {
+  available: false,
+  policyVersion: null,
+  providerName: null,
+  modelName: null,
+  policy: null,
+  budget: null,
+  transmissionPolicy: {
+    version: "gemini-free-v1",
+    providerName: "Google Gemini",
+    modelName: "gemini-3.5-flash-lite",
+    requiresReviewedText: true,
+    maxChars: 60000,
+    dataPolicyUrl: "https://ai.google.dev/gemini-api/terms",
+    notice: "무료 서비스는 제품 개선과 사람 검토에 쓰일 수 있습니다.",
+    freeTierOnly: true,
+  },
+};
 const billedCapability = {
   available: false,
   policyVersion: null,
@@ -138,6 +156,10 @@ const namedCreateBody = JSON.stringify({
   expectedProviderName: "stub",
   expectedModelName: "stub-model",
 });
+const reviewedCreateBody = JSON.stringify({
+  ...JSON.parse(namedCreateBody),
+  reviewedTransmission: { text: "검토한 전송 글", confirmed: true },
+});
 
 test("proxies generation capability, list summaries, create, job, and import with CSRF", async () => {
   await withUpstream(async (url, options) => {
@@ -167,6 +189,10 @@ test("proxies generation capability, list summaries, create, job, and import wit
     )).status, 202);
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", namedCreateBody),
+      `/api/applications/${applicationId}/letter-generations`,
+    )).status, 202);
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", reviewedCreateBody),
       `/api/applications/${applicationId}/letter-generations`,
     )).status, 202);
     assert.equal((await proxyBackend(
@@ -214,6 +240,12 @@ test("rejects invalid generation methods, queries, bodies, 204, list bodies, and
       `/api/applications/${applicationId}/letter-generations`,
     )).status, 400);
     assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "http://localhost:3000", JSON.stringify({
+        ...JSON.parse(namedCreateBody), reviewedTransmission: { text: "검토한 전송 글", confirmed: false },
+      })),
+      `/api/applications/${applicationId}/letter-generations`,
+    )).status, 400);
+    assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations`, "POST", "https://foreign.example", createBody),
       `/api/applications/${applicationId}/letter-generations`,
     )).status, 403);
@@ -238,6 +270,20 @@ test("rejects invalid generation methods, queries, bodies, 204, list bodies, and
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations/capability`),
       `/api/applications/${applicationId}/letter-generations/capability`,
+    )).status, 200);
+  });
+  await withUpstream(async () => globalThis.Response.json(transmissionCapability), async () => {
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations/capability`),
+      `/api/applications/${applicationId}/letter-generations/capability`,
+    )).status, 200);
+  });
+  await withUpstream(async () => globalThis.Response.json({
+    ...job, reviewedTransmissionText: "검토한 전송 글",
+  }), async () => {
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations/${jobId}`),
+      `/api/applications/${applicationId}/letter-generations/${jobId}`,
     )).status, 200);
   });
   await withUpstream(async () => globalThis.Response.json({
