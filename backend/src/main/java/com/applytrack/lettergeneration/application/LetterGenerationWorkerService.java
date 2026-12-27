@@ -108,13 +108,7 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
                 unknown(job);
             }
             return;
-        } catch (GenerationProviderFailure error) {
-            if (error.outcomeKnown()) {
-                fail(job, error.code());
-            } else {
-                unknown(job);
-            }
-            return;
+
         } catch (RuntimeException error) {
             unknown(job);
             return;
