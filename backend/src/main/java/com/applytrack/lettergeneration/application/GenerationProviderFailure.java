@@ -5,11 +5,14 @@ public final class GenerationProviderFailure extends RuntimeException {
     private final boolean outcomeKnown;
 
     public GenerationProviderFailure(String code, boolean outcomeKnown) {
-        super(code == null ? "PROVIDER_ERROR" : code);
-        this.code = code;
+        super(safeCode(code));
+        this.code = safeCode(code);
         this.outcomeKnown = outcomeKnown;
     }
 
+    private static String safeCode(String code) {
+        return code != null && java.util.Set.of("PROVIDER_ERROR", "BUDGET_EXCEEDED", "LIMIT_EXCEEDED", "OUTPUT_INVALID", "OUTPUT_LIMIT_EXCEEDED", "TIMEOUT", "WORKER_INTERRUPTED").contains(code) ? code : "PROVIDER_ERROR";
+    }
     public String code() {
         return code;
     }
