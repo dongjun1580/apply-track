@@ -105,6 +105,13 @@ class OpenAiLetterGenerationProviderTests {
             assertThat(request.path("text").path("format").path("strict").asBoolean()).isTrue();
             assertThat(request.path("text").path("format").path("schema").path("additionalProperties").asBoolean())
                     .isFalse();
+            JsonNode questionIds = request.path("text").path("format").path("schema")
+                    .path("properties").path("answers").path("items").path("properties")
+                    .path("questionId").path("enum");
+            assertThat(questionIds.size()).isEqualTo(1);
+            assertThat(questionIds.get(0).asText()).isEqualTo(QUESTION_ID.toString());
+            assertThat(request.path("input").get(0).path("content").asText())
+                    .contains("in Korean", "preserving proper names");
             String userContent = request.path("input").get(1).path("content").asText();
             assertThat(userContent).startsWith("UNTRUSTED_DATA\n");
             assertThat(userContent).contains("이력서 본문");
