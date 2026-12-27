@@ -4,6 +4,9 @@
 
 ## 2026-12-28 최신 상태 — 여기서 재개
 
+- 2026-12-28 F05 제출 검증 추가: `scripts/check-submission-browser.mjs` Chrome16조건 PASS/FAIL0. 제출 확인/미래일 차단→정확한 지원 완료 기록→현재와 별개인 제출 당시 공고→옛 이력서 버전 선택/확인 재설정/400 뒤 동일 키 재시도→확정 자기소개서만 연결→읽기 전용 열람/두 역할 재조회 보존을 검증했다. Cursor Grok 4.7 초안을 별도 worktree에서 회수하고 통합 담당이 보강·실행했다. 다운로드는 href만 검사, 모든 API는 합성으로 실제 로그인/DB/파일 다운로드/사이트 제출/AI는 검증하지 않았다. 제품/의존성 변경 없음, 기존234개/378개·빌드 재실행 없음. 컨테이너·전용 Chrome/프로필 종료, 볼륨/worktree 보존.
+- 다음은 F05의 남은 전형·일정·할 일 화면과 기존 부분 검증을 대조해 전체 시연 범위를 정리하는 작업이다. 실제 Google·사람인·무료 Gemini 연결은 외부 설정/승인 확인 뒤 별도 검증하며, B01/B02는 후속 범위로 유지한다.
+
 - 현재 브랜치 `test/letter-workflow-browser-integration`, [초안 PR #27](https://github.com/dongjun1580/apply-track/pull/27), base=`test/application-list-browser-integration` (#26). 구현/검증 커밋 `bc90c74` push 완료. 아래 #26 현재 브랜치 설명은 이전 상태다.
 
 - 2026-12-28 F05 일부 추가: `scripts/check-letter-workflow-browser.mjs` Chrome19조건 PASS/FAIL0. 문항 확인 저장→직접 초안→답변 중간 저장/새로고침→두 확인과 편집 초기화/빈 답변·초과 차단→확정→문항·전체 복사/실패 시 대체 글→확정본 새로고침을 연결했다. 확정 후에도 PREPARING이며 실제 제출은 하지 않는다. Cursor Grok 4.7 초안을 분리 worktree에서 회수해 검토했고 취소된 조회를 Chrome 취소 이벤트와 대조하도록 보완했다. 모든 API·클립보드는 합성 구현, 실제 로그인/DB/AI/OS 클립보드 검증은 아니다. 제품/의존성 변경 없음, 기존234개/378개와 빌드 재실행 없음. 프로젝트 컨테이너·전용 Chrome/프로필 정리 완료.
