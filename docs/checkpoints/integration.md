@@ -15,6 +15,8 @@
 
 ## Running commands / sessions
 
+2026-12-28 후속 작업: 최종 전체 test/bootJar session10023 실행 중(.local/gemini-complete-regression.log). DB만 시작했으며 새 외부 생성 요청은 없다. API 단독 합성 요청 fixture/검증 절차는 별도 HTTP 담당 worktree에서 병렬 작성 중. 무료 프로젝트 답변 전에는 Gemini 활성·무료확인=false를 유지한다. 결과 확정 전 전체 통과로 기록하지 않는다.
+
 없음. backend/frontend/db 중단, 활성 프로젝트 컨테이너와 전용 Chrome/프로필 없음. 볼륨/worktree 보존. main 병합·배포 없음. 담당 Cursor 프로세스 없음.
 
 ## Next action / blockers
