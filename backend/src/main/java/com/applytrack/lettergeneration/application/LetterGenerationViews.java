@@ -44,7 +44,8 @@ public final class LetterGenerationViews {
                 stored.importedLetterId(),
                 stored.createdAt(),
                 stored.startedAt(),
-                stored.completedAt()
+                stored.completedAt(),
+                stored.reviewedTransmissionText()
         );
     }
 }

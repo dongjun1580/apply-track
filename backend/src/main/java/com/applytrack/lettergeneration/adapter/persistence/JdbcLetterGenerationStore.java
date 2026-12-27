@@ -161,7 +161,7 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
         }
         StoredLetterGeneration generation = stored.get();
         List<GenerationPromptSource> sources = new ArrayList<>();
-        for (StoredLetterGenerationInput input : generation.inputs()) {
+        for (StoredLetterGenerationInput input : generation.reviewedTransmissionText() == null ? generation.inputs() : List.<StoredLetterGenerationInput>of()) {
             String text = jdbc.query("""
                     select extracted_text from content_extraction
                     where id = ? and owner_id = ? and status = 'SUCCEEDED'
@@ -181,7 +181,8 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                 generation.modelName(),
                 generation.posting(),
                 sources,
-                generation.questions()
+                generation.questions(),
+                generation.reviewedTransmissionText()
         ));
     }
 
@@ -320,8 +321,8 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                     application_revision, preparation_revision, policy_version,
                     incomplete_source_acknowledged, external_transmission_confirmed,
                     possible_duplicate_cost_acknowledged, retry_of, status, provider_name, model_name,
-                    company_name, posting_title, source_url, job_description, qualifications, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, true, true, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?)
+                    company_name, posting_title, source_url, job_description, qualifications, created_at, reviewed_transmission_text)
+                values (?, ?, ?, ?, ?, ?, ?, ?, true, true, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 jobId,
                 applicationId,
@@ -340,7 +341,8 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                 application.sourceUrl(),
                 application.jobDescription(),
                 application.qualifications(),
-                now
+                now,
+                input.reviewedTransmission() == null ? null : input.reviewedTransmission().text()
         );
         for (ResolvedInput resolvedInput : resolved) {
             jdbc.update("""
@@ -811,7 +813,8 @@ public class JdbcLetterGenerationStore implements LetterGenerationStore {
                 header.createdAt(),
                 header.startedAt(),
                 header.dispatchedAt(),
-                header.finishedAt()
+                header.finishedAt(),
+                jdbc.queryForObject("select reviewed_transmission_text from letter_generation_job where id = ?", String.class, jobId)
         ));
     }
 

@@ -47,6 +47,10 @@ public final class LetterGenerationFingerprints {
         return sha256(packed.toString());
     }
 
+    public static String reviewed(String original, String text, Boolean confirmed) {
+        return sha256(original + "|reviewed|" + confirmed + "|" + (text == null ? -1 : text.length()) + ":" + text);
+    }
+
     public static String importCommand(UUID jobId, UUID requestId) {
         return sha256((jobId == null ? "" : jobId.toString()) + "|" + (requestId == null ? "" : requestId));
     }

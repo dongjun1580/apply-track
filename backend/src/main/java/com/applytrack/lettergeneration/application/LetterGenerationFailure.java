@@ -4,6 +4,8 @@ public final class LetterGenerationFailure {
     private LetterGenerationFailure() {
     }
 
+    public static class PrivacyReviewRequired extends RuntimeException {}
+
     public static class Invalid extends RuntimeException {
     }
 
