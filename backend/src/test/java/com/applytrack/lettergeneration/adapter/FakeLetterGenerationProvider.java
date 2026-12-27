@@ -9,12 +9,17 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class FakeLetterGenerationProvider implements LetterGenerationProvider {
+    private volatile GenerationPrompt lastPrompt;
+
+    public GenerationPrompt lastPrompt() { return lastPrompt; }
+
     private volatile boolean available = true;
     private volatile boolean fail;
     private volatile boolean invalid;
     private final AtomicInteger calls = new AtomicInteger();
 
     public void reset() {
+        lastPrompt = null;
         available = true;
         fail = false;
         invalid = false;
@@ -50,6 +55,7 @@ public final class FakeLetterGenerationProvider implements LetterGenerationProvi
     }
 
     public GenerationProviderResult generate(GenerationPrompt prompt, Duration budget) {
+        lastPrompt = prompt;
         calls.incrementAndGet();
         if (fail) {
             throw new IllegalStateException("provider failed");
@@ -57,7 +63,8 @@ public final class FakeLetterGenerationProvider implements LetterGenerationProvi
         if (invalid) {
             return new GenerationProviderResult(List.of());
         }
-        List<String> kinds = prompt.sources().stream().map(source -> source.kind()).toList();
+        List<String> kinds = prompt.reviewedTransmissionText() == null
+                ? prompt.sources().stream().map(source -> source.kind()).toList() : List.of("RESUME");
         return new GenerationProviderResult(prompt.questions().stream()
                 .map(question -> new GenerationProviderAnswer(
                         question.questionId(),
