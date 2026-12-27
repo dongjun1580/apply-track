@@ -5,3 +5,4 @@
 - 검증: git diff --check 통과. loopback privacy/quota/success/refusal/timeout 테스트 작성. 통합 담당이 Docker 빌드/테스트 실행 예정이며 이 담당은 실행하지 않음. 실제 공급자 호출/키 사용 없음.
 - Cursor: 기본 WSL distro VHDX 누락 후 Debian agent로 scoped read-only review 요청. 최종 리뷰 결과는 아직 회수하지 못함. 개인 키트/비밀 설정 전달 없음.
 - 다음: 통합 담당이 컴파일 및 전용 테스트 포함 전체 검증 후 결과 갱신.
+- 후속 보강: 응답 modelVersion은 선택 모델 alias 또는 ISO 날짜 suffix만 허용. 공통 requireSafe로 길이/NUL/명확한 개인정보 로컬 거절. 모델 불일치/날짜 snapshot/중복 답변/unsafe input 테스트 추가. 실행은 통합 담당 대기.
