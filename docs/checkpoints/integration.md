@@ -2,6 +2,8 @@
 
 ## 2026-12-28 제출 확인·제출본 연결/열람 브라우저 검증 완료 (F05 일부)
 
+- 통합 브랜치 `test/submission-browser-integration`, 검증 커밋 `d7f5c1d` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/28 (base test/letter-workflow-browser-integration). 다음 재개 시 이 브랜치를 먼저 확인한다.
+
 - Cursor에 분리 worktree `H:/apply-track-submission-browser`/`test/submission-browser`의 신규 스크립트만 배정했다. 통합 담당은 지원 완료 날짜/직접 제출 확인, 옛 문서 버전 고정, 확정 자기소개서 참조 계약을 대조한다.
 - 모든 API는 합성 구현으로 가로채고 실제 채용 사이트 제출·Google 로그인·파일 업로드/다운로드·DB 쓰기·AI 호출은 하지 않는다. 이력서 최신 버전과 다른 옛 버전, 확정/미확정 자기소개서를 구분해 검증한다. 제품 코드·의존성 변경은 계획하지 않는다.
 - 실제 Cursor 실행 메타데이터 Grok 4.7 256K High 확인. `scripts/check-submission-browser.mjs` 초안을 검토한 후 통합 담당이 현재/제출 당시 공고를 다른 값으로 구분하고 제출 버전 변경 시 확인 초기화·확정본 실제 사용 체크·미래일 input validity 검사를 보강했다. 보강 도중 누락한 TODAY 상수를 수정한 뒤 최종 Chrome16조건 PASS/FAIL0.

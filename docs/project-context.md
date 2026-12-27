@@ -4,6 +4,8 @@
 
 ## 2026-12-28 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `test/submission-browser-integration`, [초안 PR #28](https://github.com/dongjun1580/apply-track/pull/28), base=`test/letter-workflow-browser-integration` (#27). 검증 커밋 `d7f5c1d` push 완료. 아래 #27 현재 브랜치 설명은 이전 상태다.
+
 - 2026-12-28 F05 제출 검증 추가: `scripts/check-submission-browser.mjs` Chrome16조건 PASS/FAIL0. 제출 확인/미래일 차단→정확한 지원 완료 기록→현재와 별개인 제출 당시 공고→옛 이력서 버전 선택/확인 재설정/400 뒤 동일 키 재시도→확정 자기소개서만 연결→읽기 전용 열람/두 역할 재조회 보존을 검증했다. Cursor Grok 4.7 초안을 별도 worktree에서 회수하고 통합 담당이 보강·실행했다. 다운로드는 href만 검사, 모든 API는 합성으로 실제 로그인/DB/파일 다운로드/사이트 제출/AI는 검증하지 않았다. 제품/의존성 변경 없음, 기존234개/378개·빌드 재실행 없음. 컨테이너·전용 Chrome/프로필 종료, 볼륨/worktree 보존.
 - 다음은 F05의 남은 전형·일정·할 일 화면과 기존 부분 검증을 대조해 전체 시연 범위를 정리하는 작업이다. 실제 Google·사람인·무료 Gemini 연결은 외부 설정/승인 확인 뒤 별도 검증하며, B01/B02는 후속 범위로 유지한다.
 
