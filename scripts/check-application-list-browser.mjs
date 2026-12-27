@@ -1,0 +1,413 @@
+#!/usr/bin/env node
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  CdpClient, assertLocalhostUrl, connectWebSocket, createOwnedProfile, discoverPageSocket,
+  evaluate, launchChrome, readDevToolsActivePort, removeOwnedProfile, resolveBrowser, sleep, stopChrome,
+  waitFor, waitForSelector,
+} from "./check-pasted-posting-browser.mjs";
+
+const PROFILE_PREFIX = "application-list-browser-";
+const DEFAULT_URL = "http://localhost:3000/applications";
+const FROZEN = "2026-12-28T03:00:00Z";
+const DATE_FREEZE = `(() => {
+  const RealDate = Date;
+  const frozen = RealDate.parse(${JSON.stringify(FROZEN)});
+  function FrozenDate(...args) {
+    if (new.target === undefined) return new RealDate(frozen).toString();
+    return args.length === 0 ? new RealDate(frozen) : new RealDate(...args);
+  }
+  FrozenDate.now = () => frozen;
+  FrozenDate.parse = RealDate.parse.bind(RealDate);
+  FrozenDate.UTC = RealDate.UTC.bind(RealDate);
+  FrozenDate.prototype = RealDate.prototype;
+  Object.setPrototypeOf(FrozenDate, RealDate);
+  globalThis.Date = FrozenDate;
+})();`;
+const IDS = {
+  today: "11111111-1111-4111-8111-111111111111",
+  soon: "22222222-2222-4222-8222-222222222222",
+  later: "33333333-3333-4333-8333-333333333333",
+  closed: "44444444-4444-4444-8444-444444444444",
+  open: "55555555-5555-4555-8555-555555555555",
+  unknown: "66666666-6666-4666-8666-666666666666",
+  submitted: "77777777-7777-4777-8777-777777777777",
+  page1: "88888888-8888-4888-8888-888888888888",
+};
+const item = (id, title, deadline, status = "PREPARING", submittedOn = null) => ({
+  id, companyName: "합성회사", postingTitle: title, deadline, submissionStatus: status, submittedOn, revision: 1,
+});
+const PAGE0 = [
+  item(IDS.today, "오늘마감공고", { kind: "DATE", date: "2026-12-28", closesAt: null }),
+  item(IDS.soon, "임박마감공고", { kind: "DATE", date: "2026-12-30", closesAt: null }),
+  item(IDS.later, "이후마감공고", { kind: "DATE", date: "2027-01-05", closesAt: null }),
+  item(IDS.closed, "지난마감공고", { kind: "DATE", date: "2026-12-27", closesAt: null }),
+  item(IDS.open, "상시채용공고", { kind: "OPEN", date: null, closesAt: null }),
+  item(IDS.unknown, "미확인마감공고", { kind: "UNKNOWN", date: null, closesAt: null }),
+  item("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "당일시각지난공고", { kind: "DATE_TIME", date: null, closesAt: "2026-12-28T02:00:00Z" }),
+  item("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "당일시각남은공고", { kind: "DATE_TIME", date: null, closesAt: "2026-12-28T18:00:00+09:00" }),
+];
+const SUBMITTED = [item(IDS.submitted, "지원완료공고", { kind: "DATE", date: "2026-12-28", closesAt: null }, "SUBMITTED", "2026-12-20")];
+const FULL_PAGE0 = [...PAGE0, ...Array.from({ length: 12 }, (_, index) => item(
+  `99999999-9999-4999-8999-${String(index).padStart(12, "0")}`,
+  `추가합성공고${index}`, { kind: "OPEN", date: null, closesAt: null },
+))];
+const PAGE1 = [item(IDS.page1, "두번째페이지공고", { kind: "OPEN", date: null, closesAt: null })];
+const mock = { mode: "ok", list: [], writes: 0, unexpected: 0, pending: 0 };
+const counters = { pass: 0, fail: 0 };
+
+function usage() {
+  return "Usage: node scripts/check-application-list-browser.mjs [--url URL] [--browser PATH]\n  --url localhost page URL (default http://localhost:3000/applications)\n  --browser Chrome executable path\nSynthetic CDP fixtures only. Does not verify real server sorting, auth, or backend.";
+}
+
+function parseArgs(argv) {
+  const options = { url: DEFAULT_URL, browser: "" };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") { options.help = true; continue; }
+    if (arg === "--url" || arg === "--browser") {
+      const value = argv[i + 1];
+      if (!value || value.startsWith("--")) throw new Error(`${arg} requires a value`);
+      options[arg.slice(2)] = value;
+      i += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+  return options;
+}
+
+function json(status, body) {
+  return {
+    status,
+    headers: [
+      { name: "Content-Type", value: "application/json; charset=utf-8" },
+      { name: "Cache-Control", value: "no-store" },
+    ],
+    body: Buffer.from(JSON.stringify(body), "utf8").toString("base64"),
+  };
+}
+
+function listBody(query) {
+  const page = Number(query.page);
+  const size = Number(query.size);
+  if (mock.mode === "malformed-summary") {
+    return { items: [{ id: "not-a-uuid", companyName: "x" }], page, size, totalPages: 1, totalElements: 1 };
+  }
+  if (mock.mode === "malformed-page") {
+    return { items: PAGE0, page, size: 0, totalPages: 1, totalElements: 6 };
+  }
+  if (mock.mode === "empty") return { items: [], page, size, totalPages: 0, totalElements: 0 };
+  if (query.submissionStatus === "SUBMITTED") {
+    return { items: SUBMITTED, page, size, totalPages: 1, totalElements: 1 };
+  }
+  if (query.deadline === "TODAY") {
+    return { items: [PAGE0[0]], page, size, totalPages: 1, totalElements: 1 };
+  }
+  const items = page === 1 ? PAGE1 : FULL_PAGE0;
+  return { items, page, size, totalPages: 2, totalElements: 21 };
+}
+
+function localhostApi(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    if (!parsed.pathname.startsWith("/api/")) return null;
+    if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") return { leak: true, parsed };
+    return { leak: false, parsed };
+  } catch {
+    return String(rawUrl).includes("/api/") ? { leak: true, parsed: null } : null;
+  }
+}
+
+async function fulfill(cdp, requestId, response) {
+  await cdp.send("Fetch.fulfillRequest", {
+    requestId, responseCode: response.status, responseHeaders: response.headers, body: response.body,
+  });
+}
+
+async function handleApi(cdp, params, parsed) {
+  const method = String(params.request?.method || "GET").toUpperCase();
+  const pathname = parsed.pathname;
+  if (method !== "GET" && method !== "HEAD") {
+    mock.writes += 1;
+    await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
+    return;
+  }
+  if (pathname === "/api/auth/status") return fulfill(cdp, params.requestId, json(200, { googleConfigured: true }));
+  if (pathname === "/api/auth/session") return fulfill(cdp, params.requestId, json(200, { authenticated: true, displayName: "합성사용자" }));
+  if (pathname === "/api/auth/csrf") return fulfill(cdp, params.requestId, json(200, { token: "synthetic-csrf", headerName: "X-CSRF-TOKEN" }));
+  if (pathname === "/api/schedules/upcoming") {
+    return fulfill(cdp, params.requestId, json(200, { items: [], asOf: FROZEN }));
+  }
+  if (pathname === "/api/applications") {
+    const query = Object.fromEntries(parsed.searchParams.entries());
+    mock.list.push(query);
+    console.log(`LIST_QUERY ${parsed.search}`);
+    if (mock.mode === "401") return fulfill(cdp, params.requestId, json(401, { code: "UNAUTHORIZED" }));
+    if (mock.mode === "503") return fulfill(cdp, params.requestId, json(503, { code: "UNAVAILABLE" }));
+    return fulfill(cdp, params.requestId, json(200, listBody(query)));
+  }
+  mock.unexpected += 1;
+  return fulfill(cdp, params.requestId, json(404, { code: "NOT_FOUND" }));
+}
+
+async function enableMocks(cdp) {
+  cdp.on((message) => {
+    if (message.method !== "Fetch.requestPaused") return;
+    const params = message.params;
+    mock.pending += 1;
+    void (async () => {
+      try {
+        const hit = localhostApi(params.request?.url || "");
+        if (!hit) {
+          await cdp.send("Fetch.continueRequest", { requestId: params.requestId });
+          return;
+        }
+        if (hit.leak || !hit.parsed) {
+          mock.unexpected += 1;
+          await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
+          return;
+        }
+        await handleApi(cdp, params, hit.parsed);
+      } catch (error) {
+        mock.unexpected += 1;
+        try { await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" }); } catch { /* already handled */ }
+        console.error(`MOCKED_API handler error: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        mock.pending -= 1;
+      }
+    })();
+  });
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
+}
+
+async function readUi(cdp) {
+  return evaluate(cdp, `(() => {
+    const selects = [...document.querySelectorAll(".list-filters select")].map((el) => el.value);
+    const cards = [...document.querySelectorAll("article.status-card")].map((card) => {
+      const deadline = card.querySelector(".deadline");
+      const style = deadline ? getComputedStyle(deadline) : null;
+      return {
+        title: card.querySelector("h2")?.textContent || "",
+        text: card.innerText || "",
+        deadline: deadline?.textContent || "",
+        color: style?.color || "",
+        weight: style ? Number(style.fontWeight) : 0,
+      };
+    });
+    return {
+      href: location.href,
+      status: [...document.querySelectorAll("[role='status']")].map((el) => el.textContent || "").join("\\n"),
+      alert: [...document.querySelectorAll("[role='alert']")].map((el) => el.textContent || "").join("\\n"),
+      selects,
+      cards,
+      body: document.body.innerText || "",
+    };
+  })()`);
+}
+
+async function waitIdle(cdp, predicate, timeoutMs, label) {
+  return waitFor(async () => {
+    if (mock.pending > 0) return null;
+    const ui = await readUi(cdp);
+    return predicate(ui) ? ui : null;
+  }, timeoutMs, label);
+}
+
+function lastList() {
+  return mock.list[mock.list.length - 1] || null;
+}
+
+function assertQuery(expected, name) {
+  const got = lastList();
+  const keys = ["page", "size", "submissionStatus", "sort", "deadline"];
+  if (!got || keys.some((key) => String(got[key]) !== String(expected[key]))) {
+    throw new Error(`${name}: expected ${JSON.stringify(expected)} got ${JSON.stringify(got)}`);
+  }
+}
+
+async function setSelect(cdp, index, value) {
+  const ok = await evaluate(cdp, `(() => {
+    const select = document.querySelectorAll(".list-filters select")[${index}];
+    if (!select || ![...select.options].some(option => option.value === ${JSON.stringify(value)})) return false;
+    select.value = ${JSON.stringify(value)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  if (!ok) throw new Error(`Could not set filter select ${index}=${value}`);
+}
+
+async function clickText(cdp, selector, text) {
+  const ok = await evaluate(cdp, `(() => {
+    const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((item) => (item.textContent || "").trim() === ${JSON.stringify(text)});
+    if (!el) return false;
+    el.click();
+    return true;
+  })()`);
+  if (!ok) throw new Error(`Could not click ${text}`);
+}
+
+async function go(cdp, url) {
+  const navigated = await cdp.send("Page.navigate", { url });
+  if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
+  await waitForSelector(cdp, "h1", 20000);
+}
+
+function pass(name) { counters.pass += 1; console.log(`PASS ${name}`); }
+
+async function exercise(cdp, pageUrl) {
+  const origin = new URL(pageUrl);
+  const listUrl = `${origin.origin}/applications`;
+  await cdp.send("Network.enable");
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: DATE_FREEZE });
+  await enableMocks(cdp);
+
+  mock.mode = "ok";
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.cards.length === 20 && ui.selects[0] === "PREPARING", 20000, "initial list");
+  assertQuery({ page: 0, size: 20, submissionStatus: "PREPARING", sort: "DEADLINE", deadline: "ALL" }, "initial-defaults");
+  pass("initial-defaults-transmitted");
+
+  const initial = await readUi(cdp);
+  const byTitle = Object.fromEntries(initial.cards.map((card) => [card.title, card]));
+  const today = byTitle["오늘마감공고"];
+  if (!today?.deadline.includes("오늘 마감") || today.color !== "rgb(180, 35, 24)" || today.weight < 700) {
+    throw new Error(`today style/text mismatch: ${JSON.stringify(today)}`);
+  }
+  pass("today-text-red-bold");
+  const soon = byTitle["임박마감공고"];
+  if (!soon?.deadline.includes("마감 임박") || soon.color !== "rgb(181, 71, 8)" || soon.color === today.color) {
+    throw new Error(`soon style/text mismatch: ${JSON.stringify(soon)}`);
+  }
+  pass("soon-text-amber");
+  if (!byTitle["이후마감공고"]?.deadline.includes("D-8")) throw new Error("later D-8 missing");
+  pass("later-d8");
+  if (!byTitle["지난마감공고"]?.deadline.includes("마감됨")) throw new Error("closed label missing");
+  pass("closed-label");
+  if (!byTitle["상시채용공고"]?.deadline.includes("상시 채용")) throw new Error("open label missing");
+  pass("open-label");
+  if (!byTitle["미확인마감공고"]?.deadline.includes("마감일 확인 필요")) throw new Error("unknown label missing");
+  pass("unknown-label");
+  const expiredToday = byTitle["당일시각지난공고"];
+  if (!expiredToday?.deadline.includes("11:00") || !expiredToday.deadline.includes("마감됨")
+    || expiredToday.deadline.includes("오늘 마감") || expiredToday.color === today.color) {
+    throw new Error("past same-day instant still shown as today or wrong Seoul time");
+  }
+  pass("past-same-day-instant-is-closed-without-red");
+  const timedToday = byTitle["당일시각남은공고"];
+  if (!timedToday?.deadline.includes("18:00") || !timedToday.deadline.includes("오늘 마감")
+    || timedToday.color !== today.color) throw new Error("future same-day instant should be red with Seoul time");
+  pass("future-same-day-instant-is-today-in-seoul");
+
+  await setSelect(cdp, 0, "SUBMITTED");
+  await waitIdle(cdp, (ui) => ui.cards.some((card) => card.text.includes("지원 완료") && card.text.includes("2026-12-20")), 15000, "submitted filter");
+  assertQuery({ page: 0, size: 20, submissionStatus: "SUBMITTED", sort: "DEADLINE", deadline: "ALL" }, "submitted-filter");
+  pass("status-submitted-shows-completed-and-date");
+
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.cards.length === 20, 15000, "reset list");
+  await setSelect(cdp, 1, "TODAY");
+  await waitIdle(cdp, (ui) => ui.cards.length === 1 && ui.cards[0].title === "오늘마감공고", 15000, "today filter");
+  await setSelect(cdp, 2, "NEWEST");
+  await waitIdle(cdp, (ui) => ui.cards.length === 1 && lastList()?.sort === "NEWEST" && lastList()?.deadline === "TODAY", 15000, "today+newest");
+  assertQuery({ page: 0, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "TODAY" }, "today-newest");
+  pass("deadline-today-and-sort-newest");
+
+  await go(cdp, `${listUrl}?submissionStatus=PREPARING&sort=NEWEST&deadline=ALL`);
+  await waitIdle(cdp, (ui) => ui.cards.length === 20 && ui.body.includes("다음"), 15000, "page0 for pagination");
+  await clickText(cdp, "nav[aria-label='페이지'] a", "다음");
+  await waitIdle(cdp, (ui) => ui.cards.some((card) => card.title === "두번째페이지공고") && lastList()?.page === "1", 15000, "page1");
+  assertQuery({ page: 1, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "ALL" }, "pagination-filters");
+  pass("pagination-preserves-filters");
+
+  await setSelect(cdp, 0, "SUBMITTED");
+  await waitIdle(cdp, (ui) => ui.cards.some((card) => card.title === "지원완료공고") && lastList()?.page === "0", 15000, "filter resets page");
+  assertQuery({ page: 0, size: 20, submissionStatus: "SUBMITTED", sort: "NEWEST", deadline: "ALL" }, "filter-reset-page0");
+  pass("filter-on-page1-resets-page0");
+
+  await go(cdp, `${listUrl}?submissionStatus=SUBMITTED&sort=NEWEST&deadline=TODAY&page=0`);
+  await waitIdle(cdp, (ui) => ui.selects.join() === "SUBMITTED,TODAY,NEWEST" && ui.cards.length === 1, 15000, "URL conditions loaded");
+  const beforeReload = mock.list.length;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  const restored = await waitIdle(cdp, (ui) => mock.list.length > beforeReload && ui.selects[0] === "SUBMITTED" && ui.selects[1] === "TODAY" && ui.selects[2] === "NEWEST" && ui.cards.length >= 1, 15000, "reload restore");
+  if (restored.selects.join() !== "SUBMITTED,TODAY,NEWEST") throw new Error("reload did not restore controls");
+  pass("page-reload-restores-url-controls");
+
+  mock.mode = "empty";
+  await go(cdp, listUrl);
+  const empty = await waitIdle(cdp, (ui) => ui.status.includes("이 조건에 맞는 지원이 없습니다.") && ui.cards.length === 0, 15000, "empty result");
+  if (empty.status.includes("불러오지 못했습니다") || empty.alert) throw new Error("empty result was not distinct");
+  pass("empty-result-distinct");
+
+  mock.mode = "401";
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.status.includes("로그인 후 지원 목록을 확인할 수 있습니다."), 15000, "401 guidance");
+  pass("unauthorized-login-guidance");
+
+  mock.mode = "503";
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.status.includes("지원 목록을 불러오지 못했습니다.") && ui.body.includes("다시 시도"), 15000, "503 failure");
+  mock.mode = "ok";
+  await clickText(cdp, "button", "다시 시도");
+  await waitIdle(cdp, (ui) => ui.cards.length === 20, 15000, "retry recover");
+  pass("failure-retry-recovers");
+
+  mock.mode = "malformed-summary";
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.status.includes("지원 응답을 확인하지 못했습니다."), 15000, "malformed summary");
+  mock.mode = "malformed-page";
+  await go(cdp, listUrl);
+  await waitIdle(cdp, (ui) => ui.status.includes("지원 응답을 확인하지 못했습니다."), 15000, "malformed page");
+  pass("malformed-summary-and-page-rejected");
+
+  mock.mode = "ok";
+  const beforeInvalid = mock.list.length;
+  await go(cdp, `${listUrl}?page=-1`);
+  await waitIdle(cdp, (ui) => ui.alert.includes("주소의 조회 조건을 확인할 수 없습니다."), 15000, "invalid page alert");
+  await sleep(400);
+  if (mock.list.length !== beforeInvalid) throw new Error("invalid page=-1 still called list API");
+  pass("invalid-url-page-alert-without-list-api");
+
+  if (mock.writes !== 0) throw new Error(`unexpected writes: ${mock.writes}`);
+  if (mock.unexpected !== 0) throw new Error(`unexpected API calls: ${mock.unexpected}`);
+  pass("no-writes");
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) { console.log(usage()); return; }
+  if (typeof WebSocket !== "function") throw new Error("This script requires the Node WebSocket builtin");
+  console.log("Synthetic CDP fixtures only. Does not verify real server sorting, auth, or backend.");
+  const pageUrl = assertLocalhostUrl(options.url);
+  const browserPath = resolveBrowser(options.browser);
+  const profileDir = createOwnedProfile(PROFILE_PREFIX);
+  let child;
+  let cdp;
+  try {
+    child = launchChrome(browserPath, profileDir);
+    child.once("error", (error) => { console.error(`Chrome launch failed: ${error.message}`); });
+    const port = await readDevToolsActivePort(profileDir);
+    const socket = await connectWebSocket(await discoverPageSocket(port));
+    cdp = new CdpClient(socket);
+    await exercise(cdp, pageUrl);
+  } finally {
+    await stopChrome(child, cdp);
+    await removeOwnedProfile(profileDir, PROFILE_PREFIX);
+  }
+  console.log(`PASS ${counters.pass}`);
+  console.log(`FAIL ${counters.fail}`);
+  if (counters.fail > 0) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  main().catch((error) => {
+    counters.fail += 1;
+    console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
+    console.log(`PASS ${counters.pass}`);
+    console.log(`FAIL ${counters.fail}`);
+    process.exitCode = 1;
+  });
+}
