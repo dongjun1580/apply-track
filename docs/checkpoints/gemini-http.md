@@ -6,3 +6,5 @@
 - Cursor: 기본 WSL distro VHDX 누락 후 Debian agent로 scoped read-only review 요청. 최종 리뷰 결과는 아직 회수하지 못함. 개인 키트/비밀 설정 전달 없음.
 - 다음: 통합 담당이 컴파일 및 전용 테스트 포함 전체 검증 후 결과 갱신.
 - 후속 보강: 응답 modelVersion은 선택 모델 alias 또는 ISO 날짜 suffix만 허용. 공통 requireSafe로 길이/NUL/명확한 개인정보 로컬 거절. 모델 불일치/날짜 snapshot/중복 답변/unsafe input 테스트 추가. 실행은 통합 담당 대기.
+
+통합 최종: 전용 루프백 테스트를 관련 백엔드 검증에 포함해 통과했다. 실제 공급자 호출 없음. Cursor 리뷰 프로세스는 종료됐으며 미회수 리뷰를 완료로 간주하지 않는다. 검증 상세는 docs/gemini-reviewed-transmission-validation.md.

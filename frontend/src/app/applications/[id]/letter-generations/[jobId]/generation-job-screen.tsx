@@ -471,6 +471,12 @@ export default function LetterGenerationJobScreen({
 
       <GenerationPolicyPanel capability={capability} />
 
+      {storedReviewText !== null && <details className="status-card">
+        <summary>이 작업에서 확인한 전송문</summary>
+        <p className="note">생성 요청에 저장한 글입니다. 실제 전송 여부는 작업 상태로 확인해 주세요.</p>
+        <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{storedReviewText}</pre>
+      </details>}
+
       <section className="status-card" aria-labelledby="job-posting-heading">
         <h2 id="job-posting-heading">고정된 공고</h2>
         <p>{job.posting.companyName} · {job.posting.postingTitle}</p>

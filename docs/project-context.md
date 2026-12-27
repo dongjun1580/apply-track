@@ -4,7 +4,17 @@
 
 ## 2026-12-27 최신 상태 — 여기서 재개
 
-### 현재: OpenAI 연결·지속 예산 구현 (F08)
+### 현재: 검토 전송문·무료 Gemini 구현 (F08)
+
+- 현재 `feature/gemini-reviewed-transmission`, base=`feature/openai-letter-generation`, [초안 PR #25](https://github.com/dongjun1580/apply-track/pull/25). 사용자가 원본 보존→개인정보·기밀 제거→사용자 확인→무료 Gemini 수정 흐름을 승인했다. [계약](gemini-reviewed-transmission-contract.md)·[검증 기록](gemini-reviewed-transmission-validation.md)·[실제 연결 순서](gemini-live-verification.md)를 따른다. 아래 OpenAI/Groq 설명은 이전 기록이며 유료 자동 전환은 없다.
+- 전송문은 원본 파일/추출을 바꾸지 않고 별도로 편집한다. 이메일·전화·주민등록번호의 가림 제안을 제공하고 이름·주소·생년월일·식별 경력·기밀은 직접 제거하도록 안내한다. 편집/선택/문항/정책 변경 시 확인을 초기화한다. 자동 익명화는 보장하지 않는다.
+- V18은 기존 생성 작업에 불변 `reviewed_transmission_text`만 추가한다. 요청 지문에 정확한 글/확인을 결합하고, 예전 nullable 요청 지문은 유지한다. 응답 불명 재전송은 같은 글/키를 보존하고 같은 키의 다른 글은 거절한다. 작업 상세에서 기록된 전송문을 볼 수 있다. 기존 수동/확정/제출본과 원본4테이블 보존을 검증했다.
+- 기본 제공자는 `Google Gemini`/`gemini-3.5-flash-lite`/`gemini-free-v1`이다. JDK HttpClient/Jackson을 유지하며 Gemini는 검토문과 문항 연결 번호/제한만 받는다. 원래 파일/본문/메타데이터는 별도로 보내지 않는다. 무료 계정 확인·키·활성 플래그가 모두 필요하고 OpenAI 키/플래그로 자동 대체하지 않는다. 무료 계정 확인은 운영자 확인값이며 앱이 Google 결제 상태를 검증하지 않는다.
+- 검증: 프론트232개/lint/typecheck/build PASS. 최초 백엔드 전체376개 중375개 PASS/미설정 오류 순서1건을 수정했다. 최종 관련60개 검증 중59개 PASS, 추가 통합 테스트의 요청 JSON 조립 오류1건을 고친 뒤 해당1개를 재실행해 PASS/bootJar 성공(1분37초). 최종 전체 회귀를 한 번 더 실행한 결과라고 합산하지 않는다. Chrome 합성 API61조건, 서버 미인증HTTP78조건/readiness UP/health200/홈HTML200 PASS. V17→V18 모든 기존 행 보존/필수·불변 전송문 probe PASS/ROLLBACK.
+- 종료 시 V18 success·업무23테이블0행, 프로젝트3컨테이너 중단, 전용 Chrome/프로필 없음. 볼륨/worktree 보존, main 병합·배포 없음. Cursor 기본WSL 오류를 Debian 지정으로 해결했고 UI/브라우저 초안을 검토·통합했다. core는 Cursor 수정 없는 종료 후 native 구현, HTTP Cursor 리뷰 결과는 미회수지만 root가 코드/실행 검증했다. 실행 중 담당 CLI는 없다.
+- 대화에 노출된 키는 저장/사용/전달하지 않았다. 실제 Google 로그인·새 Gemini 키·무료 계정 접근·모델 품질은 미검증이다. 다음은 새 키를 로컬 비공개 환경에 설정하고 무료 프로젝트를 확인한 뒤 합성1건을 실제로 호출하는 것이다. 개인 문서 원문을 그대로 보내지 않는다. 복잡한 문서 편집기·채용 사이트 자동 제출·Gmail은 기존 후속 범위다.
+
+### 직전: OpenAI 연결·지속 예산 구현 (F08)
 
 - 최신 공급자 선택: 사용자는 **Gemini 무료 API**를 선택했다. Groq 추천은 채택하지 않았다. Gemini 연결은 아직 미구현이며 기존 유료 OpenAI는 계속 비활성이다. 무료 한도 소진 시 중단하고 유료 자동 전환은 하지 않는다. 키로 제시한 값이 대화에 노출돼 폐기/재발급을 안내했으며 해당 값은 파일·명령·Cursor·외부 호출에 전달하지 않았다. 키의 유효성도 확인하지 않았다.
 - Gemini 무료 조건: [공식 약관](https://ai.google.dev/gemini-api/terms)의 Unpaid Services는 입력/출력을 제품 개선에 사용하고 사람 검토가 가능하며 개인정보·민감·기밀정보를 제출하지 말라고 명시한다. 따라서 실제 이력서/자기소개서 원문 전송은 진행하지 않는다. 새 키는 사용자 로컬 비밀 설정에만 저장하고, 무료 계정/결제 연결 여부 및 비식별 입력 범위·정책 안내를 먼저 정한 뒤 합성 자료로 연결한다. 단순히 키를 발급했다는 사실로 무료 청구를 보장하지 않는다.

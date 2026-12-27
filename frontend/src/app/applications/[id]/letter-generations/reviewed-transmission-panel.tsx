@@ -64,7 +64,7 @@ export default function ReviewedTransmissionPanel({
     {(hints.email || hints.phone || hints.rrn || hints.secret) && <p className="note">
       아직 이메일·전화번호·주민등록번호 또는 비밀키처럼 보이는 값이 남아 있을 수 있습니다. 일치한 값은 오류 안내에 넣지 않습니다.
     </p>}
-    <p className="note">이름, 식별 가능한 경력, 회사 기밀, 비밀값은 자동으로 찾지 못할 수 있으니 직접 확인하고 제거해 주세요.</p>
+    <p className="note">이름, 주소, 생년월일, 식별 가능한 경력, 회사 기밀, 비밀값은 자동으로 찾지 못할 수 있으니 직접 확인하고 제거해 주세요.</p>
     {policy?.requiresReviewedText && <p>
       <label htmlFor="reviewed-transmission-privacy-ack">
         <input id="reviewed-transmission-privacy-ack" type="checkbox" checked={privacyAck} disabled={disabled || loading}

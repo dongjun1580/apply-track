@@ -1299,6 +1299,11 @@ async function exerciseGeminiStoredRetry(cdp, origin) {
     "stored edited retry text",
   );
   const shown = await readTextarea(cdp, "reviewed-transmission-text");
+  const recorded = await evaluate(cdp, `Array.from(document.querySelectorAll("details"))
+    .find(item => item.querySelector("summary")?.textContent === "이 작업에서 확인한 전송문")
+    ?.querySelector("pre")?.textContent ?? null`);
+  if (recorded === STORED_EDITED_TEXT) pass("gemini-history-shows-exact-confirmed-text");
+  else fail("gemini-history-shows-exact-confirmed-text", "Missing or different recorded text");
   const consent = await labelText(cdp, "retry-transmission-ack");
   if (shown === STORED_EDITED_TEXT && !containsOriginalPii(shown) && consent.includes(RETRY_GEMINI_CONSENT)) {
     pass("gemini-retry-shows-stored-edited-text");

@@ -11,7 +11,11 @@
 - compileJava/compileTestJava 통과(32초).
 - 프론트232개(실패/취소/스킵0), lint·typecheck·build 통과. 이후 안내 문구만 명확히 수정했다.
 - `scripts/check-reviewed-transmission-migration.py`: 독립 스키마 V17→V18 모든 기존 행 보존, 기존 작업 전송문 NULL 유지, 승인 문구 필수 및 불변 제약 PASS 후 ROLLBACK.
-- 백엔드 전체·후속 개인정보 패턴/원본 보존 통합 테스트와 실제 Chrome 합성 API 검증은 진행 중이다. 완료로 간주하지 않는다.
+- 최초 백엔드 전체376개 중375개 PASS, 미설정 생성이503 대신 개인정보 오류400을 먼저 반환한1건을 발견했다. 저장 결과 재조회→제공자 사용 가능 여부→개인정보 검사 순서로 수정해 기존503 계약을 복구했다. 최초 실행7분6초.
+- 이후 최종 개인정보 패턴·Gemini 경계·worker·HTTP 재조회 등을 포함한 관련60개 중59개 PASS. 추가 통합 테스트 한 건의 JSON 조립 코드가 마지막 개행을 중괄호로 잘못 처리해400을 만들었으며 stripTrailing으로 고친 뒤 해당1개를 단독 재실행해 PASS/bootJar 성공(1분37초). 원본4테이블 JSON 비교, 검토 글만 전달/sources 비움, SUCCEEDED, 공급자 비활성 상태 동일 요청200/글 변경409를 실제 PG에서 확인했다. 전체 회귀를 최종 소스로 다시 실행한 결과라고 합산하지 않는다.
+- 실제 Chrome 합성 API61조건 PASS/FAIL0. 기존43조건과 전송문 전체 페이지 병합·가림·편집 후 확인 해제·정확한 요청문·불명 응답 고정 재전송·과거 기록/재요청·기존 nullable 정책 호환을 확인했다. 실제 로그인/모델/DB 쓰기가 아니라 가로챈 합성 API 검사다.
+- 실행 서버 미인증HTTP78조건(생성40+문서선택/편지35+붙여넣기3), readiness UP·frontend health200·홈HTML200 PASS. backend 시작 전 frontend가 health503으로 unhealthy가 됐던 것은 backend 준비 후 frontend 재시작으로 해소하고 최종3서비스 healthy를 확인했다.
+- 실제 V18 success, 업무23테이블0행. 최종 backend/frontend/db 중단과 전용 Chrome 프로세스/프로필 없음 확인. 볼륨/worktree 보존, main 병합·배포 없음. 주요 로그는 로컬 .local/gemini-*.log에 보관했다.
 
 ## 실제 연결 전
 

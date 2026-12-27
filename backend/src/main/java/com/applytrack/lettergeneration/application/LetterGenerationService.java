@@ -56,14 +56,14 @@ public final class LetterGenerationService implements LetterGenerationOperations
         if (existing.isPresent()) {
             return replay(existing.get(), fingerprint, input);
         }
+        if (!provider.available()) {
+            throw new LetterGenerationFailure.Unavailable();
+        }
         if (provider.transmissionPolicy() != null && provider.transmissionPolicy().requiresReviewedText()) {
             if (input.reviewedTransmission() == null) throw new LetterGenerationFailure.PrivacyReviewRequired();
             input.reviewedTransmission().requireSafe();
         } else if (input.reviewedTransmission() != null) {
             input.reviewedTransmission().requireSafe();
-        }
-        if (!provider.available()) {
-            throw new LetterGenerationFailure.Unavailable();
         }
         if (!input.hasExpectedTarget()) {
             throw new LetterGenerationFailure.ConsentRequired();

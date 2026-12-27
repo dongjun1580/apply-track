@@ -416,7 +416,7 @@ class LetterGenerationHttpTests {
                     + " t where owner_id=? order by id", String.class, owner));
         }
         UUID request = UUID.randomUUID();
-        String ordinary = ready.createBody(request);
+        String ordinary = ready.createBody(request).stripTrailing();
         String body = ordinary.substring(0, ordinary.length() - 1)
                 + ",\"reviewedTransmission\":{\"text\":\"Synthetic reviewed experience\",\"confirmed\":true}}";
         MvcResult created = mvc.perform(post(base(ready.applicationId()))
