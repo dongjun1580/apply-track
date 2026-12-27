@@ -163,7 +163,7 @@ public final class OpenAiLetterGenerationProvider implements LetterGenerationPro
         } catch (GenerationBudgetFailure.AlreadyReserved | GenerationBudgetFailure.Unavailable error) {
             throw unknown("PROVIDER_ERROR");
         } catch (RuntimeException error) {
-            throw known("PROVIDER_ERROR");
+            throw unknown("PROVIDER_ERROR");
         }
         if (reservation == null || reservation.id() == null || !prompt.jobId().equals(reservation.jobId())) {
             holdQuietly(reservation);
@@ -185,6 +185,9 @@ public final class OpenAiLetterGenerationProvider implements LetterGenerationPro
             } catch (java.util.concurrent.TimeoutException error) {
                 pending.cancel(true);
                 throw new HttpTimeoutException("provider timeout");
+            } catch (InterruptedException error) {
+                pending.cancel(true);
+                throw error;
             } catch (java.util.concurrent.ExecutionException error) {
                 if (error.getCause() instanceof HttpTimeoutException) {
                     throw new HttpTimeoutException("provider timeout");
