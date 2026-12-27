@@ -66,7 +66,8 @@ public class LetterGenerationController {
                         body.retryOf(),
                         body.possibleDuplicateCostAcknowledged(),
                         body.expectedProviderNameValue(),
-                        body.expectedModelNameValue()
+                        body.expectedModelNameValue(),
+                        body.reviewedTransmission()
                 )
         );
         return result.created()
@@ -144,6 +145,7 @@ public class LetterGenerationController {
 
     @ExceptionHandler({
             LetterGenerationFailure.Invalid.class,
+            LetterGenerationFailure.PrivacyReviewRequired.class,
             LetterGenerationFailure.ConsentRequired.class,
             LetterGenerationFailure.MissingApplication.class,
             LetterGenerationFailure.MissingExtraction.class,
