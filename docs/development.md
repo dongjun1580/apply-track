@@ -41,6 +41,8 @@ ESLint는 지원 중인 10 계열과 공식 Next.js 플러그인·TypeScript ESL
 
 ## 2. 실행
 
+전형과 일정/할 일의 브라우저 회귀는 프론트 실행 후 `node scripts/check-progress-browser.mjs`, `node scripts/check-planning-browser.mjs`로 개별 실행한다. 기존 Node24/Chrome을 재사용하며 각14조건을 검사한다. `--help`, localhost만 허용하는 `--url`, `--browser`를 지원한다. 업무 API는 합성으로 가로채고 실제 Google/DB/메일·AI는 호출하지 않는다. 전용 Chrome/프로필을 종료 시 정리하며 새 설치/실행 환경은 필요 없다. 전체 검사별 범위와 실제 연결 미완료 항목은 [시연 검증 범위](demo-validation.md)를 따른다.
+
 제출 확인·제출본 연결/열람은 프론트 실행 후 `node scripts/check-submission-browser.mjs`로 브라우저 회귀를 확인한다. 기존 Node24/Chrome을 사용하고 `--help`, localhost만 허용하는 `--url`, `--browser`를 지원한다. 고정 한국 시각과 합성 API로16조건을 검사하며 모든 업무 요청을 가로챈다. 다운로드는 링크만 검사한다. 실제 Google/DB/파일 전송·사이트 제출·AI 호출은 없고, 전용 Chrome/프로필은 종료 시 정리한다. 기존 컨테이너 방식과 의존성을 유지한다.
 
 문항부터 자기소개서 확정·복사의 브라우저 회귀는 프론트 실행 후 `node scripts/check-letter-workflow-browser.mjs`로 확인한다. 기존 Node24/Chrome과 전용 프로필 정리 도구를 사용하며 `--help`, localhost만 허용하는 `--url`, `--browser`를 지원한다. 기본 합성 지원 ID의 준비 화면에서 시작해19조건을 검사한다. API와 클립보드를 가로채므로 실제 로그인/DB 쓰기/OS 클립보드/외부 AI 요청은 없다. Chrome이 취소했다고 입증한 GET/HEAD만 취소로 구분하고 변경 요청 오류는 실패로 집계한다. 제품 코드·의존성 설치나 실행 환경 변경은 필요 없다.

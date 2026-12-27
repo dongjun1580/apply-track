@@ -2,7 +2,9 @@
 
 지원한 회사, 채용 마감일, 전형 진행 상황과 합격·불합격 결과를 관리하는 개인용 웹 서비스.
 
-생성 전송 대상은 화면에서 확인한 제공자·모델과 서버 예약을 비교하고, 달라지면 새 작업 없이 재동의를 요구한다. [동의 계약](docs/generation-consent-binding-contract.md)·[검증](docs/generation-consent-binding-validation.md)을 따르며 실제 모델 연결은 [승인 전 제안](docs/ai-provider-proposal.md) 단계다.
+현재 화면별 브라우저 검사 결과와 실제 연결 시연에 남은 항목은 [시연 검증 범위](docs/demo-validation.md)에 정리한다. 합성 API 검사와 실제 Google·DB·외부 제공자 연결을 구분하며, 전체 MVP 완료를 의미하지 않는다.
+
+생성 전송 대상은 화면에서 확인한 제공자·모델과 서버 예약을 비교하고, 달라지면 새 작업 없이 재동의를 요구한다. [동의 계약](docs/generation-consent-binding-contract.md)을 따르며 검토 전송문과 무료 Gemini 연결은 [구현 계약](docs/gemini-reviewed-transmission-contract.md)까지 구현했다. 무료 프로젝트 확인 대기로 실제 생성 호출은 아직 검증하지 않았다.
 
 사람인 API 승인이 대기 중이어도 공고 등록 화면에서 본문을 붙여넣고 후보를 확인·선택 반영할 수 있다. 명확한 라벨만 로컬 규칙으로 분리하며 전체 본문은 상세 업무 후보에 보존한다. 미리보기에는 외부 API/AI를 쓰지 않고, 저장은 기존 로그인 흐름을 따른다. [붙여넣기 계약](docs/pasted-posting-contract.md)과 [검증 결과](docs/pasted-posting-validation.md)를 참고한다.
 

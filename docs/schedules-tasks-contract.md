@@ -44,6 +44,8 @@ application_schedule 추가 stage_id UUID nullable 복합FK(stage_id,application
 
 ## 화면·분담·검증
 
+2026-12-28 브라우저 추가 검증: `node scripts/check-planning-browser.mjs`14조건 PASS/FAIL0/종료0. 합성 API에서 준비 중 할 일 허용/일정 차단,등록·완료·한국 시각/독립 revision,타 영역 미저장 입력 보존,400 뒤 정확 재시도,숨김 취소/확인·재조회·잘못된 URL 차단을 확인했다. 실제 Google/DB 영속·메일 연동을 대체하지 않는다. [시연 범위](demo-validation.md) 참조.
+
 지원 상세에서 /applications/{id}/planning 진입. 일정과 할 일 각각 등록/목록/편집/완료/숨김 제공, 일정 준비중 읽기전용 안내·할 일 허용. 페이지 URL schedulePage/taskPage 각각 엄격 파싱. 기존 stage page API를 이용해 전형 선택 목록을 끝까지 페이지 조회(하드코딩100개 절단 금지). 연결된 숨김 전형은 기존 연결로 표시/유지 가능. 저장 실패/409는 입력/revision 유지, 명시적 최신 조회는 미저장 입력 폐기 확인·조회 실패 시 보존. 다른 영역 저장이 미저장 입력을 덮지 않는다. 미해결 등록 requestId+입력은 같은 지원의 재조회/페이지 이동에도 유지하고 수정/확정된 명령/지원 변경 시에만 교체. abort/세대와 pending 초기화로 늦은 응답/페이지 전환을 처리한다. 목록/상세의 공고·제출 서류 링크 유지. 지원 목록 상단 다가오는 일정5개, 회사/전형/일시/상세 링크·실패/로그인/빈 목록 구분. 기존 필터/목록 실패와 별도 상태.
 
 루트: 공통계약/V13·통합 검토·결합/마이그레이션/runtime·인수인계/Git. Cursor API: backend planning 모듈/테스트만, UI: frontend만, 문서: README/API/모델/개발/대응표만. 기존 progress/applications 모듈 리팩터링 금지. 실제PG 소유/동일부모·일정미제출·할일준비중·단계숨김 후 유지·시간/완료 독립·재시도/동시성·revision·DB페이지·upcoming경계, MVC CSRF, 이전 제출보존/휴지통복구, V12→V13기존행 보존/제약을 검증한다. 구현/검증 결과는 실행 후 인수인계에만 실제로 기록한다.
