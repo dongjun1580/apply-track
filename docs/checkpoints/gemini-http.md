@@ -1,0 +1,7 @@
+﻿# Gemini HTTP 체크포인트 (2026-12-27)
+- 범위: Gemini JDK HTTP 어댑터, 전용 loopback 테스트, env 예제/Compose 매핑.
+- 구현: 고정 Gemini 3.5 Flash-Lite endpoint, header key, 무료 계정 명시 확인, reviewed text와 문항 메타데이터만 전송, JSON schema, 8MiB 수신 제한, 전체 응답 timeout 취소, redirect/retry/fallback 없음. 과금 포트 미사용.
+- 공식 structured-output/model 문서 확인: responseJsonSchema, 모델 structured-output 및 무료 입력/출력 지원 확인. 실제 계정의 무료 상태 보장은 운영자 확인 사항.
+- 검증: git diff --check 통과. loopback privacy/quota/success/refusal/timeout 테스트 작성. 통합 담당이 Docker 빌드/테스트 실행 예정이며 이 담당은 실행하지 않음. 실제 공급자 호출/키 사용 없음.
+- Cursor: 기본 WSL distro VHDX 누락 후 Debian agent로 scoped read-only review 요청. 최종 리뷰 결과는 아직 회수하지 못함. 개인 키트/비밀 설정 전달 없음.
+- 다음: 통합 담당이 컴파일 및 전용 테스트 포함 전체 검증 후 결과 갱신.
