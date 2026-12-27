@@ -6,6 +6,9 @@
 
 ### 현재: 검토 전송문·무료 Gemini 구현 (F08)
 
+- 2026-12-28 API 단독 실행기 추가: `python scripts/check-gemini-api.py`는 오프라인 사전 점검만 한다. 실제 한 번 요청은 `--generate-once`와 활성/무료확인 설정이 모두 필요하다. 고정 합성 자료만 전송하고 배타적 시도 기록으로 중복/실행 중 재요청/불명 결과 재요청을 막는다. 키·원문·응답 JSON은 출력하지 않으며 성공 후보만 ignored `.local/gemini-api-smoke-answer.txt`에 저장한다. API 단독 검사라 Google 로그인이 필요 없다. 앱 전체 흐름은 별도다.
+- 실행기 검증18개(가짜 전송·임시 환경, 실패/오류/스킵0) 통과. 로컬 실제 사전 점검은 키 있음/활성false/무료확인false/readyfalse/생성요청false였다. 실행 전후 시도·결과 파일 모두 없음. 실제 generateContent는 아직 호출하지 않았고 무료 프로젝트 확인 답변을 기다린다. 기존 백엔드378개 검증은 다시 실행하지 않았다. [명령과 범위](gemini-api-smoke.md)를 따른다.
+
 - 2026-12-28 최종 전체 검증 완료: 현재 소스로 백엔드378개(실패/오류/스킵0), test/bootJar 성공6분30초. test는 실제 재실행했고 bootJar는 소스 변경 없어 UP-TO-DATE였다. 아래 과거 부분 재검증 범위를 이 결과가 대체한다. 업무23테이블0행과 프로젝트 컨테이너 중단을 확인했다. 로그는 로컬 `.local/gemini-complete-regression.log`.
 - API 단독 합성 요청 [JSON](fixtures/gemini-live-request.json)과 [검증 절차](gemini-api-smoke.md)를 Cursor 초안 검토 후 통합했다. 공백 정책을 실제 앱의 INCLUDED로 맞추고 JSON/내부 payload/schema/메타데이터 부재를 검사했다. 이 준비에는 실제 생성 호출이 없다. 기존 키는 인증 조회200/로컬 설정 완료지만 무료 프로젝트 여부 답변 대기 상태로 Gemini 활성/무료확인=false를 유지한다. 무료 상태 확인 후 합성 요청 한 번이 남았다. API 단독 검증에는 Google 로그인 값이 필요 없다.
 

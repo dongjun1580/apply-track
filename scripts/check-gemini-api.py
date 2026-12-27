@@ -56,7 +56,7 @@ def run_check(project_root, generate_once=False, transport=None, environ=None):
         for flag, reason in (("keyConfigured", "KEY_MISSING"), ("enabled", "GENERATION_NOT_ENABLED"), ("freeProjectConfirmed", "FREE_CONFIRMATION_REQUIRED")):
             if not flags[flag]:
                 return _result("BLOCKED", flags, reason)
-        return _generate_once(root, settings["GEMINI_API_KEY"], flags, transport)
+        return _generate_once(root, body, question_id, settings["GEMINI_API_KEY"], flags, transport)
     except _SafeFailure as failure:
         flags = _preflight_flags({}, False)
         return _result(failure.status, flags, failure.code)
@@ -81,8 +81,8 @@ def _read_root_env(root):
     if not path.is_file():
         return values
     try:
-        raw = path.read_text(encoding="utf-8")
-    except OSError:
+        raw = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
         raise _SafeFailure("FAILED", "CONFIG_UNREADABLE")
     for line in raw.splitlines():
         stripped = line.strip()
@@ -130,9 +130,8 @@ def _attempt_exists(root):
     return os.path.lexists(root / ATTEMPT_RELATIVE)
 
 
-def _generate_once(root, key, flags, transport):
-    body, question_id = _load_fixture(root)
-    _create_attempt_marker(root)
+def _generate_once(root, body, question_id, key, flags, transport):
+    _create_attempt_marker(root, body)
     flags = dict(flags, generationRequested=True)
     try:
         payload = _invoke_transport(transport, body, key)
@@ -171,7 +170,14 @@ def _fixture_question_id(fixture):
     try:
         if set(fixture) != {"systemInstruction", "contents", "generationConfig"}:
             return None
+        instruction = fixture["systemInstruction"]
+        if set(instruction) != {"parts"} or len(instruction["parts"]) != 1:
+            return None
+        if set(instruction["parts"][0]) != {"text"} or not isinstance(instruction["parts"][0]["text"], str):
+            return None
         config = fixture["generationConfig"]
+        if set(config) != {"responseJsonSchema", "responseMimeType", "maxOutputTokens"}:
+            return None
         schema = config["responseJsonSchema"]
         item = schema["properties"]["answers"]["items"]
         if set(item["properties"]) != ANSWER_FIELDS or set(item["required"]) != ANSWER_FIELDS:
@@ -184,11 +190,21 @@ def _fixture_question_id(fixture):
         contents = fixture["contents"]
         if len(contents) != 1 or len(contents[0]["parts"]) != 1:
             return None
-        data = json.loads(contents[0]["parts"][0]["text"].split("\n", 1)[1])
+        if set(contents[0]) != {"role", "parts"} or contents[0]["role"] != "user":
+            return None
+        if set(contents[0]["parts"][0]) != {"text"}:
+            return None
+        prefix, raw_data = contents[0]["parts"][0]["text"].split("\n", 1)
+        if prefix != "UNTRUSTED_DATA":
+            return None
+        data = json.loads(raw_data)
         questions = data["questions"]
         if len(questions) != 1 or questions[0] != {"questionId": qid[0], "position": 1, "limitValue": 500, "limitUnit": "CHARACTERS", "spacePolicy": "INCLUDED"}:
             return None
         if set(data) != {"questions", "reviewedTransmissionText"} or not isinstance(data["reviewedTransmissionText"], str):
+            return None
+        text = data["reviewedTransmissionText"]
+        if not text.strip() or len(text.encode("utf-16-le")) // 2 > 60000 or "\0" in text:
             return None
         if config["responseMimeType"] != "application/json" or config["maxOutputTokens"] != 8000:
             return None
@@ -197,7 +213,7 @@ def _fixture_question_id(fixture):
         return None
 
 
-def _create_attempt_marker(root):
+def _create_attempt_marker(root, body):
     local_dir = root / ".local"
     marker = root / ATTEMPT_RELATIVE
     try:
@@ -209,15 +225,14 @@ def _create_attempt_marker(root):
         raise _SafeFailure("FAILED", "ATTEMPT_MARKER_FAILED")
     try:
         payload = json.dumps(
-            {"state": "ATTEMPTED", "time": datetime.datetime.now(datetime.timezone.utc).isoformat(), "hash": hashlib.sha256(_load_fixture(root)[0]).hexdigest()},
+            {"state": "ATTEMPTED", "time": datetime.datetime.now(datetime.timezone.utc).isoformat(), "hash": hashlib.sha256(body).hexdigest()},
             ensure_ascii=True,
             separators=(",", ":"),
         ).encode("utf-8")
-        os.write(fd, payload)
+        with os.fdopen(fd, "wb") as output:
+            output.write(payload)
     except OSError:
         raise _SafeFailure("FAILED", "ATTEMPT_MARKER_FAILED")
-    finally:
-        os.close(fd)
 
 
 def _invoke_transport(transport, body, key):
@@ -229,7 +244,7 @@ def _invoke_transport(transport, body, key):
     except (TimeoutError, OSError):
         raise _SafeFailure("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN")
     except Exception:
-        raise _SafeFailure("FAILED", "PROVIDER_ERROR")
+        raise _SafeFailure("OUTCOME_UNKNOWN", "PROVIDER_ERROR")
     if not isinstance(payload, dict):
         raise _SafeFailure("FAILED", "OUTPUT_INVALID")
     return payload
@@ -262,6 +277,8 @@ def _http_transport(body, key):
         raw = _read_bounded(response)
         if status == 429:
             raise _SafeFailure("FAILED", "QUOTA_EXCEEDED")
+        if status >= 500:
+            raise _SafeFailure("OUTCOME_UNKNOWN", "PROVIDER_ERROR")
         if status != 200:
             raise _SafeFailure("FAILED", "PROVIDER_ERROR")
         try:
@@ -275,7 +292,7 @@ def _http_transport(body, key):
         raise
     except (TimeoutError, OSError):
         raise _SafeFailure("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN")
-    except OSError:
+    except http.client.HTTPException:
         raise _SafeFailure("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN")
     finally:
         connection.close()
@@ -383,11 +400,10 @@ def _save_answer(root, text):
     except OSError:
         raise _SafeFailure("FAILED", "ANSWER_SAVE_FAILED")
     try:
-        os.write(fd, text.encode("utf-8"))
+        with os.fdopen(fd, "wb") as output:
+            output.write(text.encode("utf-8"))
     except OSError:
         raise _SafeFailure("FAILED", "ANSWER_SAVE_FAILED")
-    finally:
-        os.close(fd)
 
 
 def _result(status, flags, code=None):
@@ -402,16 +418,6 @@ def _result(status, flags, code=None):
     if code is not None:
         payload["reason"] = code
     return payload
-
-
-def _load_runtime_environ(root):
-    loaded = {}
-    file_values = _read_root_env(root)
-    loaded.update(file_values)
-    for key in CONFIG_KEYS:
-        if key in os.environ:
-            loaded[key] = os.environ[key]
-    return loaded
 
 
 def _print_result(result):
@@ -438,18 +444,7 @@ def main(argv=None):
         )
         return 1
     root = Path(__file__).resolve().parents[1]
-    try:
-        environ = _load_runtime_environ(root)
-    except _SafeFailure as failure:
-        _print_result(
-            _result(
-                failure.status,
-                _preflight_flags({}, generate_once),
-                failure.code,
-            )
-        )
-        return 1
-    result = run_check(root, generate_once=generate_once, environ=environ)
+    result = run_check(root, generate_once=generate_once)
     _print_result(result)
     if result["status"] in {"PREFLIGHT", "SUCCEEDED"}:
         return 0

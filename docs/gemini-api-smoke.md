@@ -38,6 +38,8 @@
 
 Python 표준 라이브러리만 사용하며 추가 설치가 없다. 기본 명령은 네트워크나 파일 쓰기 없는 사전 점검이다.
 
+출력의 `keyConfigured`는 로컬 키 존재/형식 점검이며 실제 인증·무료 요금제·생성 성공을 뜻하지 않는다. 환경변수는 로컬 `.env`보다 우선하며, 키 값은 출력하지 않는다.
+
 ```powershell
 python scripts/check-gemini-api.py
 ```
@@ -51,3 +53,11 @@ python scripts/check-gemini-api.py --generate-once
 플래그는 운영자의 확인 기록이며 Google 결제 검증이 아니다. Google 로그인 없이 API 키만 사용하는 합성 요청 검사이고 앱 전체 흐름 검증은 별도다. 실제 키·요청·응답 JSON은 출력하지 않는다. 성공하면 후보 답변 텍스트만 ignored `.local/gemini-api-smoke-answer.txt`에 보관한다.
 
 요청 직전에 `.local/gemini-api-smoke-attempt.json`을 배타적으로 만들며 성공·실패·시간 초과 모두 유지한다. 기록이 있으면 다시 호출하지 않는다. 결과 불명도 재시도하지 않으며 reset/force 옵션은 없다. 기존 결과를 덮어쓰지 않는다. 기본 점검과 실행 모두 고정 합성 fixture만 사용한다.
+
+고정 HTTPS 목적지에 한 번만 POST하며 리디렉션을 따라가지 않는다. 소켓 대기 제한은30초, 응답 상한은8MiB다. 출력 모델·STOP 종료·정확 문항·500 UTF-16자 제한을 검사한다. 허구 사실 여부는 저장된 합성 후보를 사람이 검토해야 한다.
+
+오프라인 검증은 임시 설정과 가짜 전송만 사용한다.
+
+```powershell
+python -m unittest discover -s scripts/tests -p test_gemini_api_check.py -v
+```

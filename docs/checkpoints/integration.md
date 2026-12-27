@@ -1,15 +1,19 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T17:25:56Z
+- Updated (UTC): 2026-12-27T17:56:14Z
 - Work item: F08
 - Branch/worktree: feature/gemini-reviewed-transmission / H:/apply-track
 - Draft PR: https://github.com/dongjun1580/apply-track/pull/25 (base feature/openai-letter-generation)
 
 ## Progress
 
+API 단독 실행기 추가: scripts/check-gemini-api.py. 기본은 네트워크/쓰기 없는 preflight, 명시 --generate-once+운영자 무료확인/활성 설정이 있을 때만 합성1건. 고정 HTTPS/fixture, 리디렉션·재시도 없음, 배타적 시도기록·기존 결과 보호. Cursor 초안의 .env설정 해석/상태 오류를 검토·수정했고 중복읽기·불필요한 분기 정리/파일 전체쓰기/추가 파일 입력 거절을 보완했다.
+
 사용자 승인대로 원본 보존/개인정보·기밀 제거/확인 후 무료 Gemini 전송 흐름을 구현했다. 검토문 편집·가림 제안·명시적 확인·변경 시 확인 초기화, V18 불변 작업 입력·정확 요청 지문·과거 조회·재요청, 검토문만 보내는 Gemini HTTP를 통합했다. 새 SDK/환경 없음. 기본 Gemini는 키/활성/무료 프로젝트 확인이 모두 필요하며 유료 OpenAI 자동 대체 없음.
 
 ## Validation
+
+실행기 오프라인18개 실패/오류/스킵0 PASS. 임시.env/가짜 HTTP/동시 재요청/타임아웃/429/5xx/리디렉션/응답 상한/모델·문항·UTF16제한/비밀출력/파일보호 확인. 실제로는 기본 preflight만 실행해 keyConfiguredtrue/enabledfalse/freeProjectConfirmedfalse/readyfalse/generationRequestedfalse 확인. 실제 시도/결과 파일 생성 없음. 백엔드378개 회귀는 코드 무변경으로 재실행하지 않았다. 현재 실제 생성 호출은0회다.
 
 2026-12-28 최종 전체: 백엔드378개 실패/오류/스킵0, test/bootJar 성공6분30초(test실재실행/bootJar UP-TO-DATE). .local/gemini-complete-regression.log/JUnit XML 합계 확인. 업무23테이블0행. 아래 이전 부분 검증보다 이 최종 전체 결과를 우선한다. API 합성 요청 JSON/schema/INCLUDED 제한/금지 메타데이터 부재 검사 완료. 실제 생성 없음.
 
