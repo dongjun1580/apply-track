@@ -6,6 +6,7 @@ public record GenerationBudgetStatus(
         LocalDate periodStart,
         long spentMicros,
         long reservedMicros,
-        long remainingMicros
+        long remainingMicros,
+        boolean blocked
 ) {
 }
