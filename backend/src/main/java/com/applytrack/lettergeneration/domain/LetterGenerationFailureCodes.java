@@ -6,6 +6,7 @@ public final class LetterGenerationFailureCodes {
     public static final String OUTPUT_INVALID = "OUTPUT_INVALID";
     public static final String OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED";
     public static final String LIMIT_EXCEEDED = "LIMIT_EXCEEDED";
+    public static final String BUDGET_EXCEEDED = "BUDGET_EXCEEDED";
     public static final String PROVIDER_ERROR = "PROVIDER_ERROR";
     public static final String TIMEOUT = "TIMEOUT";
     public static final String WORKER_INTERRUPTED = "WORKER_INTERRUPTED";
@@ -14,6 +15,7 @@ public final class LetterGenerationFailureCodes {
             OUTPUT_INVALID,
             OUTPUT_LIMIT_EXCEEDED,
             LIMIT_EXCEEDED,
+            BUDGET_EXCEEDED,
             PROVIDER_ERROR,
             TIMEOUT,
             WORKER_INTERRUPTED

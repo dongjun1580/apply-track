@@ -82,7 +82,8 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             return;
         }
         if (!Objects.equals(prompt.providerName(), provider.providerName())
-                || !Objects.equals(prompt.modelName(), provider.modelName())) {
+                || !Objects.equals(prompt.modelName(), provider.modelName())
+                || !Objects.equals(prompt.policyVersion(), provider.policyVersion())) {
             fail(job, LetterGenerationFailureCodes.PROVIDER_ERROR);
             return;
         }
@@ -99,6 +100,20 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             result = callProvider(prompt, submitted);
         } catch (TimeoutException error) {
             unknown(job);
+            return;
+        } catch (GenerationProviderFailure error) {
+            if (error.outcomeKnown()) {
+                fail(job, error.code());
+            } else {
+                unknown(job);
+            }
+            return;
+        } catch (GenerationProviderFailure error) {
+            if (error.outcomeKnown()) {
+                fail(job, error.code());
+            } else {
+                unknown(job);
+            }
             return;
         } catch (RuntimeException error) {
             unknown(job);
@@ -142,6 +157,9 @@ public final class LetterGenerationWorkerService implements LetterGenerationWork
             throw new TimeoutException("letter generation call interrupted");
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
+            if (cause instanceof GenerationProviderFailure failure) {
+                throw failure;
+            }
             if (cause instanceof RuntimeException runtime) {
                 throw runtime;
             }

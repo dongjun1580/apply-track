@@ -9,4 +9,6 @@ public record GenerationBudgetStatus(
         long remainingMicros,
         boolean blocked
 ) {
+    public GenerationBudgetStatus(LocalDate p, long s, long r, long m) { this(p,s,r,m,false); }
+    public GenerationBudgetStatus { if (blocked) remainingMicros = 0; }
 }
