@@ -41,13 +41,27 @@ class GeminiLetterGenerationProviderTests {
   try(var p = new GeminiLetterGenerationProvider(true,"synthetic-key",true,URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/"))) {
    var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
    String answer = mapper.writeValueAsString(Map.of("answers",List.of(Map.of("questionId",Q.toString(),"text","??? ??","usedSourceKinds",List.of("RESUME")))));
-   response.set(mapper.writeValueAsString(Map.of("candidates",List.of(Map.of("finishReason","STOP","content",Map.of("parts",List.of(Map.of("text",answer))))))));
+   response.set(mapper.writeValueAsString(Map.of("modelVersion","gemini-3.5-flash-lite","candidates",List.of(Map.of("finishReason","STOP","content",Map.of("parts",List.of(Map.of("text",answer))))))));
    assertThat(p.generate(prompt("APPROVED"),Duration.ofSeconds(2)).answers()).hasSize(1);
+   String success = response.get();
+   for (String model : List.of("gemini-other", "gemini-3.5-flash-lite-preview", "gemini-3.5-flash-lite-2026-01")) {
+    response.set(success.replace("gemini-3.5-flash-lite", model));
+    assertThatThrownBy(() -> p.generate(prompt("APPROVED"),Duration.ofSeconds(2))).isInstanceOfSatisfying(GenerationProviderFailure.class, f -> assertThat(f.code()).isEqualTo("OUTPUT_INVALID"));
+   }
+   String duplicate = mapper.writeValueAsString(Map.of("answers", List.of(Map.of("questionId",Q.toString(),"text","one","usedSourceKinds",List.of()), Map.of("questionId",Q.toString(),"text","two","usedSourceKinds",List.of()))));
+   response.set(mapper.writeValueAsString(Map.of("modelVersion","gemini-3.5-flash-lite","candidates",List.of(Map.of("finishReason","STOP","content",Map.of("parts",List.of(Map.of("text",duplicate))))))));
+   assertThatThrownBy(() -> p.generate(prompt("APPROVED"),Duration.ofSeconds(2))).isInstanceOf(GenerationProviderFailure.class);
+   response.set(success.replace("gemini-3.5-flash-lite", "gemini-3.5-flash-lite-2026-12-01"));
+   assertThat(p.generate(prompt("APPROVED"),Duration.ofSeconds(2)).answers()).hasSize(1);
+   for (String unsafe : List.of("test@example.com", "x".repeat(60001), "nul" + (char) 0 + "text")) {
+    assertThatThrownBy(() -> p.generate(prompt(unsafe),Duration.ofSeconds(2))).isInstanceOf(GenerationProviderFailure.class);
+   }
+
    response.set("{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}");
    assertThatThrownBy(() -> p.generate(prompt("APPROVED"),Duration.ofSeconds(2))).isInstanceOf(GenerationProviderFailure.class);
    response.set("SLOW");
    assertThatThrownBy(() -> p.generate(prompt("APPROVED"),Duration.ofMillis(50))).isInstanceOfSatisfying(GenerationProviderFailure.class, f -> { assertThat(f.code()).isEqualTo("TIMEOUT"); assertThat(f.outcomeKnown()).isFalse(); });
-   assertThat(calls.get()).isEqualTo(3);
+   assertThat(calls.get()).isEqualTo(8);
   } finally { server.stop(0); }
  }
 }

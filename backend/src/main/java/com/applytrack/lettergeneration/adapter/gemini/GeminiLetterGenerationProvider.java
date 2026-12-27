@@ -135,6 +135,13 @@ public final class GeminiLetterGenerationProvider implements LetterGenerationPro
             throw known("PROVIDER_ERROR");
         }
 
+        try {
+            new com.applytrack.lettergeneration.application.ReviewedGenerationTransmission(
+                    prompt.reviewedTransmissionText(), true).requireSafe();
+        } catch (com.applytrack.lettergeneration.application.LetterGenerationFailure.PrivacyReviewRequired error) {
+            throw known("PROVIDER_ERROR");
+        }
+
         byte[] requestBytes;
         try {
             requestBytes = MAPPER.writeValueAsBytes(requestBody(prompt));
@@ -259,6 +266,12 @@ public final class GeminiLetterGenerationProvider implements LetterGenerationPro
 
     private GenerationProviderResult parseCandidate(JsonNode root, GenerationPrompt prompt) {
         if (root == null || !root.isObject()) {
+            throw known("OUTPUT_INVALID");
+        }
+        // Accept only the selected alias or its explicit ISO dated snapshot; never another model.
+        String responseModel = text(root.get("modelVersion"));
+        if (responseModel == null || !(MODEL_NAME.equals(responseModel)
+                || responseModel.matches("gemini-3\\.5-flash-lite-[0-9]{4}-[0-9]{2}-[0-9]{2}"))) {
             throw known("OUTPUT_INVALID");
         }
         JsonNode candidates = root.get("candidates");
