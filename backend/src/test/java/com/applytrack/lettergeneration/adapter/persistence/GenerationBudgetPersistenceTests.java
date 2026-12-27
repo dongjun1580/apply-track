@@ -43,6 +43,7 @@ class GenerationBudgetPersistenceTests {
     private static final long RESERVED_MICROS = 20;
 
     @Autowired JdbcGenerationBudgetStore store;
+    @Autowired JdbcLetterGenerationStore generationJobs;
     @Autowired JdbcTemplate jdbc;
     @Autowired LinkExternalIdentity identities;
 
@@ -344,6 +345,10 @@ class GenerationBudgetPersistenceTests {
                 values (?, ?, ?, ?, ?, 0, 0, 'gemini-free-v1', true, true, false, 'QUEUED',
                     'Google Gemini', 'gemini-3.5-flash-lite', 'Example', 'Backend', 'Synthetic reviewed text')
                 """, job, applicationId, owner, UUID.randomUUID(), FINGERPRINT);
+        var prompt = generationJobs.loadPrompt(new com.applytrack.lettergeneration.application.ClaimedGenerationJob(
+                job, applicationId, owner, UUID.randomUUID(), 1)).orElseThrow();
+        assertThat(prompt.sources()).isEmpty();
+        assertThat(prompt.reviewedTransmissionText()).isEqualTo("Synthetic reviewed text");
         assertThatThrownBy(() -> jdbc.update(
                 "update letter_generation_job set reviewed_transmission_text='changed' where id=?", job))
                 .isInstanceOf(DataAccessException.class);
