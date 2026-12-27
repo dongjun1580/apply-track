@@ -12,6 +12,8 @@
 
 ## API
 
+2026-12-28 브라우저 추가 검증: `node scripts/check-progress-browser.mjs`14조건 PASS/FAIL0/종료0. 합성 API에서 준비 중 읽기 전용/제출 후 등록·개별/전체 결과 독립,빈 제목·400/재시도,다른 영역 미저장 입력 보존,숨김 취소/확인·복원 조회·잘못된 URL 차단을 확인했다. 실제 Google/DB 영속·전체 시연 검증을 대체하지 않는다. [시연 범위](demo-validation.md) 참조.
+
 기존 로그인/서버 CurrentUser·쓰기 Origin/CSRF, 요청/응답 JSON1MiB, 새 의존성 없음.
 
 - GET `/api/applications/{id}/progress` →200 `ProgressView={applicationId,submissionStatus,overallStatus,revision,updatedAt}`. revision은 overall_revision, updatedAt은 null 또는 전체 상태 변경 시각.

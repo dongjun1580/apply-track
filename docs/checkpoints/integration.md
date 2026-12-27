@@ -1,5 +1,16 @@
 # Checkpoint: integration
 
+## 2026-12-28 전형·일정/할 일 브라우저 검증 완료 (F05 일부)
+
+- 두 독립 Cursor 작업을 병렬 실행: `H:/apply-track-progress-browser`/`test/progress-browser`의 신규 전형 스크립트, `H:/apply-track-planning-browser`/`test/planning-browser`의 신규 일정/할 일 스크립트. 통합 담당은 기존 계약·상태/revision 분리·한국 시각·실패 후 입력 보존을 대조하고 최종 실행과 시연 범위 문서를 맡는다.
+- 합성 API만 사용해 모든 업무 요청을 가로채며 실제 DB·Google·메일·AI·사이트 제출은 사용하지 않는다. 제품 코드·의존성 변경은 계획하지 않는다. 프론트 컨테이너만 시작, 종료 시 정리한다.
+- 두 Cursor 실행의 실제 모델 Grok 4.7 256K High 확인. 초안 회수 후 통합 검토·실행했다. `check-progress-browser.mjs`14조건, `check-planning-browser.mjs`14조건 각각 PASS/FAIL0/종료0. 예상 밖 API와 미처리 요청 최종0건.
+- 전형: 준비 중 읽기 전용, 제출 후 생성/개별 합격·전체 최종 합격 독립, 빈 제목 차단,400 뒤 입력/revision 보존·정확 재시도,전체 저장 중 미저장 전형 제목 보존,숨김 취소/확인·재조회,잘못된 URL 차단. 합성 변경6회 중 의도한 실패1회.
+- 일정/할 일: 준비 중 할 일 등록·완료/일정 차단,제출 후 한국 시각 일정 등록·완료,다른 할 일의 미저장 메모 보존,400 뒤 메모/revision 보존·정확 재시도,할 일 숨김 취소/확인과 일정 유지·재조회,잘못된 URL 차단. 합성 변경7회 중 의도한 실패1회.
+- 최초 초안은 화면 검사12개씩 통과했지만 종료 시 조회 처리가 남아 종료1이었다. 통합 담당이 요청 대기 종료를 확인한 뒤 브라우저 종료 상태로 전환하고, 늦게 들어온 조회는 재개하지 않고 브라우저 종료 시 폐기하도록 보완했다. 종료 중 변경 요청은 계속 실패하며 테스트 실행 중 취소는 기존 Chrome 이벤트 일치만 인정한다. 보완 및 추가2조건씩 검증 후 최종 정상 종료를 확인했다.
+- 두 스크립트 `node --check`/`--help` PASS, 외부 URL 각각 종료1 거절. 제품/의존성 변경 없어 기존234개/378개·빌드는 재실행하지 않았다. `docs/demo-validation.md`에 합성 검사별 결과와 실제 Google/사람인/Gemini/Gmail·DB/파일 전체 시연 미완료 범위를 정리했다.
+- 프로젝트 컨테이너 중단·전용 Chrome/프로필 없음, 볼륨/worktree 보존. 최종 로그 `.local/{progress,planning}-browser-final.log`. 실제 외부 API/DB 쓰기/사이트 제출 없음. 무료 Gemini 프로젝트 확인 대기 유지. F05 전체 완료가 아니다.
+
 ## 2026-12-28 제출 확인·제출본 연결/열람 브라우저 검증 완료 (F05 일부)
 
 - 통합 브랜치 `test/submission-browser-integration`, 검증 커밋 `d7f5c1d` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/28 (base test/letter-workflow-browser-integration). 다음 재개 시 이 브랜치를 먼저 확인한다.
