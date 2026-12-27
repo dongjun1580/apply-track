@@ -11,6 +11,8 @@ const PROFILE_PREFIX = "generation-consent-browser-";
 const APP_ID = "12345678-1234-1234-1234-123456789012";
 const FAILED_JOB_ID = "22345678-1234-1234-1234-123456789012";
 const UNKNOWN_JOB_ID = "32345678-1234-1234-1234-123456789012";
+const SUCCEEDED_JOB_ID = "f2345678-1234-1234-1234-123456789012";
+const IMPORTED_LETTER_ID = "02345678-1234-1234-1234-123456789012";
 const QUESTION_ID = "42345678-1234-1234-1234-123456789012";
 const RESUME_DOC_ID = "52345678-1234-1234-1234-123456789012";
 const COVER_DOC_ID = "62345678-1234-1234-1234-123456789012";
@@ -28,12 +30,75 @@ const CAP_A = { available: true, policyVersion: "letter-generation-v1", provider
 const CAP_B = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자B", modelName: "합성모델B" };
 const CAP_C = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자C", modelName: "합성모델C" };
 const HISTORICAL = { providerName: "이전제공자", modelName: "이전모델", policyVersion: "letter-generation-v0" };
+const BILLING_POLICY = {
+  version: "openai-letter-v1",
+  providerName: "OpenAI",
+  modelName: "gpt-5.4-mini-2026-03-17",
+  currency: "USD",
+  monthlyLimitMicros: 5000000,
+  perCallLimitMicros: 100000,
+  inputRateMicrosPerMillion: 750000,
+  outputRateMicrosPerMillion: 4500000,
+  maxOutputTokens: 8000,
+  store: false,
+  trainingOptIn: false,
+  dataPolicyUrl: "https://developers.openai.com/api/docs/guides/your-data",
+  retentionNotice: "기본 비학습, 일부 로그 최대 30일, 예외 있음",
+};
+const BILLING_BUDGET_OPEN = {
+  periodStart: "2026-12-01",
+  spentMicros: 200000,
+  reservedMicros: 100000,
+  remainingMicros: 4700000,
+  blocked: false,
+};
+const BILLING_BUDGET_BLOCKED = {
+  periodStart: "2026-12-01",
+  spentMicros: 200000,
+  reservedMicros: 100000,
+  remainingMicros: 0,
+  blocked: true,
+};
+const CAP_BILLING = {
+  available: true,
+  policyVersion: BILLING_POLICY.version,
+  providerName: BILLING_POLICY.providerName,
+  modelName: BILLING_POLICY.modelName,
+  policy: BILLING_POLICY,
+  budget: BILLING_BUDGET_OPEN,
+};
+const CAP_BILLING_BLOCKED = {
+  available: true,
+  policyVersion: BILLING_POLICY.version,
+  providerName: BILLING_POLICY.providerName,
+  modelName: BILLING_POLICY.modelName,
+  policy: BILLING_POLICY,
+  budget: BILLING_BUDGET_BLOCKED,
+};
+const CAP_UNAVAILABLE_PUBLIC = {
+  available: false,
+  policyVersion: null,
+  providerName: null,
+  modelName: null,
+  policy: BILLING_POLICY,
+  budget: BILLING_BUDGET_OPEN,
+};
+const COST_LIMITS_TEXT = "앱 월 한도 $5 · 호출당 상한 $0.10 · 출력 상한 8000토큰";
+const COST_USAGE_TEXT = "앱 계산 사용액 $0.20 · 예약·보류 $0.10 · 남은 예산 $4.70";
+const COST_BLOCKED_USAGE_TEXT = "앱 계산 사용액 $0.20 · 예약·보류 $0.10 · 남은 예산 $0";
+const NO_TRAINING_TEXT = "API 데이터는 기본적으로 모델 학습에 쓰이지 않습니다.";
+const BLOCKED_NOTE = "사용액 확인이 필요해 새 생성 요청이 중단되었습니다. 이전 요청의 결과 확인은 계속할 수 있습니다.";
+const BUDGET_STOP_NOTE = "이번 달 앱 계산 예산이 남아 있지 않아 새 요청을 보낼 수 없습니다.";
+const UNAVAILABLE_PUBLIC_NOTE = "생성 제공자 키가 없거나 아직 켜지지 않았습니다. 공개된 비용과 보관 정책은 확인할 수 있습니다.";
+const COLLECTION_BILLING_CONSENT = "위에 표시한 제공자·모델·비용·보관 정책과 파일명·버전·회사·모집명, 검토된 본문·확인 문항을 외부로 보내는 데 동의합니다.";
+const RETRY_BILLING_CONSENT = "위에 표시한 현재 제공자·모델·비용·보관 정책과 고정된 입력의 외부 전송에 다시 동의합니다.";
 
 const counters = { pass: 0, fail: 0 };
 const mock = {
   capability: CAP_A,
   postMode: "policy409",
   posts: [],
+  imports: [],
   unexpectedWrites: [],
 };
 
@@ -153,6 +218,35 @@ function jobView(id, status, failureCode) {
   };
 }
 
+function succeededJobView(id) {
+  return {
+    ...jobView(id, "SUCCEEDED", null),
+    candidate: {
+      answers: [{
+        questionId: QUESTION_ID, text: "합성 수정안 답변", usedSourceKinds: ["RESUME", "POSTING", "QUESTION"],
+      }],
+      warnings: ["사실 여부는 사용자가 확인해야 합니다."],
+    },
+  };
+}
+
+function importedLetterView() {
+  return {
+    id: IMPORTED_LETTER_ID, applicationId: APP_ID, origin: "AI", status: "DRAFT", revision: 0,
+    preparationRevision: 7, confirmedAt: null, parentLetterId: null, generationJobId: SUCCEEDED_JOB_ID,
+    posting: POSTING,
+    inputs: JOB_INPUTS.map((input) => ({
+      kind: input.kind, documentId: input.documentId, documentVersionId: input.documentVersionId,
+      versionNo: input.versionNo, documentTitle: input.documentTitle, file: input.file,
+    })),
+    answers: [{
+      questionId: QUESTION_ID, position: 1, prompt: "지원 동기를 작성해 주세요.",
+      limitValue: 500, limitUnit: "CHARACTERS", spacePolicy: "INCLUDED", text: "합성 수정안 답변",
+    }],
+    createdAt: STAMP, updatedAt: STAMP,
+  };
+}
+
 function jsonResponse(status, body) {
   return {
     status,
@@ -263,7 +357,22 @@ async function handleApi(cdp, params, parsed) {
     if (jobMatch[1] === UNKNOWN_JOB_ID) {
       return fulfill(cdp, params.requestId, jsonResponse(200, jobView(UNKNOWN_JOB_ID, "OUTCOME_UNKNOWN", "TIMEOUT")));
     }
+    if (jobMatch[1] === SUCCEEDED_JOB_ID) {
+      return fulfill(cdp, params.requestId, jsonResponse(200, succeededJobView(SUCCEEDED_JOB_ID)));
+    }
     return fulfill(cdp, params.requestId, jsonResponse(404, { code: "NOT_FOUND" }));
+  }
+  const importMatch = new RegExp(`^/api/applications/${APP_ID}/letter-generations/([0-9a-f-]{36})/import$`, "i").exec(pathname);
+  if (method === "POST" && importMatch) {
+    const body = await readPostBody(cdp, params);
+    mock.imports.push({ jobId: importMatch[1], body });
+    if (importMatch[1] === SUCCEEDED_JOB_ID) {
+      return fulfill(cdp, params.requestId, jsonResponse(201, importedLetterView()));
+    }
+    return fulfill(cdp, params.requestId, jsonResponse(404, { code: "NOT_FOUND" }));
+  }
+  if (method === "GET" && pathname === `/api/applications/${APP_ID}/letters/${IMPORTED_LETTER_ID}`) {
+    return fulfill(cdp, params.requestId, jsonResponse(200, importedLetterView()));
   }
   if (method === "POST" && pathname === `/api/applications/${APP_ID}/letter-generations`) {
     const body = await readPostBody(cdp, params);
@@ -346,6 +455,25 @@ async function setSelect(cdp, id, value) {
 
 async function pageText(cdp) {
   return evaluate(cdp, "document.body.innerText");
+}
+
+async function labelText(cdp, id) {
+  return evaluate(cdp, `document.querySelector(${JSON.stringify(`label[for="${id}"]`)})?.innerText ?? ""`);
+}
+
+async function policyLinkHref(cdp) {
+  return evaluate(cdp, `document.querySelector(${JSON.stringify(`a[href="${BILLING_POLICY.dataPolicyUrl}"]`)})?.getAttribute("href") ?? null`);
+}
+
+function billingPanelMatches(text, usageText) {
+  return text.includes("비용과 보관 정책")
+    && text.includes(`제공자 ${BILLING_POLICY.providerName} · 모델 ${BILLING_POLICY.modelName} · 정책 ${BILLING_POLICY.version}`)
+    && text.includes(COST_LIMITS_TEXT)
+    && text.includes(usageText)
+    && text.includes(NO_TRAINING_TEXT)
+    && text.includes("학습 사용 동의는 선택하지 않음")
+    && text.includes(BILLING_POLICY.retentionNotice)
+    && text.includes(BILLING_POLICY.dataPolicyUrl);
 }
 
 async function ensureChecked(cdp, id) {
@@ -540,6 +668,257 @@ async function exerciseDetail(cdp, origin, jobId, unknown) {
   else fail(`detail-${label}-policy-changed-requires-refresh`, JSON.stringify(acks));
 }
 
+async function waitBillingPanel(cdp, usageText, timeoutMessage) {
+  await waitFor(async () => billingPanelMatches(await pageText(cdp), usageText), 10000, timeoutMessage);
+}
+
+async function prepareCollectionForm(cdp) {
+  await waitForSelector(cdp, "#incomplete-source-ack", 20000);
+  await waitForSelector(cdp, "#extraction-RESUME");
+  await setSelect(cdp, "extraction-RESUME", RESUME_EXT_B);
+  await setSelect(cdp, "extraction-COVER_LETTER", COVER_EXT_B);
+}
+
+async function reloadCollectionCapability(cdp) {
+  await clickButton(cdp, "다음");
+  await waitFor(async () => (await pageText(cdp)).includes("2 페이지"), 10000, "billing list page 2");
+  await clickButton(cdp, "이전");
+  await waitFor(async () => (await pageText(cdp)).includes("1 페이지"), 10000, "billing list page 1");
+}
+
+async function exerciseBillingCollection(cdp, origin) {
+  mock.capability = CAP_BILLING;
+  mock.postMode = "policy409";
+  mock.posts = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await prepareCollectionForm(cdp);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "collection billing panel");
+  const shown = await pageText(cdp);
+  const consent = await labelText(cdp, "external-transmission-ack");
+  const policyHref = await policyLinkHref(cdp);
+  if (shown.includes(COST_LIMITS_TEXT)) pass("billing-collection-displays-monthly-and-call-limits");
+  else fail("billing-collection-displays-monthly-and-call-limits", shown.slice(0, 240));
+  if (shown.includes(COST_USAGE_TEXT)) pass("billing-collection-displays-spent-reserved-remaining");
+  else fail("billing-collection-displays-spent-reserved-remaining", shown.slice(0, 240));
+  if (shown.includes(NO_TRAINING_TEXT) && shown.includes(BILLING_POLICY.retentionNotice)
+    && shown.includes(BILLING_POLICY.dataPolicyUrl) && policyHref === BILLING_POLICY.dataPolicyUrl) {
+    pass("billing-collection-displays-retention-url-and-no-training");
+  } else fail("billing-collection-displays-retention-url-and-no-training", JSON.stringify({ policyHref, snippet: shown.slice(0, 240) }));
+  if (consent.includes("비용") && consent.includes("보관") && consent.includes(COLLECTION_BILLING_CONSENT)) {
+    pass("billing-collection-consent-mentions-cost-and-retention");
+  } else fail("billing-collection-consent-mentions-cost-and-retention", consent);
+
+  await ensureChecked(cdp, "incomplete-source-ack");
+  await ensureChecked(cdp, "external-transmission-ack");
+  await waitFor(async () => !(await buttonState(cdp, "수정안 생성 요청")).disabled, 5000, "billing generate enabled");
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(() => mock.posts.length === 1, 10000, "billing collection POST");
+  const payload = parsePost(mock.posts[0]);
+  if (namesMatch(payload, CAP_BILLING) && payload?.retryOf === null) pass("billing-collection-post-uses-fixture-names");
+  else fail("billing-collection-post-uses-fixture-names", mock.posts[0]?.body || "missing body");
+}
+
+async function exerciseBillingRetry(cdp, origin) {
+  mock.capability = CAP_BILLING;
+  mock.postMode = "policy409";
+  const before = mock.posts.length;
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-incomplete-ack", 20000);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "retry billing panel");
+  const shown = await pageText(cdp);
+  const consent = await labelText(cdp, "retry-transmission-ack");
+  const policyHref = await policyLinkHref(cdp);
+  if (shown.includes(COST_LIMITS_TEXT)) pass("billing-retry-displays-monthly-and-call-limits");
+  else fail("billing-retry-displays-monthly-and-call-limits", shown.slice(0, 240));
+  if (shown.includes(COST_USAGE_TEXT)) pass("billing-retry-displays-spent-reserved-remaining");
+  else fail("billing-retry-displays-spent-reserved-remaining", shown.slice(0, 240));
+  if (shown.includes(NO_TRAINING_TEXT) && shown.includes(BILLING_POLICY.retentionNotice)
+    && shown.includes(BILLING_POLICY.dataPolicyUrl) && policyHref === BILLING_POLICY.dataPolicyUrl) {
+    pass("billing-retry-displays-retention-url-and-no-training");
+  } else fail("billing-retry-displays-retention-url-and-no-training", JSON.stringify({ policyHref, snippet: shown.slice(0, 240) }));
+  if (consent.includes("비용") && consent.includes("보관") && consent.includes(RETRY_BILLING_CONSENT)) {
+    pass("billing-retry-consent-mentions-cost-and-retention");
+  } else fail("billing-retry-consent-mentions-cost-and-retention", consent);
+
+  await ensureChecked(cdp, "retry-incomplete-ack");
+  await ensureChecked(cdp, "retry-transmission-ack");
+  await clickButton(cdp, "새 요청으로 다시 생성");
+  await waitFor(() => mock.posts.length === before + 1, 10000, "billing retry POST");
+  const payload = parsePost(mock.posts[before]);
+  if (namesMatch(payload, CAP_BILLING) && payload?.retryOf === FAILED_JOB_ID) {
+    pass("billing-retry-post-uses-fixture-names");
+  } else fail("billing-retry-post-uses-fixture-names", mock.posts[before]?.body || "missing body");
+}
+
+async function exerciseBlockedNewRequests(cdp, origin) {
+  mock.capability = CAP_BILLING_BLOCKED;
+  mock.postMode = "policy409";
+  const postsBefore = mock.posts.length;
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await prepareCollectionForm(cdp);
+  await waitBillingPanel(cdp, COST_BLOCKED_USAGE_TEXT, "blocked collection panel");
+  await waitFor(async () => (await pageText(cdp)).includes(BLOCKED_NOTE), 10000, "blocked collection note");
+  const collectionText = await pageText(cdp);
+  await ensureChecked(cdp, "incomplete-source-ack");
+  await ensureChecked(cdp, "external-transmission-ack");
+  const collectionCreate = await buttonState(cdp, "수정안 생성 요청");
+  if (collectionCreate.present && collectionCreate.disabled && mock.posts.length === postsBefore) {
+    pass("billing-blocked-collection-stops-new-request");
+  } else fail("billing-blocked-collection-stops-new-request", JSON.stringify({ collectionCreate, posts: mock.posts.length }));
+  if (collectionText.includes(BLOCKED_NOTE) && collectionText.includes(BUDGET_STOP_NOTE)
+    && collectionText.includes(COST_BLOCKED_USAGE_TEXT)) {
+    pass("billing-blocked-collection-shows-honest-note");
+  } else fail("billing-blocked-collection-shows-honest-note", collectionText.slice(0, 240));
+
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-incomplete-ack", 20000);
+  await waitBillingPanel(cdp, COST_BLOCKED_USAGE_TEXT, "blocked retry panel");
+  await waitFor(async () => (await pageText(cdp)).includes(BLOCKED_NOTE), 10000, "blocked retry note");
+  const retryText = await pageText(cdp);
+  await ensureChecked(cdp, "retry-incomplete-ack");
+  await ensureChecked(cdp, "retry-transmission-ack");
+  const retryCreate = await buttonState(cdp, "새 요청으로 다시 생성");
+  if (retryCreate.present && retryCreate.disabled && mock.posts.length === postsBefore) {
+    pass("billing-blocked-retry-stops-new-request");
+  } else fail("billing-blocked-retry-stops-new-request", JSON.stringify({ retryCreate, posts: mock.posts.length }));
+  if (retryText.includes(BLOCKED_NOTE) && retryText.includes(BUDGET_STOP_NOTE)
+    && retryText.includes(COST_BLOCKED_USAGE_TEXT)) {
+    pass("billing-blocked-retry-shows-honest-note");
+  } else fail("billing-blocked-retry-shows-honest-note", retryText.slice(0, 240));
+}
+
+async function freezeCollectionRequest(cdp, origin) {
+  mock.capability = CAP_BILLING;
+  mock.postMode = "network";
+  mock.posts = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await prepareCollectionForm(cdp);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "freeze billing panel");
+  await ensureChecked(cdp, "incomplete-source-ack");
+  await ensureChecked(cdp, "external-transmission-ack");
+  await waitFor(async () => !(await buttonState(cdp, "수정안 생성 요청")).disabled, 5000, "freeze generate enabled");
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(() => mock.posts.length === 1, 10000, "billing network-failed POST");
+  await waitFor(async () => (await buttonState(cdp, "같은 요청으로 다시 만들기")).present, 10000, "billing frozen retry button");
+  return mock.posts[0];
+}
+
+async function replayFrozenAfterCapability(cdp, capability, waitText, passName) {
+  const frozen = mock.posts[0];
+  mock.capability = capability;
+  mock.postMode = "policy409";
+  await reloadCollectionCapability(cdp);
+  await waitFor(async () => (await pageText(cdp)).includes(waitText), 10000, `${passName} capability reload`);
+  const retry = await buttonState(cdp, "같은 요청으로 다시 만들기");
+  if (!retry.present || retry.disabled) {
+    fail(passName, JSON.stringify({ retry, text: (await pageText(cdp)).slice(0, 240) }));
+    return;
+  }
+  await clickButton(cdp, "같은 요청으로 다시 만들기");
+  await waitFor(() => mock.posts.length === 2, 10000, `${passName} frozen POST`);
+  if (mock.posts[1].body === frozen.body) pass(passName);
+  else fail(passName, JSON.stringify({ frozen: frozen.body, retry: mock.posts[1].body }));
+}
+
+async function freezeRetryRequest(cdp, origin) {
+  mock.capability = CAP_BILLING;
+  mock.postMode = "network";
+  mock.posts = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-incomplete-ack", 20000);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "freeze retry billing panel");
+  await ensureChecked(cdp, "retry-incomplete-ack");
+  await ensureChecked(cdp, "retry-transmission-ack");
+  await clickButton(cdp, "새 요청으로 다시 생성");
+  await waitFor(() => mock.posts.length === 1, 10000, "billing retry network-failed POST");
+  await waitFor(async () => (await buttonState(cdp, "같은 요청으로 다시 만들기")).present, 10000, "billing retry frozen button");
+  return mock.posts[0];
+}
+
+async function replayRetryFrozenAfterCapability(cdp, capability, passName) {
+  const frozen = mock.posts[0];
+  mock.capability = capability;
+  mock.postMode = "policy409";
+  const retry = await buttonState(cdp, "같은 요청으로 다시 만들기");
+  if (!retry.present || retry.disabled) {
+    fail(passName, JSON.stringify({ retry, text: (await pageText(cdp)).slice(0, 240) }));
+    return;
+  }
+  await clickButton(cdp, "같은 요청으로 다시 만들기");
+  await waitFor(() => mock.posts.length === 2, 10000, `${passName} frozen POST`);
+  if (mock.posts[1].body === frozen.body) pass(passName);
+  else fail(passName, JSON.stringify({ frozen: frozen.body, retry: mock.posts[1].body }));
+}
+
+async function exerciseFrozenReplay(cdp, origin) {
+  await freezeCollectionRequest(cdp, origin);
+  await replayFrozenAfterCapability(
+    cdp, CAP_BILLING_BLOCKED, BLOCKED_NOTE, "billing-blocked-frozen-replay-sends-exact-body",
+  );
+  await freezeCollectionRequest(cdp, origin);
+  await replayFrozenAfterCapability(
+    cdp, CAP_UNAVAILABLE_PUBLIC, UNAVAILABLE_PUBLIC_NOTE, "billing-unavailable-frozen-replay-sends-exact-body",
+  );
+  await freezeRetryRequest(cdp, origin);
+  await replayRetryFrozenAfterCapability(cdp, CAP_BILLING_BLOCKED, "billing-retry-blocked-frozen-replay-sends-exact-body");
+  await freezeRetryRequest(cdp, origin);
+  await replayRetryFrozenAfterCapability(
+    cdp, CAP_UNAVAILABLE_PUBLIC, "billing-retry-unavailable-frozen-replay-sends-exact-body",
+  );
+}
+
+async function exerciseUnavailableHistoryImport(cdp, origin) {
+  mock.capability = CAP_UNAVAILABLE_PUBLIC;
+  mock.postMode = "policy409";
+  mock.imports = [];
+  const postsBefore = mock.posts.length;
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#incomplete-source-ack", 20000);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "unavailable collection public terms");
+  const collectionText = await pageText(cdp);
+  const collectionCreate = await buttonState(cdp, "수정안 생성 요청");
+  if (billingPanelMatches(collectionText, COST_USAGE_TEXT) && collectionText.includes(UNAVAILABLE_PUBLIC_NOTE)
+    && collectionText.includes(COST_LIMITS_TEXT) && collectionCreate.disabled && mock.posts.length === postsBefore) {
+    pass("billing-unavailable-collection-displays-public-terms");
+  } else fail("billing-unavailable-collection-displays-public-terms", collectionText.slice(0, 240));
+  if (collectionText.includes("생성 실패") && collectionText.includes(`제공자 ${HISTORICAL.providerName}`)) {
+    pass("billing-unavailable-history-still-listed");
+  } else fail("billing-unavailable-history-still-listed", collectionText.slice(0, 240));
+
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-heading", 20000);
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "unavailable retry public terms");
+  const retryText = await pageText(cdp);
+  const retryCreate = await buttonState(cdp, "새 요청으로 다시 생성");
+  if (billingPanelMatches(retryText, COST_USAGE_TEXT) && retryText.includes(UNAVAILABLE_PUBLIC_NOTE)
+    && retryText.includes(`이 작업의 제공자 ${HISTORICAL.providerName}`) && retryCreate.disabled) {
+    pass("billing-unavailable-retry-displays-public-terms");
+  } else fail("billing-unavailable-retry-displays-public-terms", retryText.slice(0, 240));
+
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${SUCCEEDED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitFor(async () => (await pageText(cdp)).includes("수정안 생성 완료 · 가져오기 전"), 20000, "succeeded history job");
+  await waitBillingPanel(cdp, COST_USAGE_TEXT, "unavailable succeeded public terms");
+  const succeededText = await pageText(cdp);
+  const importButton = await buttonState(cdp, "이 수정안을 새 초안으로 가져오기");
+  if (succeededText.includes("합성 수정안 답변") && succeededText.includes(UNAVAILABLE_PUBLIC_NOTE)
+    && billingPanelMatches(succeededText, COST_USAGE_TEXT) && importButton.present && !importButton.disabled) {
+    pass("billing-unavailable-import-still-available");
+  } else fail("billing-unavailable-import-still-available", JSON.stringify({ importButton, snippet: succeededText.slice(0, 240) }));
+  if (importButton.present && !importButton.disabled) {
+    await clickButton(cdp, "이 수정안을 새 초안으로 가져오기");
+    await waitFor(() => mock.imports.length === 1, 10000, "unavailable import POST");
+  }
+}
+
 async function exercise(cdp, origin) {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
@@ -549,6 +928,13 @@ async function exercise(cdp, origin) {
   await exerciseDetail(cdp, origin, UNKNOWN_JOB_ID, true);
   if (mock.unexpectedWrites.length === 0) pass("no-unexpected-api-writes");
   else fail("no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
+  await exerciseBillingCollection(cdp, origin);
+  await exerciseBillingRetry(cdp, origin);
+  await exerciseBlockedNewRequests(cdp, origin);
+  await exerciseFrozenReplay(cdp, origin);
+  await exerciseUnavailableHistoryImport(cdp, origin);
+  if (mock.unexpectedWrites.length === 0) pass("billing-no-unexpected-api-writes");
+  else fail("billing-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
 }
 
 async function main() {
@@ -565,6 +951,7 @@ async function main() {
   const profileDir = createOwnedProfile(PROFILE_PREFIX);
   console.log("MOCKED_API synthetic fixtures only; no real login, account, provider, or storage writes.");
   console.log("This harness does not validate an actual generation provider.");
+  console.log("Legacy 4-field consent cases run first; independent 6-field policy/budget cases follow.");
 
   let child;
   let cdp;

@@ -4,7 +4,20 @@
 
 ## 2026-12-27 최신 상태 — 여기서 재개
 
-### 현재: 생성 전송 대상 동의 결합 완료 (F08)
+### 현재: OpenAI 연결·지속 예산 구현 (F08)
+
+- 후속 진행(2026-12-27): 최종 전체 백엔드368개(실패/오류/스킵0), test/bootJar 성공(6분16초). 아래 이전 부분 검증 범위를 대체한다. 실행 후 업무23테이블0행, 컨테이너 중단 확인. OpenAI·Google 설정은 로컬 `.env`와 프로세스 환경 모두 미설정이며 실제 로그인/유료 호출은 진행하지 않았다. 사용자의 API 키 개념 질문에 서비스용 비밀 인증키와 별도 API 과금 체계를 설명했다. 키 발급/유료 호출을 완료로 간주하지 않는다.
+- [실제 검증 준비 문서](openai-live-verification.md)에 합성 이력서·자기소개서·공고·문항과 한 번 호출/불명 시 중단/사용자 검토 후 가져오기 절차를 준비했다. 로컬 `.local/openai-live/synthetic-resume.docx`, `synthetic-cover-letter.docx`는 ZIP/XML 본문 일치만 확인했으며 실제 업로드·추출은 미검증이다. 개인 정보 없이 만든 파일이며 커밋하지 않는다. 지금은 키 없이 개발 가능하고, 실제 연결이 필요할 때 로컬 자격 증명을 설정한다.
+
+- 현재 `feature/openai-letter-generation`, base=`feature/generation-consent-binding`, [초안 PR #24](https://github.com/dongjun1580/apply-track/pull/24). 사용자가 OpenAI GPT-5.4 mini·앱 월$5 제안에 진행을 요청해 승인받았다. 아래 이전의 공급자 미승인 설명보다 이 기록을 우선한다. [연결 계약](openai-letter-integration-contract.md)·[검증 기록](openai-letter-validation.md) 참조.
+- 기존 JDK HttpClient/Jackson/PG로 고정 Responses 어댑터를 구현했다. 모델 `gpt-5.4-mini-2026-03-17`, 정책 `openai-letter-v1`, `store:false`, 도구/검색/파일 업로드 없음. 문항 ID enum·엄격한 JSON·한국어 답변 지시, 사용량 정산 후 후보 검증을 적용했다. 사용자 검토/가져오기와 실제 사이트 수동 제출은 유지한다.
+- V17의 월/예약2테이블은 UTC 앱 전체 월$5·호출당$0.10 사전 예약과 HELD/SETTLED를 처리한다. 예약 초과 실사용은 전액 계산하고 해당 월 새 호출을 차단한다. 불명 응답은 비용을 보존하고 자동 재호출하지 않는다. 가격 스냅샷·정확한 소유자 FK·작업당 단일 예약·짧은 독립 트랜잭션을 사용한다. 앱 계산값은 공급자 청구 상한이 아니다.
+- Cursor에 예산/core·HTTP·UI 초안을 분담한 뒤 통합 검토했다. 초기 중복 초안의 중복 catch/validator와 누락 import, 호출당 오류의 테스트 기대값을 수정했다. 프론트223개/lint/typecheck/build 통과. 최초 백엔드 전체361개 중360개 통과/1개 기대코드 오류를 수정한 후 최종 관련30개(HTTP20+PG7+정책3)와 bootJar를 통과했다. 전체368개를 최종 소스로 재실행했다는 뜻은 아니다. Chrome 합성 API 검증43조건·붙여넣기11조건 통과. 실제 모델 호출 검증이 아니다.
+- 독립 V16→V17 probe에서 기존 모든 테이블 행 보존·새 제약을 검증하고 ROLLBACK했다. 실제 PG V17 success·업무23테이블0행을 확인했다. 서버 HTTP78조건/readiness/health/홈HTML 통과. 종료 점검은 검증 기록에 갱신한다.
+- 실제 OpenAI 키는 미설정이다. 기존 비공개 `.env`를 수정하지 않았고 유료/외부 모델 호출은 없다. 다음은 [개발 설정](development.md)에 따라 로컬 키·명시적 활성화 후 비민감 합성1건의 실제 모델 접근/품질/요금 확인이다. 키를 채팅/커밋/Cursor에 보내지 않는다. Google·사람인 실제 연결 확인은 여전히 별도이며 사람인 승인 대기 상태를 발급 중단으로 단정하지 않는다.
+- 종료 시 프로젝트 컨테이너를 중단하고 볼륨/worktree를 보존한다. main 병합·배포는 하지 않는다. Cursor 예상 이용 기한은2027-01-08~09로 전달받았으나 실제 계정 만료는 미확정이다.
+
+### 직전: 생성 전송 대상 동의 결합 완료 (F08)
 
 - 현재 `feature/generation-consent-binding`, base=`feature/pasted-posting-import`, [초안 PR #23](https://github.com/dongjun1580/apply-track/pull/23). [전송 대상 계약](generation-consent-binding-contract.md)·[검증](generation-consent-binding-validation.md)이 기준이다. 실제 AI 제공자/SDK/외부 호출/비용은 없다.
 - 새 생성·실패 재요청은 화면 capability에서 확인한 `expectedProviderName`/`expectedModelName`을 보내며 현재 이름과 다르면409 `GENERATION_POLICY_CHANGED`/행 없음으로 거절한다. 이전 body는 저장 결과 재조회용으로 허용하며 대상이 제공되면 저장된 이름과도 비교한다. 기존 지문·V16·과거 행·가져오기를 유지한다. 명시적 null/다른 JSON 타입은 웹 어댑터 JsonNode로 누락과 구분하고 내부에는 문자열만 전달한다.

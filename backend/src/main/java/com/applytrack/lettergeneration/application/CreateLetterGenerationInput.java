@@ -1,7 +1,6 @@
 package com.applytrack.lettergeneration.application;
 
 import com.applytrack.lettergeneration.domain.LetterGenerationExpectedTarget;
-import com.applytrack.lettergeneration.domain.LetterGenerationLimits;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -63,7 +62,7 @@ public record CreateLetterGenerationInput(
                 || !Boolean.TRUE.equals(externalTransmissionConfirmed)) {
             throw new LetterGenerationFailure.ConsentRequired();
         }
-        if (!LetterGenerationLimits.POLICY_VERSION.equals(policyVersion)) {
+        if (!validPolicyVersion(policyVersion)) {
             throw new LetterGenerationFailure.Invalid();
         }
         Set<String> kinds = new HashSet<>();
@@ -86,6 +85,19 @@ public record CreateLetterGenerationInput(
 
     public boolean hasExpectedTarget() {
         return LetterGenerationExpectedTarget.pairedPresent(expectedProviderName, expectedModelName);
+    }
+
+    static boolean validPolicyVersion(String policyVersion) {
+        if (policyVersion == null || policyVersion.isEmpty() || policyVersion.length() > 32
+                || !policyVersion.equals(policyVersion.trim())) {
+            return false;
+        }
+        for (int index = 0; index < policyVersion.length(); index++) {
+            if (Character.isISOControl(policyVersion.charAt(index))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void requireReplayTarget(StoredLetterGeneration stored) {

@@ -18,6 +18,7 @@ public final class LetterGenerationService implements LetterGenerationOperations
     private final ReadyFileQuery files;
     private final LetterOperations letters;
     private final Clock clock;
+    private final GenerationBudgetOperations budget;
 
     public LetterGenerationService(
             LetterGenerationStore store,
@@ -26,11 +27,23 @@ public final class LetterGenerationService implements LetterGenerationOperations
             LetterOperations letters,
             Clock clock
     ) {
+        this(store, provider, files, letters, clock, null);
+    }
+
+    public LetterGenerationService(
+            LetterGenerationStore store,
+            LetterGenerationProvider provider,
+            ReadyFileQuery files,
+            LetterOperations letters,
+            Clock clock,
+            GenerationBudgetOperations budget
+    ) {
         this.store = Objects.requireNonNull(store, "Letter generation store is required");
         this.provider = Objects.requireNonNull(provider, "Letter generation provider is required");
         this.files = Objects.requireNonNull(files, "Ready file query is required");
         this.letters = Objects.requireNonNull(letters, "Letter operations are required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
+        this.budget = budget;
     }
 
     public CreateLetterGenerationResult request(UUID owner, UUID applicationId, CreateLetterGenerationInput input) {
@@ -51,8 +64,10 @@ public final class LetterGenerationService implements LetterGenerationOperations
         }
         String providerName = provider.providerName();
         String modelName = provider.modelName();
+        String policyVersion = provider.policyVersion();
         if (!Objects.equals(providerName, input.expectedProviderName())
-                || !Objects.equals(modelName, input.expectedModelName())) {
+                || !Objects.equals(modelName, input.expectedModelName())
+                || !Objects.equals(policyVersion, input.policyVersion())) {
             throw new LetterGenerationFailure.PolicyChanged();
         }
         var inserted = store.insertNew(
@@ -83,11 +98,18 @@ public final class LetterGenerationService implements LetterGenerationOperations
         }
         store.requireVisibleApplication(owner, applicationId);
         boolean available = provider.available();
+        GenerationBillingPolicy policy = provider.policy();
+        GenerationBudgetStatus budgetStatus = null;
+        if (policy != null && budget != null) {
+            budgetStatus = budget.status(policy);
+        }
         return new LetterGenerationCapabilityView(
                 available,
-                available ? LetterGenerationLimits.POLICY_VERSION : null,
+                available ? provider.policyVersion() : null,
                 available ? provider.providerName() : null,
-                available ? provider.modelName() : null
+                available ? provider.modelName() : null,
+                policy,
+                budgetStatus
         );
     }
 

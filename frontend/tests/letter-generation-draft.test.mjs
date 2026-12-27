@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration, canStartLetterGeneration,
-  currentGenerationConsentTarget, generationBlockedReason, generationInputsFromSelection,
-  isConfirmedLetterGenerationCreateFailure, isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt,
-  nextLetterGenerationImportAttempt, providerUnavailableBanner, reviewedExtractionsForVersion,
-  selectedGenerationSources, shouldApplyLetterGenerationFetch,
+  buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration, canRetryLetterGenerationNow,
+  canStartLetterGeneration, currentGenerationConsentTarget, generationBlockedReason, generationBudgetExhausted,
+  generationBudgetExhaustedBanner, generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
+  isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt, nextLetterGenerationImportAttempt,
+  providerUnavailableBanner, reviewedExtractionsForVersion, selectedGenerationSources,
+  shouldApplyLetterGenerationFetch,
 } from "../src/lib/letter-generation-draft.ts";
 
 const applicationId = "12345678-1234-1234-1234-123456789012";
@@ -56,6 +57,24 @@ const coverExtraction = {
   id: coverExtractionId, documentVersionId: coverVersionId, status: "SUCCEEDED", reviewed: true, revision: 2,
 };
 const capability = { available: true, policyVersion: "policy-v1", providerName: "stub", modelName: "stub-model" };
+const billingPolicy = {
+  version: "openai-letter-v1", providerName: "OpenAI", modelName: "gpt-5.4-mini-2026-03-17", currency: "USD",
+  monthlyLimitMicros: 5000000, perCallLimitMicros: 100000, inputRateMicrosPerMillion: 750000,
+  outputRateMicrosPerMillion: 4500000, maxOutputTokens: 8000, store: false, trainingOptIn: false,
+  dataPolicyUrl: "https://developers.openai.com/api/docs/guides/your-data",
+  retentionNotice: "기본 비학습, 일부 로그 최대 30일, 예외 있음",
+};
+const openBudget = { periodStart: "2026-12-01", blocked: false, spentMicros: 0, reservedMicros: 0, remainingMicros: 5000000 };
+const exhaustedBudget = { periodStart: "2026-12-01", blocked: false, spentMicros: 4900000, reservedMicros: 100000, remainingMicros: 0 };
+const billedCapability = {
+  available: true, policyVersion: "openai-letter-v1", providerName: "OpenAI",
+  modelName: "gpt-5.4-mini-2026-03-17", policy: billingPolicy, budget: openBudget,
+};
+const exhaustedCapability = { ...billedCapability, budget: exhaustedBudget };
+const missingKeyCapability = {
+  available: false, policyVersion: null, providerName: null, modelName: null,
+  policy: billingPolicy, budget: openBudget,
+};
 
 test("requires both sources, confirmed questions, reviewed extractions, and available capability", () => {
   assert.equal(selectedGenerationSources(sources)?.resume.documentVersionId, resumeVersionId);
@@ -182,6 +201,66 @@ test("builds new create bodies from the current capability names and freezes the
     retryOf: null,
     possibleDuplicateCostAcknowledged: false,
   }), null);
+});
+
+test("blocks only new requests when budget is exhausted and keeps frozen replay plus import", () => {
+  assert.equal(generationBlockedReason({
+    application, preparation, sources, capability: billedCapability, resumeExtraction,
+    coverLetterExtraction: coverExtraction,
+  }), null);
+  assert.equal(generationBudgetExhausted(exhaustedCapability), true);
+  assert.equal(generationBlockedReason({
+    application, preparation, sources, capability: exhaustedCapability, resumeExtraction,
+    coverLetterExtraction: coverExtraction,
+  })?.includes("예산이 남아 있지 않아"), true);
+  assert.equal(canStartLetterGeneration({
+    application, preparation, sources, capability: exhaustedCapability, resumeExtraction,
+    coverLetterExtraction: coverExtraction, unresolvedCreate: false,
+  }), false);
+  assert.equal(canStartLetterGeneration({
+    application, preparation, sources, capability: exhaustedCapability, resumeExtraction,
+    coverLetterExtraction: coverExtraction, unresolvedCreate: true,
+  }), true);
+  assert.equal(canStartLetterGeneration({
+    application, preparation, sources, capability: missingKeyCapability, resumeExtraction,
+    coverLetterExtraction: coverExtraction, unresolvedCreate: true,
+  }), true);
+  assert.equal(canRetryLetterGenerationNow({
+    capability: exhaustedCapability, capabilityRefreshRequired: false, unresolvedCreate: false,
+  }), false);
+  assert.equal(canRetryLetterGenerationNow({
+    capability: exhaustedCapability, capabilityRefreshRequired: false, unresolvedCreate: true,
+  }), true);
+  assert.equal(canRetryLetterGenerationNow({
+    capability: missingKeyCapability, capabilityRefreshRequired: false, unresolvedCreate: true,
+  }), true);
+  assert.equal(canImportLetterGeneration("PREPARING", {
+    status: "SUCCEEDED", candidate: { answers: [], warnings: [] }, importedLetterId: null,
+  }, false), true);
+  assert.equal(providerUnavailableBanner(missingKeyCapability)?.includes("키가 없거나"), true);
+  assert.equal(generationBudgetExhaustedBanner(exhaustedCapability)?.includes("새 요청"), true);
+  assert.equal(generationBudgetExhaustedBanner(billedCapability), null);
+  const frozen = nextLetterGenerationCreateAttempt(null, buildLetterGenerationCreateRequest({
+    requestId: "b2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs: generationInputsFromSelection(resumeExtraction, coverExtraction),
+    capability: billedCapability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }));
+  const replay = nextLetterGenerationCreateAttempt(frozen, buildLetterGenerationCreateRequest({
+    requestId: "c2345678-1234-1234-1234-123456789012",
+    applicationRevision: 4,
+    preparationRevision: 7,
+    inputs: generationInputsFromSelection(resumeExtraction, coverExtraction),
+    capability: exhaustedCapability,
+    retryOf: null,
+    possibleDuplicateCostAcknowledged: false,
+  }));
+  assert.equal(replay.body, frozen.body);
+  assert.equal(JSON.parse(replay.body).policyVersion, "openai-letter-v1");
+  assert.equal("budget" in JSON.parse(replay.body), false);
 });
 
 test("classifies generation policy change as a confirmed no-job rejection", () => {

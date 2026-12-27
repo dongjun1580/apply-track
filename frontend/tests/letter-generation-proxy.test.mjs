@@ -41,6 +41,20 @@ const file = (id, name) => ({
   id, originalName: name, mediaType: "application/pdf", size: 2048, createdAt: "2026-12-21T01:00:00Z",
 });
 const capability = { available: false, policyVersion: null, providerName: null, modelName: null };
+const billedCapability = {
+  available: false,
+  policyVersion: null,
+  providerName: null,
+  modelName: null,
+  policy: {
+    version: "openai-letter-v1", providerName: "OpenAI", modelName: "gpt-5.4-mini-2026-03-17", currency: "USD",
+    monthlyLimitMicros: 5000000, perCallLimitMicros: 100000, inputRateMicrosPerMillion: 750000,
+    outputRateMicrosPerMillion: 4500000, maxOutputTokens: 8000, store: false, trainingOptIn: false,
+    dataPolicyUrl: "https://developers.openai.com/api/docs/guides/your-data",
+    retentionNotice: "기본 비학습, 일부 로그 최대 30일, 예외 있음",
+  },
+  budget: { periodStart: "2026-12-01", blocked: false, spentMicros: 0, reservedMicros: 0, remainingMicros: 5000000 },
+};
 const summary = {
   id: jobId,
   applicationId,
@@ -215,6 +229,20 @@ test("rejects invalid generation methods, queries, bodies, 204, list bodies, and
     )).status, 502);
   });
   await withUpstream(async () => globalThis.Response.json({ available: false }), async () => {
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations/capability`),
+      `/api/applications/${applicationId}/letter-generations/capability`,
+    )).status, 502);
+  });
+  await withUpstream(async () => globalThis.Response.json(billedCapability), async () => {
+    assert.equal((await proxyBackend(
+      jsonRequest(`/api/applications/${applicationId}/letter-generations/capability`),
+      `/api/applications/${applicationId}/letter-generations/capability`,
+    )).status, 200);
+  });
+  await withUpstream(async () => globalThis.Response.json({
+    ...billedCapability, budget: { ...billedCapability.budget, remainingMicros: 1 },
+  }), async () => {
     assert.equal((await proxyBackend(
       jsonRequest(`/api/applications/${applicationId}/letter-generations/capability`),
       `/api/applications/${applicationId}/letter-generations/capability`,
