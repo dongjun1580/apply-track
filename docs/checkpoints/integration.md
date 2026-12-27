@@ -1,6 +1,6 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T16:31:08Z
+- Updated (UTC): 2026-12-27T17:25:56Z
 - Work item: F08
 - Branch/worktree: feature/gemini-reviewed-transmission / H:/apply-track
 - Draft PR: https://github.com/dongjun1580/apply-track/pull/25 (base feature/openai-letter-generation)
@@ -11,11 +11,13 @@
 
 ## Validation
 
+2026-12-28 최종 전체: 백엔드378개 실패/오류/스킵0, test/bootJar 성공6분30초(test실재실행/bootJar UP-TO-DATE). .local/gemini-complete-regression.log/JUnit XML 합계 확인. 업무23테이블0행. 아래 이전 부분 검증보다 이 최종 전체 결과를 우선한다. API 합성 요청 JSON/schema/INCLUDED 제한/금지 메타데이터 부재 검사 완료. 실제 생성 없음.
+
 프론트232개/lint/typecheck/build PASS(이후 안내 문구/저장 기록 표시 보완). Chrome 합성API61조건, HTTP78조건/readiness/health/홈HTML PASS. compileJava/compileTestJava PASS32초. 최초 백엔드 전체376개 중375PASS/미설정503 순서 오류1건 수정. 이후 관련60개 중59PASS/새 통합 테스트 JSON 조립 오류1건 수정 후 그1개 재실행 PASS/bootJar 성공1분37초. 최종 전체 회귀를 재실행한 결과가 아님. 자세한 범위는 docs/gemini-reviewed-transmission-validation.md. V17→V18 기존 모든 행 보존/필수·불변 전송문 probe PASS/ROLLBACK. 실제 V18 success·업무23테이블0행.
 
 ## Running commands / sessions
 
-2026-12-28 후속 작업: 최종 전체 test/bootJar session10023 실행 중(.local/gemini-complete-regression.log). DB만 시작했으며 새 외부 생성 요청은 없다. API 단독 합성 요청 fixture/검증 절차는 별도 HTTP 담당 worktree에서 병렬 작성 중. 무료 프로젝트 답변 전에는 Gemini 활성·무료확인=false를 유지한다. 결과 확정 전 전체 통과로 기록하지 않는다.
+없음. 최종전체검증session10023 종료0, DB/프로젝트컨테이너중단. API단독 합성자료 병렬작성 Cursor 종료·검토통합 완료. 무료프로젝트답변전 Gemini활성·무료확인=false 유지. 실제 생성 요청 없음.
 
 없음. backend/frontend/db 중단, 활성 프로젝트 컨테이너와 전용 Chrome/프로필 없음. 볼륨/worktree 보존. main 병합·배포 없음. 담당 Cursor 프로세스 없음.
 

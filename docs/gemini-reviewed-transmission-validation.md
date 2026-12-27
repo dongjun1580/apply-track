@@ -8,6 +8,9 @@
 
 ## 현재 확인한 결과
 
+- 2026-12-28 최종 전체 재검증: 백엔드378개(실패/오류/스킵0), test/bootJar 성공6분30초. test 실제 재실행/bootJar UP-TO-DATE 확인. 아래 최초376개와 부분60개·단독1개 검증 이력을 이 최종 전체 결과가 대체한다. 실제 PG 업무23테이블0행, 모든 프로젝트 컨테이너 중단을 확인했다. `.local/gemini-complete-regression.log` 및 JUnit XML 합계를 확인했다.
+- 실제 API 준비: 사용자의 기존 키 사용 명시 지시에 따라 GetModel 읽기 전용 인증200/선택 모델 조회를 확인했고, 키 없음403/가짜 키400 비교도 확인했다. 비밀값은 ignored 로컬 `.env`에만 설정했다. [합성 요청 JSON](fixtures/gemini-live-request.json)의 외부 body/내부 payload/문항 enum/500자·INCLUDED 제한/원본 메타데이터 부재를 검사했다. 아직 generateContent·실제 문서 전송·생성 품질 확인은 하지 않았다. 무료 계정 여부는 인증 조회로 증명되지 않아 사용자 답변을 기다린다.
+
 - compileJava/compileTestJava 통과(32초).
 - 프론트232개(실패/취소/스킵0), lint·typecheck·build 통과. 이후 안내 문구만 명확히 수정했다.
 - `scripts/check-reviewed-transmission-migration.py`: 독립 스키마 V17→V18 모든 기존 행 보존, 기존 작업 전송문 NULL 유지, 승인 문구 필수 및 불변 제약 PASS 후 ROLLBACK.
