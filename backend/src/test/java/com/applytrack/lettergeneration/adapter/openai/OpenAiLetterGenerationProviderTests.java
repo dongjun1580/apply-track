@@ -140,14 +140,14 @@ class OpenAiLetterGenerationProviderTests {
     }
 
     @Test
-    void monthlyBudgetFailureDoesNotCallHttp() throws Exception {
+    void perCallBudgetFailureDoesNotCallHttp() throws Exception {
         SpyBudget budget = new SpyBudget();
         budget.reserveError = new GenerationBudgetFailure.LimitExceeded();
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = countingServer(requests, 200, completedBody(QUESTION_ID, "답", List.of("POSTING"), 1, 1));
         server.start();
         try (OpenAiLetterGenerationProvider provider = provider(server, budget)) {
-            assertFailure(() -> provider.generate(prompt("본문"), Duration.ofSeconds(5)), "BUDGET_EXCEEDED", true);
+            assertFailure(() -> provider.generate(prompt("본문"), Duration.ofSeconds(5)), "LIMIT_EXCEEDED", true);
             assertThat(requests.get()).isZero();
             assertThat(budget.events).containsExactly("reserve");
         } finally {
