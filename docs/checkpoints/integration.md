@@ -1,5 +1,14 @@
 # Checkpoint: integration
 
+## 2026-12-28 제출 확인·제출본 연결/열람 브라우저 검증 완료 (F05 일부)
+
+- Cursor에 분리 worktree `H:/apply-track-submission-browser`/`test/submission-browser`의 신규 스크립트만 배정했다. 통합 담당은 지원 완료 날짜/직접 제출 확인, 옛 문서 버전 고정, 확정 자기소개서 참조 계약을 대조한다.
+- 모든 API는 합성 구현으로 가로채고 실제 채용 사이트 제출·Google 로그인·파일 업로드/다운로드·DB 쓰기·AI 호출은 하지 않는다. 이력서 최신 버전과 다른 옛 버전, 확정/미확정 자기소개서를 구분해 검증한다. 제품 코드·의존성 변경은 계획하지 않는다.
+- 실제 Cursor 실행 메타데이터 Grok 4.7 256K High 확인. `scripts/check-submission-browser.mjs` 초안을 검토한 후 통합 담당이 현재/제출 당시 공고를 다른 값으로 구분하고 제출 버전 변경 시 확인 초기화·확정본 실제 사용 체크·미래일 input validity 검사를 보강했다. 보강 도중 누락한 TODAY 상수를 수정한 뒤 최종 Chrome16조건 PASS/FAIL0.
+- 준비 중 제출본 보관 차단, 제출 체크/미래일 차단, 정확한 제출 POST/revision·지원 완료, 제출 당시 공고 별도 표시, v1 선택/400 실패 유지/같은 요청 키 재시도·v2 최신과 분리·재조회 복원, DRAFT 제외·확정본 배타 참조·읽기 전용 상세·두 역할 재조회 보존을 확인했다. 합성 변경4회(성공3+의도한 실패1) 외 API/변경0건. 입증된 취소 조회1건은 별도 출력했다.
+- `node --check`·`--help` PASS, 외부 URL은 종료1 거절. 다운로드는 정확한 기존 파일 href만 확인했고 실행하지 않았다. 실제 Google·DB 영속·파일 바이너리·채용 사이트 제출·AI 검증은 범위 밖이다. 제품/의존성 변경 없음으로 기존 프론트234개/백엔드378개·빌드는 재실행하지 않았다.
+- 종료 시 프로젝트 컨테이너 중단·전용 Chrome/프로필 없음, 볼륨/worktree 보존. 로그 `.local/submission-browser-final.log`. 무료 Gemini 프로젝트 확인 대기는 유지하며 실제 생성 호출·설정 변경 없음. F05 전체 완료가 아니다.
+
 ## 2026-12-28 문항·직접 초안·확정/복사 브라우저 검증 완료 (F05 일부)
 
 - 통합 브랜치 `test/letter-workflow-browser-integration`, 검증 커밋 `bc90c74` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/27 (base test/application-list-browser-integration). 다음 재개 시 이 브랜치를 먼저 확인한다.

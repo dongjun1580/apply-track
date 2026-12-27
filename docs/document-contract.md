@@ -38,6 +38,8 @@ V11의 [확정·제출본 확장 계약](letter-confirmation-contract.md)은 아
 
 ## 실제 제출본
 
+2026-12-28 브라우저 추가 검증: `node scripts/check-submission-browser.mjs` Chrome16조건 PASS/FAIL0. 준비 중 보관 차단/지원 완료 기록, 현재와 별개인 제출 당시 공고, 최신v2와 분리된 제출v1 선택·400 뒤 동일 키 재시도·새로고침 복원, 사용 확인 재설정, 확정본만 선택·배타 참조·상세 열람·두 역할 보존을 합성 API로 검증했다. 다운로드는 href만 검사하며 실제 Google/DB/파일 바이너리/채용 사이트 제출을 대신하지 않는다. 확정본 출처 확장은 [확정 계약](letter-confirmation-contract.md)을 따른다.
+
 - GET `/api/applications/{id}/submitted-documents` → `{items:SubmittedDocumentView[]}`. 소유자·휴지통 검사, 준비 중이면 빈 목록 가능.
 - POST 같은 경로: `{requestId,kind,documentVersionId?,fileId?}`. source 둘 중 정확히 하나. SUBMITTED 지원에만 보관하며 준비 중은409 APPLICATION_NOT_SUBMITTED. 기존 버전의 kind/소유자와 READY 파일을 검사한다.
 - documentVersionId는 지정한 immutable 버전에 고정한다. fileId는 제출용 새 파일로서 document(inLibrary=false)와 version1과 제출 참조를 같은 트랜잭션으로 생성한다. 기본 목록에 자동 추가하지 않는다.
