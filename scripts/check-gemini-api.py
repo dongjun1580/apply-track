@@ -1,4 +1,4 @@
-"""Offline-first Gemini API smoke check. Generation runs only with --generate-once."""
+﻿"""Offline-first Gemini API smoke check. Generation runs only with --generate-once."""
 from __future__ import annotations
 
 import hashlib
@@ -46,11 +46,11 @@ def run_check(project_root, generate_once=False, transport=None, environ=None):
         _safe_path(root, ATTEMPT_RELATIVE)
         _safe_path(root, ANSWER_RELATIVE)
         settings = _resolve_settings(root, environ)
-        flags = _preflight_flags(settings, generation_requested)
+        flags = _preflight_flags(settings, False)
         if not generation_requested:
             return _result("PREFLIGHT", flags)
         if _attempt_exists(root):
-            return _result("BLOCKED", flags, "ALREADY_ATTEMPTED")
+            return _result("ALREADY_ATTEMPTED", flags, "ALREADY_ATTEMPTED")
         if (root / ANSWER_RELATIVE).exists():
             return _result("BLOCKED", flags, "RESULT_EXISTS")
         for flag, reason in (("keyConfigured", "KEY_MISSING"), ("enabled", "GENERATION_NOT_ENABLED"), ("freeProjectConfirmed", "FREE_CONFIRMATION_REQUIRED")):
@@ -58,18 +58,17 @@ def run_check(project_root, generate_once=False, transport=None, environ=None):
                 return _result("BLOCKED", flags, reason)
         return _generate_once(root, settings["GEMINI_API_KEY"], flags, transport)
     except _SafeFailure as failure:
-        flags = _preflight_flags({}, generation_requested)
+        flags = _preflight_flags({}, False)
         return _result(failure.status, flags, failure.code)
     except Exception:
-        flags = _preflight_flags({}, generation_requested)
+        flags = _preflight_flags({}, False)
         return _result("FAILED", flags, "CHECK_FAILED")
 
 
 def _resolve_settings(root, environ):
-    del root
     if environ is None:
         environ = os.environ
-    values = {}
+    values = _read_root_env(root)
     for key in CONFIG_KEYS:
         if key in environ:
             values[key] = environ[key]
@@ -134,6 +133,7 @@ def _attempt_exists(root):
 def _generate_once(root, key, flags, transport):
     body, question_id = _load_fixture(root)
     _create_attempt_marker(root)
+    flags = dict(flags, generationRequested=True)
     try:
         payload = _invoke_transport(transport, body, key)
         answer_text = _validate_response(payload, question_id)
@@ -204,7 +204,7 @@ def _create_attempt_marker(root):
         local_dir.mkdir(parents=True, exist_ok=True)
         fd = os.open(str(marker), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
-        raise _SafeFailure("BLOCKED", "ALREADY_ATTEMPTED")
+        raise _SafeFailure("ALREADY_ATTEMPTED", "ALREADY_ATTEMPTED")
     except OSError:
         raise _SafeFailure("FAILED", "ATTEMPT_MARKER_FAILED")
     try:
@@ -460,3 +460,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
