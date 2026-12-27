@@ -18,7 +18,21 @@ public record CreateLetterGenerationRequest(
         Boolean possibleDuplicateCostAcknowledged,
         JsonNode expectedProviderName,
         JsonNode expectedModelName
+,
+        com.applytrack.lettergeneration.application.ReviewedGenerationTransmission reviewedTransmission
 ) {
+    public CreateLetterGenerationRequest(UUID requestId,
+        Long applicationRevision,
+        Long preparationRevision,
+        List<LetterGenerationInputRequest> inputs,
+        Boolean incompleteSourceAcknowledged,
+        Boolean externalTransmissionConfirmed,
+        String policyVersion,
+        UUID retryOf,
+        Boolean possibleDuplicateCostAcknowledged,
+        JsonNode expectedProviderName,
+        JsonNode expectedModelName) { this(requestId, applicationRevision, preparationRevision, inputs, incompleteSourceAcknowledged, externalTransmissionConfirmed, policyVersion, retryOf, possibleDuplicateCostAcknowledged, expectedProviderName, expectedModelName, null); }
+
     public CreateLetterGenerationRequest(
             UUID requestId,
             Long applicationRevision,

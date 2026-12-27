@@ -5,11 +5,14 @@ import type { PreparationView } from "./preparation-response.ts";
 import { sourceForKind, type SourceSelectionView, type SourceView } from "./source-response.ts";
 import {
   isExpectedGenerationName, letterGenerationCreatePayload, type LetterGenerationCreateRequest,
-  type LetterGenerationInputRequest,
+  type LetterGenerationInputRequest, type ReviewedGenerationTransmission,
 } from "./letter-generation-request.ts";
 import {
-  letterGenerationBudgetOf, letterGenerationPolicyOf, type LetterGenerationCapability, type LetterGenerationView,
+  generationRequiresReviewedText, letterGenerationBudgetOf, letterGenerationPolicyOf,
+  letterGenerationTransmissionPolicyOf, reviewedTransmissionMaxChars, type LetterGenerationCapability,
+  type LetterGenerationView,
 } from "./letter-generation-response.ts";
+import { isReviewedTransmissionTextReady } from "./letter-generation-transmission.ts";
 
 export type LetterGenerationCreateAttempt = {
   requestId: string;
@@ -107,6 +110,17 @@ export function currentGenerationConsentTarget(capability: LetterGenerationCapab
   };
 }
 
+export function reviewedTransmissionPayload(
+  capability: LetterGenerationCapability | null,
+  text: string | null | undefined,
+  privacyConfirmed: boolean,
+): ReviewedGenerationTransmission | null | undefined {
+  if (!generationRequiresReviewedText(capability)) return undefined;
+  if (!privacyConfirmed || typeof text !== "string") return null;
+  if (!isReviewedTransmissionTextReady(text, reviewedTransmissionMaxChars(capability))) return null;
+  return { text, confirmed: true };
+}
+
 export function buildLetterGenerationCreateRequest(options: {
   requestId: string;
   applicationRevision: number;
@@ -115,9 +129,17 @@ export function buildLetterGenerationCreateRequest(options: {
   capability: LetterGenerationCapability | null;
   retryOf: string | null;
   possibleDuplicateCostAcknowledged: boolean;
+  reviewedTransmissionText?: string | null;
+  privacyConfirmed?: boolean;
 }): LetterGenerationCreateRequest | null {
   const target = currentGenerationConsentTarget(options.capability);
   if (!target) return null;
+  const reviewedTransmission = reviewedTransmissionPayload(
+    options.capability,
+    options.reviewedTransmissionText,
+    options.privacyConfirmed === true,
+  );
+  if (reviewedTransmission === null) return null;
   return letterGenerationCreatePayload({
     requestId: options.requestId,
     applicationRevision: options.applicationRevision,
@@ -130,11 +152,15 @@ export function buildLetterGenerationCreateRequest(options: {
     possibleDuplicateCostAcknowledged: options.possibleDuplicateCostAcknowledged,
     expectedProviderName: target.expectedProviderName,
     expectedModelName: target.expectedModelName,
+    ...(reviewedTransmission ? { reviewedTransmission } : {}),
   });
 }
 
 export function providerUnavailableBanner(capability: LetterGenerationCapability | null): string | null {
   if (!capability || capability.available) return null;
+  if (letterGenerationTransmissionPolicyOf(capability)) {
+    return "생성 제공자 키가 없거나 무료 계정 확인이 끝나지 않았습니다. 공개된 전송 정책은 확인할 수 있습니다. 새 요청은 할 수 없고, 이미 성공한 수정안은 가져와 볼 수 있습니다.";
+  }
   if (generationHasBillingPolicy(capability)) {
     return "생성 제공자 키가 없거나 아직 켜지지 않았습니다. 공개된 비용과 보관 정책은 확인할 수 있습니다. 새 요청은 할 수 없고, 이미 성공한 수정안은 가져와 볼 수 있습니다.";
   }
@@ -205,7 +231,12 @@ export function isLetterGenerationPolicyChanged(status: number, code: unknown): 
   return status === 409 && code === "GENERATION_POLICY_CHANGED";
 }
 
+export function isLetterGenerationPrivacyReviewRequired(status: number, code: unknown): boolean {
+  return (status === 400 || status === 409) && code === "GENERATION_PRIVACY_REVIEW_REQUIRED";
+}
+
 export function isConfirmedLetterGenerationCreateFailure(status: number, code: unknown): boolean {
+  if (isLetterGenerationPrivacyReviewRequired(status, code)) return true;
   if (status === 400 || status === 404 || status === 413 || status === 429 || status === 503) return true;
   if (status === 409 && (code === "REQUEST_CONFLICT" || code === "REVISION_CONFLICT"
     || code === "PREPARATION_CLOSED" || code === "QUESTIONS_NOT_CONFIRMED" || code === "SOURCE_REQUIRED"
@@ -258,6 +289,17 @@ export function shouldApplyLetterGenerationFetch(options: {
 
 export function retryRequiresDuplicateCostAck(job: LetterGenerationView | null): boolean {
   return job?.status === "OUTCOME_UNKNOWN";
+}
+
+export function retryDuplicateAckLabel(capability: LetterGenerationCapability | null): string {
+  if (letterGenerationTransmissionPolicyOf(capability)?.freeTierOnly) {
+    return "이전 호출이 이미 처리되었을 수 있음을 확인했습니다. 유료로 자동 전환하지 않습니다.";
+  }
+  return "이전 호출 비용이 이미 발생했을 수 있음을 확인했습니다.";
+}
+
+export function storedReviewedTransmissionText(job: LetterGenerationView | null): string | null {
+  return typeof job?.reviewedTransmissionText === "string" ? job.reviewedTransmissionText : null;
 }
 
 export function canRetryLetterGeneration(job: LetterGenerationView | null): boolean {

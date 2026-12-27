@@ -407,6 +407,43 @@ class LetterGenerationHttpTests {
     }
 
     @Test
+    void reviewedTransmissionSurvivesWorkerReplayAndPreservesEveryOriginal() throws Exception {
+        UUID owner = linkedOwner("reviewed-flow");
+        ReadyApplication ready = readyApplication(owner, "Original resume text", "Original cover text");
+        java.util.Map<String, java.util.List<String>> originals = new java.util.LinkedHashMap<>();
+        for (String table : java.util.List.of("file_asset", "document", "document_version", "content_extraction")) {
+            originals.put(table, jdbc.queryForList("select to_jsonb(t)::text from " + table
+                    + " t where owner_id=? order by id", String.class, owner));
+        }
+        UUID request = UUID.randomUUID();
+        String ordinary = ready.createBody(request).stripTrailing();
+        String body = ordinary.substring(0, ordinary.length() - 1)
+                + ",\"reviewedTransmission\":{\"text\":\"Synthetic reviewed experience\",\"confirmed\":true}}";
+        MvcResult created = mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted()).andReturn();
+        String job = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        worker.runOnce();
+        assertThat(provider.lastPrompt().reviewedTransmissionText()).isEqualTo("Synthetic reviewed experience");
+        assertThat(provider.lastPrompt().sources()).isEmpty();
+        mvc.perform(get(base(ready.applicationId()) + "/" + job).with(authentication(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.reviewedTransmissionText").value("Synthetic reviewed experience"));
+        provider.unavailable();
+        mvc.perform(post(base(ready.applicationId())).with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(job));
+        mvc.perform(post(base(ready.applicationId())).with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("Synthetic reviewed experience", "Edited experience")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+        assertThat(provider.calls()).isEqualTo(1);
+        for (var original : originals.entrySet()) {
+            assertThat(jdbc.queryForList("select to_jsonb(t)::text from " + original.getKey()
+                    + " t where owner_id=? order by id", String.class, owner)).isEqualTo(original.getValue());
+        }
+    }
+
+    @Test
     void createAcceptsThenReplaysSameRequestAndRejectsDifferentFingerprint() throws Exception {
         UUID owner = linkedOwner("generation-replay");
         ReadyApplication ready = readyApplication(owner, "이력서 본문", "자소서 본문");

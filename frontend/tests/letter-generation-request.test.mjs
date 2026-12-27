@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isExpectedGenerationName, isLetterGenerationCreateRequest, isLetterGenerationImportRequest,
-  letterGenerationCreatePayload, letterGenerationImportPayload, parseLetterGenerationJsonBody,
+  isReviewedGenerationTransmission, letterGenerationCreatePayload, letterGenerationImportPayload,
+  parseLetterGenerationJsonBody,
 } from "../src/lib/letter-generation-request.ts";
 
 const requestId = "12345678-1234-1234-1234-123456789012";
@@ -66,6 +67,47 @@ test("rejects partial, null, control, untrimmed, and overlong expected names", (
   assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, expectedModelName: 1 }), false);
   assert.equal(isLetterGenerationCreateRequest({ ...namedCreate, extra: true }), false);
   assert.equal(letterGenerationCreatePayload({ ...namedCreate, expectedProviderName: "stub\n" }), null);
+});
+
+test("keeps legacy create bodies and accepts reviewed transmission at the end", () => {
+  const reviewed = {
+    ...namedCreate,
+    reviewedTransmission: { text: "검토한 전송 글", confirmed: true },
+  };
+  assert.equal(isLetterGenerationCreateRequest(create), true);
+  assert.equal("reviewedTransmission" in letterGenerationCreatePayload(create), false);
+  assert.equal(isLetterGenerationCreateRequest({ ...create, reviewedTransmission: null }), true);
+  assert.equal(letterGenerationCreatePayload({ ...create, reviewedTransmission: null }).reviewedTransmission, null);
+  assert.equal(isLetterGenerationCreateRequest(reviewed), true);
+  assert.deepEqual(letterGenerationCreatePayload(reviewed).reviewedTransmission, reviewed.reviewedTransmission);
+  assert.equal(JSON.stringify(letterGenerationCreatePayload(reviewed)).endsWith(
+    `"reviewedTransmission":{"text":"검토한 전송 글","confirmed":true}}`,
+  ), true);
+  assert.equal(isReviewedGenerationTransmission({ text: "a".repeat(60000), confirmed: true }), true);
+});
+
+test("rejects unconfirmed, empty, oversized, nul, and extra reviewed transmission fields", () => {
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "검토한 전송 글", confirmed: false },
+  }), false);
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "", confirmed: true },
+  }), false);
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "a".repeat(60001), confirmed: true },
+  }), false);
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "검토\u0000글", confirmed: true },
+  }), false);
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "검토한 전송 글", confirmed: true, extra: true },
+  }), false);
+  assert.equal(isLetterGenerationCreateRequest({
+    ...namedCreate, reviewedTransmission: { text: "검토한 전송 글" },
+  }), false);
+  assert.equal(letterGenerationCreatePayload({
+    ...namedCreate, reviewedTransmission: { text: "검토한 전송 글", confirmed: false },
+  }), null);
 });
 
 test("rejects missing consent, extra keys, one source, and invalid retry fields", () => {

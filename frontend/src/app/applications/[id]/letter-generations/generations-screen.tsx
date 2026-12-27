@@ -13,19 +13,25 @@ import {
   buildLetterGenerationCreateRequest, canStartLetterGeneration, currentGenerationConsentTarget,
   generationBlockedReason, generationBudgetExhausted, generationBudgetExhaustedBanner,
   generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
-  isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt, providerUnavailableBanner,
+  isLetterGenerationPolicyChanged, isLetterGenerationPrivacyReviewRequired,
+  nextLetterGenerationCreateAttempt, providerUnavailableBanner,
   reviewedExtractionsForVersion, selectedGenerationSources, shouldApplyLetterGenerationFetch,
   type LetterGenerationCreateAttempt,
 } from "@/lib/letter-generation-draft";
+import {
+  composeReviewedTransmissionDraft, isReviewedTransmissionTextReady, loadAllExtractionPreviewText,
+  reviewedTransmissionSeedKey,
+} from "@/lib/letter-generation-transmission";
 import GenerationPolicyPanel, { generationTransmissionConsentLabel } from "./generation-policy-panel";
+import ReviewedTransmissionPanel from "./reviewed-transmission-panel";
 import {
   apiLetterGenerationCapabilityPath, apiLetterGenerationCreatePath, apiLetterGenerationListPath,
   letterGenerationJobHref, letterGenerationListHref, LETTER_GENERATION_LIST_DEFAULTS,
 } from "@/lib/letter-generation-query";
 import {
-  isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus, isLetterGenerationSummaryPage,
-  isLetterGenerationView, letterGenerationStatusLabel, type LetterGenerationCapability,
-  type LetterGenerationSummary,
+  generationRequiresReviewedText, isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus,
+  isLetterGenerationSummaryPage, isLetterGenerationView, letterGenerationStatusLabel,
+  reviewedTransmissionMaxChars, type LetterGenerationCapability, type LetterGenerationSummary,
 } from "@/lib/letter-generation-response";
 import { isPreparationView, type PreparationView } from "@/lib/preparation-response";
 import { isSourceSelectionView, type SourceSelectionView } from "@/lib/source-response";
@@ -63,6 +69,9 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
   }
   if (status === 429) return "진행 중인 생성 작업이 있어 새 요청을 받지 못했습니다.";
   if (status === 503) return "생성 제공자가 아직 준비되지 않았습니다. 기존 작업은 그대로 볼 수 있습니다.";
+  if (isLetterGenerationPrivacyReviewRequired(status, problem?.code)) {
+    return "전송 글에 개인정보로 보이는 값이 남아 있을 수 있습니다. 글을 다시 확인하고 가린 뒤 다시 동의해 주세요. 일치한 값은 표시하지 않습니다.";
+  }
   if (status === 400 && (problem?.code === "CONSENT_REQUIRED" || problem?.code === "INVALID_LETTER")) {
     return "전송 확인과 요청 내용을 확인해 주세요. 선택한 내용은 유지됩니다.";
   }
@@ -126,6 +135,12 @@ export default function LetterGenerationsScreen({
   const [totalPages, setTotalPages] = useState(0);
   const [incompleteAck, setIncompleteAck] = useState(false);
   const [transmissionAck, setTransmissionAck] = useState(false);
+  const [privacyAck, setPrivacyAck] = useState(false);
+  const [reviewedText, setReviewedText] = useState("");
+  const [reviewedLoading, setReviewedLoading] = useState(false);
+  const [reviewedFailed, setReviewedFailed] = useState(false);
+  const [reviewedMessage, setReviewedMessage] = useState("");
+  const [reviewedReload, setReviewedReload] = useState(0);
   const [loadMessage, setLoadMessage] = useState("불러오는 중입니다.");
   const [loadFailed, setLoadFailed] = useState(false);
   const [reload, setReload] = useState(0);
@@ -141,6 +156,9 @@ export default function LetterGenerationsScreen({
   const loadGeneration = useRef(0);
   const capabilityGeneration = useRef(0);
   const capabilityController = useRef<AbortController | null>(null);
+  const reviewedGeneration = useRef(0);
+  const reviewedController = useRef<AbortController | null>(null);
+  const lastReviewedSeedKey = useRef<string | null>(null);
   const loadedApplicationId = useRef(applicationId);
 
   const signedIn = login?.kind === "signed-in";
@@ -155,7 +173,19 @@ export default function LetterGenerationsScreen({
     unresolvedCreate: createRetry,
   });
   const consentTarget = currentGenerationConsentTarget(capability);
+  const requiresReviewedText = generationRequiresReviewedText(capability);
+  const reviewedReady = !requiresReviewedText || (
+    !reviewedLoading && !reviewedFailed
+    && isReviewedTransmissionTextReady(reviewedText, reviewedTransmissionMaxChars(capability))
+    && privacyAck
+  );
   const formReady = Boolean(application && preparation && sources && (capability || capabilityRefreshRequired));
+
+  function resetFinalConfirmations() {
+    setIncompleteAck(false);
+    setTransmissionAck(false);
+    setPrivacyAck(false);
+  }
 
   useEffect(() => {
     const abort = new AbortController();
@@ -188,6 +218,9 @@ export default function LetterGenerationsScreen({
       setCoverLetterExtractionId("");
       setIncompleteAck(false);
       setTransmissionAck(false);
+      setPrivacyAck(false);
+      setReviewedText("");
+      lastReviewedSeedKey.current = null;
       setCapabilityRefreshRequired(false);
     }
     const capabilityEpoch = ++capabilityGeneration.current;
@@ -264,8 +297,7 @@ export default function LetterGenerationsScreen({
           setCapability(capabilityData);
           setCapabilityRefreshRequired(false);
           if (!createAttempt.current) {
-            setIncompleteAck(false);
-            setTransmissionAck(false);
+            resetFinalConfirmations();
           }
         }
         setResumeExtractions(resumeItems);
@@ -288,12 +320,134 @@ export default function LetterGenerationsScreen({
     return () => abort.abort();
   }, [applicationId, page, reload]);
 
+  useEffect(() => {
+    if (createRetry || !requiresReviewedText) {
+      setReviewedLoading(false);
+      if (!requiresReviewedText) {
+        setReviewedFailed(false);
+        setReviewedMessage("");
+      }
+      return;
+    }
+    if (!application || !preparation) {
+      setReviewedLoading(false);
+      return;
+    }
+    if (!resumeExtraction || !coverLetterExtraction) {
+      lastReviewedSeedKey.current = null;
+      setReviewedText("");
+      setReviewedLoading(false);
+      setReviewedFailed(false);
+      setReviewedMessage(selected ? "검토된 읽기 결과를 고르면 전송 글을 구성합니다." : "");
+      return;
+    }
+    const resume = resumeExtraction;
+    const cover = coverLetterExtraction;
+    const currentApplication = application;
+    const currentPreparation = preparation;
+    const seedKey = reviewedTransmissionSeedKey({
+      applicationId,
+      resume: {
+        id: resume.id,
+        documentVersionId: resume.documentVersionId,
+        revision: resume.revision,
+      },
+      coverLetter: {
+        id: cover.id,
+        documentVersionId: cover.documentVersionId,
+        revision: cover.revision,
+      },
+      posting: {
+        companyName: currentApplication.companyName,
+        postingTitle: currentApplication.postingTitle,
+        jobDescription: currentApplication.jobDescription,
+        qualifications: currentApplication.qualifications,
+      },
+      questions: currentPreparation.questions.map(question => ({
+        id: question.id,
+        position: question.position,
+        prompt: question.prompt,
+        limitValue: question.limitValue,
+        limitUnit: question.limitUnit,
+        spacePolicy: question.spacePolicy,
+      })),
+    });
+    if (seedKey === lastReviewedSeedKey.current) {
+      setReviewedLoading(false);
+      return;
+    }
+    const abort = new AbortController();
+    const current = ++reviewedGeneration.current;
+    reviewedController.current?.abort();
+    reviewedController.current = abort;
+    setReviewedLoading(true);
+    setReviewedFailed(false);
+    setReviewedMessage("전송 글을 구성하는 중입니다.");
+    async function loadReviewedSources() {
+      try {
+        const [resumeText, coverLetterText] = await Promise.all([
+          loadAllExtractionPreviewText({
+            extractionId: resume.id,
+            documentVersionId: resume.documentVersionId,
+            charCount: resume.charCount,
+            signal: abort.signal,
+          }),
+          loadAllExtractionPreviewText({
+            extractionId: cover.id,
+            documentVersionId: cover.documentVersionId,
+            charCount: cover.charCount,
+            signal: abort.signal,
+          }),
+        ]);
+        if (!shouldApplyLetterGenerationFetch({
+          generation: current, currentGeneration: reviewedGeneration.current, aborted: abort.signal.aborted,
+        })) return;
+        setReviewedText(composeReviewedTransmissionDraft({
+          resumeText,
+          coverLetterText,
+          companyName: currentApplication.companyName,
+          postingTitle: currentApplication.postingTitle,
+          jobDescription: currentApplication.jobDescription,
+          qualifications: currentApplication.qualifications,
+          questions: currentPreparation.questions.map(question => ({
+            position: question.position,
+            prompt: question.prompt,
+            limitValue: question.limitValue,
+            limitUnit: question.limitUnit,
+            spacePolicy: question.spacePolicy,
+          })),
+        }));
+        lastReviewedSeedKey.current = seedKey;
+        resetFinalConfirmations();
+        setReviewedLoading(false);
+        setReviewedMessage("전송 글을 확인한 뒤 필요한 내용을 고쳐 주세요.");
+      } catch (error) {
+        if (!shouldApplyLetterGenerationFetch({
+          generation: current, currentGeneration: reviewedGeneration.current, aborted: abort.signal.aborted,
+        })) return;
+        lastReviewedSeedKey.current = null;
+        setReviewedText("");
+        setReviewedLoading(false);
+        setReviewedFailed(true);
+        setReviewedMessage(koreanError(error, "전송 글을 구성하지 못했습니다. 선택한 내용은 유지됩니다."));
+        resetFinalConfirmations();
+      }
+    }
+    void loadReviewedSources();
+    return () => abort.abort();
+  }, [
+    applicationId, application, preparation, resumeExtraction, coverLetterExtraction, requiresReviewedText,
+    createRetry, reviewedReload,
+  ]);
+
   useEffect(() => () => {
     generation.current += 1;
     loadGeneration.current += 1;
     capabilityGeneration.current += 1;
+    reviewedGeneration.current += 1;
     controller.current?.abort();
     capabilityController.current?.abort();
+    reviewedController.current?.abort();
   }, [applicationId]);
 
   async function refreshCapability() {
@@ -320,8 +474,7 @@ export default function LetterGenerationsScreen({
       setCapability(data);
       setCapabilityRefreshRequired(false);
       if (!createAttempt.current) {
-        setIncompleteAck(false);
-        setTransmissionAck(false);
+        resetFinalConfirmations();
       }
       setFailed(false);
       setMessage("현재 전송 대상을 다시 확인했습니다. 제공자와 모델을 확인한 뒤 다시 동의해 주세요.");
@@ -355,6 +508,10 @@ export default function LetterGenerationsScreen({
         setFailed(true); setMessage("내용 완전성 확인과 외부 전송 동의를 각각 체크해 주세요.");
         return;
       }
+      if (requiresReviewedText && !reviewedReady) {
+        setFailed(true); setMessage("전송 글을 확인하고 개인정보 제거를 체크한 뒤에만 요청할 수 있습니다.");
+        return;
+      }
       const inputs = generationInputsFromSelection(resumeExtraction, coverLetterExtraction);
       const payload = inputs ? buildLetterGenerationCreateRequest({
         requestId: crypto.randomUUID(),
@@ -364,6 +521,8 @@ export default function LetterGenerationsScreen({
         capability,
         retryOf: null,
         possibleDuplicateCostAcknowledged: false,
+        reviewedTransmissionText: requiresReviewedText ? reviewedText : undefined,
+        privacyConfirmed: requiresReviewedText ? privacyAck : undefined,
       }) : null;
       createAttempt.current = nextLetterGenerationCreateAttempt(null, payload);
     } else if (resumeExtraction && coverLetterExtraction) {
@@ -402,10 +561,13 @@ export default function LetterGenerationsScreen({
         capabilityGeneration.current += 1;
         capabilityController.current?.abort();
         setCapabilityRefreshing(false);
-        setIncompleteAck(false);
-        setTransmissionAck(false);
+        resetFinalConfirmations();
         setCapability(null);
         setCapabilityRefreshRequired(true);
+      }
+      if (isLetterGenerationPrivacyReviewRequired(response.status, problemOf(data)?.code)) {
+        setPrivacyAck(false);
+        setTransmissionAck(false);
       }
       if (!response.ok) throw new Error(mutationMessage(response.status, data, "수정안 생성 작업을 만들지 못했습니다."));
       if (!isLetterGenerationCreateSuccessStatus(response.status) || !isLetterGenerationView(data, { applicationId })) {
@@ -479,7 +641,7 @@ export default function LetterGenerationsScreen({
               : <p>
                 <label htmlFor="extraction-RESUME">검토된 읽기 결과</label>
                 <select id="extraction-RESUME" value={resumeExtractionId} disabled={busy || createRetry}
-                  onChange={event => setResumeExtractionId(event.target.value)}>
+                  onChange={event => { setResumeExtractionId(event.target.value); resetFinalConfirmations(); }}>
                   {resumeExtractions.map(item => <option key={item.id} value={item.id}>
                     검토 번호 {item.revision} · {item.charCount ?? 0}자 · {item.file.originalName}
                   </option>)}
@@ -496,7 +658,7 @@ export default function LetterGenerationsScreen({
               : <p>
                 <label htmlFor="extraction-COVER_LETTER">검토된 읽기 결과</label>
                 <select id="extraction-COVER_LETTER" value={coverLetterExtractionId} disabled={busy || createRetry}
-                  onChange={event => setCoverLetterExtractionId(event.target.value)}>
+                  onChange={event => { setCoverLetterExtractionId(event.target.value); resetFinalConfirmations(); }}>
                   {coverLetterExtractions.map(item => <option key={item.id} value={item.id}>
                     검토 번호 {item.revision} · {item.charCount ?? 0}자 · {item.file.originalName}
                   </option>)}
@@ -514,6 +676,23 @@ export default function LetterGenerationsScreen({
           {question.position}. {question.prompt} · {question.confirmed ? "확인됨" : "미확인"}
         </p>)}
       </section>
+
+      {requiresReviewedText && <ReviewedTransmissionPanel
+        capability={capability}
+        text={reviewedText}
+        privacyAck={privacyAck}
+        disabled={busy || createRetry}
+        loading={reviewedLoading}
+        loadFailed={reviewedFailed}
+        loadMessage={reviewedMessage}
+        missingStoredText={false}
+        onTextChange={value => { setReviewedText(value); resetFinalConfirmations(); setFailed(false); setMessage(""); }}
+        onPrivacyAckChange={value => { setPrivacyAck(value); setFailed(false); setMessage(""); }}
+        onReload={() => {
+          lastReviewedSeedKey.current = null;
+          setReviewedReload(value => value + 1);
+        }}
+      />}
 
       <section className="status-card" aria-labelledby="consent-heading">
         <h2 id="consent-heading">전송 전 확인</h2>
@@ -537,7 +716,7 @@ export default function LetterGenerationsScreen({
         {blocked && !createRetry && <p className="note">{blocked}</p>}
         {createRetry && <p className="note">이전 생성 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
         <p>
-          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || !capability?.available || capabilityRefreshRequired || generationBudgetExhausted(capability)))}
+          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || !reviewedReady || !capability?.available || capabilityRefreshRequired || generationBudgetExhausted(capability)))}
             onClick={() => { void createGeneration(); }}>
             {busy ? "요청 중" : createRetry ? "같은 요청으로 다시 만들기" : "수정안 생성 요청"}
           </button>

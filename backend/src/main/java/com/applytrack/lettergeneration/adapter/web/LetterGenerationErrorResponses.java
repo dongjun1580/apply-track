@@ -28,6 +28,10 @@ final class LetterGenerationErrorResponses {
             status = 404;
             code = "LETTER_GENERATION_NOT_FOUND";
             detail = "생성 작업을 찾지 못했습니다.";
+        } else if (error instanceof LetterGenerationFailure.PrivacyReviewRequired) {
+            status = 400;
+            code = "GENERATION_PRIVACY_REVIEW_REQUIRED";
+            detail = "Review and confirm transmission text after removing private information.";
         } else if (error instanceof LetterGenerationFailure.ConsentRequired) {
             status = 400;
             code = "CONSENT_REQUIRED";

@@ -11,7 +11,7 @@ public final class GenerationProviderFailure extends RuntimeException {
     }
 
     private static String safeCode(String code) {
-        return code != null && java.util.Set.of("PROVIDER_ERROR", "BUDGET_EXCEEDED", "LIMIT_EXCEEDED", "OUTPUT_INVALID", "OUTPUT_LIMIT_EXCEEDED", "TIMEOUT", "WORKER_INTERRUPTED").contains(code) ? code : "PROVIDER_ERROR";
+        return code != null && java.util.Set.of("PROVIDER_ERROR", "QUOTA_EXCEEDED", "BUDGET_EXCEEDED", "LIMIT_EXCEEDED", "OUTPUT_INVALID", "OUTPUT_LIMIT_EXCEEDED", "TIMEOUT", "WORKER_INTERRUPTED").contains(code) ? code : "PROVIDER_ERROR";
     }
     public String code() {
         return code;

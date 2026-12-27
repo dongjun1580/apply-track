@@ -1,28 +1,43 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T12:20:13Z
+## 2026-12-28 전송문 편집 보존 완료
+
+- 별도 worktree `H:/apply-track-reviewed-ux`에서 Cursor 기본 모델의 실제 실행 메타데이터 `Grok 4.7 256K High`를 확인했다. 코드 리뷰와 두 프론트 파일 수정 초안을 회수하고 통합 담당이 검토했다. 개인 키트·비밀 설정은 전달하지 않았다.
+- 같은 문서 추출 ID/버전/검토 revision·공고·문항에는 기존 편집문을 유지하는 seed key를 추가했다. 정책 재확인·확정 실패·목록 페이지 이동은 원문 재구성 사유에서 제외한다. 실제 원본 변경·명시적 재시도에는 새로 구성한다.
+- 수정 전 브라우저 회귀에서 개인정보 검토 실패·정책 재확인·페이지 이동 3건 실패를 재현했다. 수정 후 전체64조건 PASS/FAIL0. 컨테이너 시작 대기 부족으로 발생한 탐색 실패는 제품 회귀 결과에서 구분했고 시작 후 재검증했다.
+- 프론트 전체234개 PASS. 새 테스트의 ESLint 전역 선언 오류를 `globalThis.structuredClone`으로 고친 뒤 관련6개 재실행 PASS, lint/typecheck/build PASS. 테스트 실패/스킵0. 백엔드 코드는 변경하지 않아 기존378개를 재실행하지 않았다.
+- 실행 종료: 프로젝트 컨테이너 중단, 테스트 전용 Chrome 종료. 볼륨과 분리 worktree 보존. main 병합·배포 없음. 로그는 `.local/reviewed-edit-{red,green,frontend,frontend-final}.log`에 보관했다.
+- 실제 Gemini 생성은 호출하지 않았다. 무료 프로젝트 확인은 미완료이며 기존 비활성 설정을 유지한다.
+
+- Updated (UTC): 2026-12-27T17:56:14Z
 - Work item: F08
-- Branch: feature/openai-letter-generation
-- Worktree: H:/apply-track
-- Reviewed implementation commit: cdaa93a
-- Draft PR: https://github.com/dongjun1580/apply-track/pull/24
+- Branch/worktree: feature/gemini-reviewed-transmission / H:/apply-track
+- Draft PR: https://github.com/dongjun1580/apply-track/pull/25 (base feature/openai-letter-generation)
 
 ## Progress
 
-OpenAI GPT-5.4 mini·앱 월$5 제안 승인 후 예산/core·HTTP·화면의 Cursor 초안을 통합했다. 기본 비활성, 실제키 미설정, 새 SDK 없음. V17 공유 UTC 예산 예약/보류/정산과 비용/보관 동의를 구현했다. 최초 중복 초안의 중복 catch/validator·누락 import·테스트 기대코드 오류를 수정했다.
+API 단독 실행기 추가: scripts/check-gemini-api.py. 기본은 네트워크/쓰기 없는 preflight, 명시 --generate-once+운영자 무료확인/활성 설정이 있을 때만 합성1건. 고정 HTTPS/fixture, 리디렉션·재시도 없음, 배타적 시도기록·기존 결과 보호. Cursor 초안의 .env설정 해석/상태 오류를 검토·수정했고 중복읽기·불필요한 분기 정리/파일 전체쓰기/추가 파일 입력 거절을 보완했다.
+
+사용자 승인대로 원본 보존/개인정보·기밀 제거/확인 후 무료 Gemini 전송 흐름을 구현했다. 검토문 편집·가림 제안·명시적 확인·변경 시 확인 초기화, V18 불변 작업 입력·정확 요청 지문·과거 조회·재요청, 검토문만 보내는 Gemini HTTP를 통합했다. 새 SDK/환경 없음. 기본 Gemini는 키/활성/무료 프로젝트 확인이 모두 필요하며 유료 OpenAI 자동 대체 없음.
 
 ## Validation
 
-프론트223개/lint/typecheck/build PASS. 최초 백엔드 전체361개 중360개 PASS/1개 기대코드 오류 수정 후 최종 관련30개(HTTP20·PG7·정책3)와 bootJar PASS. 전체368개 최종 재실행은 아님. 독립 V16→V17 기존 모든 행 보존·제약 probe PASS/ROLLBACK. Chrome 합성 API43조건·붙여넣기11조건 PASS. 서버 HTTP78조건/readiness UP/health200/홈HTML200 PASS. V17 success·업무23테이블0행. 실제키/유료 모델 호출/실제품질은 미검증.
+실행기 오프라인18개 실패/오류/스킵0 PASS. 임시.env/가짜 HTTP/동시 재요청/타임아웃/429/5xx/리디렉션/응답 상한/모델·문항·UTF16제한/비밀출력/파일보호 확인. 실제로는 기본 preflight만 실행해 keyConfiguredtrue/enabledfalse/freeProjectConfirmedfalse/readyfalse/generationRequestedfalse 확인. 실제 시도/결과 파일 생성 없음. 백엔드378개 회귀는 코드 무변경으로 재실행하지 않았다. 현재 실제 생성 호출은0회다.
+
+2026-12-28 최종 전체: 백엔드378개 실패/오류/스킵0, test/bootJar 성공6분30초(test실재실행/bootJar UP-TO-DATE). .local/gemini-complete-regression.log/JUnit XML 합계 확인. 업무23테이블0행. 아래 이전 부분 검증보다 이 최종 전체 결과를 우선한다. API 합성 요청 JSON/schema/INCLUDED 제한/금지 메타데이터 부재 검사 완료. 실제 생성 없음.
+
+프론트232개/lint/typecheck/build PASS(이후 안내 문구/저장 기록 표시 보완). Chrome 합성API61조건, HTTP78조건/readiness/health/홈HTML PASS. compileJava/compileTestJava PASS32초. 최초 백엔드 전체376개 중375PASS/미설정503 순서 오류1건 수정. 이후 관련60개 중59PASS/새 통합 테스트 JSON 조립 오류1건 수정 후 그1개 재실행 PASS/bootJar 성공1분37초. 최종 전체 회귀를 재실행한 결과가 아님. 자세한 범위는 docs/gemini-reviewed-transmission-validation.md. V17→V18 기존 모든 행 보존/필수·불변 전송문 probe PASS/ROLLBACK. 실제 V18 success·업무23테이블0행.
 
 ## Running commands / sessions
 
-없음. 최종 전체 백엔드368개 실패/오류/스킵0, test/bootJar 성공6분16초(bootJar UP-TO-DATE). .local/openai-final-regression.log 및 XML 합계 확인. 업무23테이블0행, backend/frontend/db 중단. Cursor 합성 자료/검증 절차를 검토·통합했고 로컬 DOCX2개 ZIP/XML 본문 일치를 확인했다. 실제 업로드·추출은 미검증이다.
+없음. 최종전체검증session10023 종료0, DB/프로젝트컨테이너중단. API단독 합성자료 병렬작성 Cursor 종료·검토통합 완료. 무료프로젝트답변전 Gemini활성·무료확인=false 유지. 실제 생성 요청 없음.
 
-## Blockers and next action
+없음. backend/frontend/db 중단, 활성 프로젝트 컨테이너와 전용 Chrome/프로필 없음. 볼륨/worktree 보존. main 병합·배포 없음. 담당 Cursor 프로세스 없음.
 
-최신: 사용자가 Gemini 무료 API를 선택했다. Groq 추천은 보류하며 Gemini 코드는 아직 미구현이다. 대화에 키로 제시한 값은 저장/사용/외부 검증하지 않았고 폐기·재발급을 안내했다. 새 키는 로컬에만 저장한다. 공식 무료 약관은 제품 개선/사람 검토와 개인정보·민감·기밀정보 제출 금지를 명시하므로 실제 개인 문서 원문 전송은 보류한다. 무료 계정/비식별 입력 범위와 고지를 정한 뒤 합성 자료로 구현·검증하는 것이 다음이다. 유료 자동 전환 없음.
+## Next action / blockers
 
-최신 요청: 무료 API로 자기소개서를 수정하고 싶다고 명시했다. 유료 OpenAI 활성화는 보류한다. Groq/Gemini 공식 무료 tier/보관 정책을 조사했고 Groq를 우선 후보로 추천한다. 아직 공급자/모델 선정·코드 전환·키 발급·외부 호출은 하지 않았다. 무료 한도 소진 시 중단, 유료 자동 전환 없음이 비용 방향이다. 공급자 결정 후 무료 한도·개인정보 고지·전송 동의 계약과 어댑터/UI를 함께 바꾼다. 아래 OpenAI 실제 검증 안내는 이전 단계의 참고 절차다.
+최신 명시 지시로 기존 제공 키 사용을 허용받았다. 숨김 입력으로 GetModel 인증 조회200/선택 모델 확인, 키 없음403/가짜 키400 비교 확인. 원문 없이 결과만 기록하고 ignored `.env`의 GEMINI_API_KEY에 저장했다. Gemini 활성/무료확인=false 유지. 생성 요청/개인 문서 전송 없음, 컨테이너 기동 없음. 키의 유효성과 무료 계정 여부는 별개라 Free/결제 미연결 여부를 사용자에게 질문했으며 응답 전 생성은 보류한다. API 단독 검증에는 Google 로그인 값이 필요 없다. 이전 미사용/미설정 문구보다 이 기록이 우선한다.
 
-OpenAI 키/활성 플래그와 Google 클라이언트ID/시크릿은 로컬파일·프로세스 환경 모두 미설정이다(boolean만 확인). 사용자 API 키 개념 질문에 서비스용 비밀 인증키와 ChatGPT 별도 과금을 설명했다. 실제 호출 없음. 다음은 실제 연결을 원할 때 로컬 자격 증명 설정 후 docs/openai-live-verification.md 절차에 따른 합성1건 검증이다. 키는 채팅·Cursor·커밋에 전달하지 않는다. 사람인 승인 대기, main 병합·배포 없음.
+2026-12-28 후속: 실제 연결 설정을 점검했으나 Gemini 키/활성/무료확인 및 Google ID/시크릿 모두 로컬 파일·프로세스에 없다. 로컬 `.env`에 누락6항목만 추가해 입력 칸을 준비했다. 기존 비밀값 변경 없음, 새 비밀값/대화 노출 키 저장 없음, `.env` ignored 확인. 사용자가 재발급 Gemini 키·Google OAuth 값과 무료 프로젝트 확인을 로컬에 설정해야 다음 실제 호출이 가능하다. 기능 코드 변경/테스트 재실행/컨테이너 기동 없음.
+
+새 Gemini 키는 로컬 비공개 환경에만 저장하고 무료 프로젝트/결제 미연결 여부를 계정에서 확인한다. 노출된 키는 사용/저장/전달하지 않았다. 실제 Google 로그인·새 키·Gemini 응답 품질·무료 계정 접근은 미검증이다. docs/gemini-live-verification.md의 합성1건 검증이 다음. 자동 익명화·Google 청구 상태 확인을 보장하지 않는다. 개인정보·민감·기밀은 사용자가 직접 제거/확인한다. 복잡한 문서 편집기·자동 제출·Gmail은 후속 범위다.

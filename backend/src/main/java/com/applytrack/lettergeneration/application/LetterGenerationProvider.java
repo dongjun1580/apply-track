@@ -12,6 +12,10 @@ public interface LetterGenerationProvider {
 
     GenerationProviderResult generate(GenerationPrompt prompt, Duration budget);
 
+    default GenerationTransmissionPolicy transmissionPolicy() {
+        return null;
+    }
+
     default GenerationBillingPolicy policy() {
         return null;
     }

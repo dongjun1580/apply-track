@@ -59,6 +59,12 @@ public final class LetterGenerationService implements LetterGenerationOperations
         if (!provider.available()) {
             throw new LetterGenerationFailure.Unavailable();
         }
+        if (provider.transmissionPolicy() != null && provider.transmissionPolicy().requiresReviewedText()) {
+            if (input.reviewedTransmission() == null) throw new LetterGenerationFailure.PrivacyReviewRequired();
+            input.reviewedTransmission().requireSafe();
+        } else if (input.reviewedTransmission() != null) {
+            input.reviewedTransmission().requireSafe();
+        }
         if (!input.hasExpectedTarget()) {
             throw new LetterGenerationFailure.ConsentRequired();
         }
@@ -109,7 +115,8 @@ public final class LetterGenerationService implements LetterGenerationOperations
                 available ? provider.providerName() : null,
                 available ? provider.modelName() : null,
                 policy,
-                budgetStatus
+                budgetStatus,
+                provider.transmissionPolicy()
         );
     }
 
@@ -149,7 +156,7 @@ public final class LetterGenerationService implements LetterGenerationOperations
     }
 
     static String fingerprint(UUID applicationId, CreateLetterGenerationInput input) {
-        return LetterGenerationFingerprints.creation(
+        String original = LetterGenerationFingerprints.creation(
                 applicationId,
                 input.applicationRevision(),
                 input.preparationRevision(),
@@ -167,6 +174,8 @@ public final class LetterGenerationService implements LetterGenerationOperations
                 input.retryOf(),
                 input.possibleDuplicateCostAcknowledged()
         );
+        return input.reviewedTransmission() == null ? original : LetterGenerationFingerprints.reviewed(
+                original, input.reviewedTransmission().text(), input.reviewedTransmission().confirmed());
     }
 
     private OffsetDateTime nowMicros() {

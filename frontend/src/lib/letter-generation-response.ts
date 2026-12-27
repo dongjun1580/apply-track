@@ -8,7 +8,7 @@ import {
 import {
   isLimitUnit, isSpacePolicy, MAX_LIMIT_VALUE, MAX_PROMPT_LENGTH, type LimitUnit, type SpacePolicy,
 } from "./preparation-response.ts";
-import { isPolicyVersion } from "./letter-generation-request.ts";
+import { isPolicyVersion, MAX_REVIEWED_TRANSMISSION_LENGTH } from "./letter-generation-request.ts";
 
 export const LETTER_GENERATION_JSON_BYTES = 8388608;
 export const LETTER_GENERATION_LIST_JSON_BYTES = 1048576;
@@ -17,8 +17,8 @@ export const LETTER_GENERATION_STATUSES = [
   "QUEUED", "RUNNING", "DISPATCHED", "SUCCEEDED", "FAILED", "OUTCOME_UNKNOWN",
 ] as const;
 export const LETTER_GENERATION_FAILURE_CODES = [
-  "OUTPUT_INVALID", "OUTPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "BUDGET_EXCEEDED", "PROVIDER_ERROR",
-  "TIMEOUT", "WORKER_INTERRUPTED",
+  "OUTPUT_INVALID", "OUTPUT_LIMIT_EXCEEDED", "LIMIT_EXCEEDED", "BUDGET_EXCEEDED", "QUOTA_EXCEEDED",
+  "PROVIDER_ERROR", "TIMEOUT", "WORKER_INTERRUPTED",
 ] as const;
 export const MICRO_USD_PER_USD = 1_000_000;
 export const LETTER_GENERATION_UNKNOWN_FAILURE_CODES = ["TIMEOUT", "WORKER_INTERRUPTED"] as const;
@@ -52,6 +52,17 @@ export type LetterGenerationBudgetStatus = {
   blocked: boolean;
 };
 
+export type LetterGenerationTransmissionPolicy = {
+  version: string;
+  providerName: string;
+  modelName: string;
+  requiresReviewedText: boolean;
+  maxChars: number;
+  dataPolicyUrl: string;
+  notice: string;
+  freeTierOnly: boolean;
+};
+
 export type LetterGenerationCapability = {
   available: boolean;
   policyVersion: string | null;
@@ -59,6 +70,7 @@ export type LetterGenerationCapability = {
   modelName: string | null;
   policy?: LetterGenerationBillingPolicy | null;
   budget?: LetterGenerationBudgetStatus | null;
+  transmissionPolicy?: LetterGenerationTransmissionPolicy | null;
 };
 
 export type LetterGenerationInputView = LetterInputView & {
@@ -108,10 +120,16 @@ export type LetterGenerationView = LetterGenerationSummary & {
   inputs: LetterGenerationInputView[];
   questions: LetterGenerationQuestionView[];
   candidate: LetterGenerationCandidate | null;
+  reviewedTransmissionText?: string | null;
 };
 
 const CAPABILITY_KEYS = ["available", "policyVersion", "providerName", "modelName"] as const;
 const CAPABILITY_KEYS_WITH_POLICY = [...CAPABILITY_KEYS, "policy", "budget"] as const;
+const CAPABILITY_KEYS_WITH_TRANSMISSION = [...CAPABILITY_KEYS_WITH_POLICY, "transmissionPolicy"] as const;
+const TRANSMISSION_POLICY_KEYS = [
+  "version", "providerName", "modelName", "requiresReviewedText", "maxChars", "dataPolicyUrl", "notice",
+  "freeTierOnly",
+] as const;
 const POLICY_KEYS = [
   "version", "providerName", "modelName", "currency", "monthlyLimitMicros", "perCallLimitMicros",
   "inputRateMicrosPerMillion", "outputRateMicrosPerMillion", "maxOutputTokens", "store", "trainingOptIn",
@@ -126,6 +144,7 @@ const SUMMARY_KEYS = [
   "startedAt", "completedAt",
 ] as const;
 const VIEW_KEYS = [...SUMMARY_KEYS, "posting", "inputs", "questions", "candidate"] as const;
+const VIEW_KEYS_WITH_REVIEW = [...VIEW_KEYS, "reviewedTransmissionText"] as const;
 const INPUT_KEYS = [
   "kind", "documentId", "documentVersionId", "versionNo", "documentTitle", "file",
   "extractionId", "reviewRevision",
@@ -134,10 +153,13 @@ const QUESTION_KEYS = ["questionId", "position", "prompt", "limitValue", "limitU
 const CANDIDATE_KEYS = ["answers", "warnings"] as const;
 const ANSWER_KEYS = ["questionId", "text", "usedSourceKinds"] as const;
 const PAGE_KEYS = ["items", "page", "size", "totalElements", "totalPages"] as const;
-const SUMMARY_FORBIDDEN_KEYS = ["posting", "inputs", "questions", "candidate", "answers", "prompt", "text"] as const;
+const SUMMARY_FORBIDDEN_KEYS = [
+  "posting", "inputs", "questions", "candidate", "answers", "prompt", "text", "reviewedTransmissionText",
+] as const;
 const MAX_PROVIDER_NAME = 200;
 const MAX_WARNING_LENGTH = 500;
 const MAX_WARNINGS = 20;
+const MAX_TRANSMISSION_NOTICE = 4000;
 
 function hasOwn(item: Record<string, unknown>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(item, key);
@@ -263,26 +285,62 @@ function isLegacyCapabilityFields(item: Record<string, unknown>): boolean {
   return policyOk && isNullableName(item.providerName) && isNullableName(item.modelName);
 }
 
+function isTransmissionNotice(value: unknown): value is string {
+  return typeof value === "string" && value.trim() === value && value.length >= 1
+    && value.length <= MAX_TRANSMISSION_NOTICE;
+}
+
+export function isLetterGenerationTransmissionPolicy(value: unknown): value is LetterGenerationTransmissionPolicy {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return hasExactKeys(item, TRANSMISSION_POLICY_KEYS) && isPolicyVersion(item.version)
+    && isRequiredName(item.providerName) && isRequiredName(item.modelName)
+    && typeof item.requiresReviewedText === "boolean" && isPositiveInt(item.maxChars)
+    && item.maxChars <= MAX_REVIEWED_TRANSMISSION_LENGTH && isHttpsPolicyUrl(item.dataPolicyUrl)
+    && isTransmissionNotice(item.notice) && typeof item.freeTierOnly === "boolean";
+}
+
+function isNullableReviewedTransmissionText(value: unknown): value is string | null {
+  return value === null || (typeof value === "string" && value.length <= MAX_REVIEWED_TRANSMISSION_LENGTH
+    && !value.includes("\0"));
+}
+
+function isPolicyBudgetPair(item: Record<string, unknown>): boolean {
+  if (item.policy === null && item.budget === null) return true;
+  if (item.policy === null || item.budget === null) return false;
+  const policy = item.policy;
+  const budget = item.budget;
+  if (!isLetterGenerationBillingPolicy(policy) || !isLetterGenerationBudgetStatus(budget, policy)) {
+    return false;
+  }
+  if (item.available) {
+    return policy.version === item.policyVersion && policy.providerName === item.providerName
+      && policy.modelName === item.modelName;
+  }
+  return item.policyVersion === null && item.providerName === null && item.modelName === null;
+}
+
+function isTransmissionPolicyConsistent(item: Record<string, unknown>): boolean {
+  if (item.transmissionPolicy === null) return true;
+  if (!isLetterGenerationTransmissionPolicy(item.transmissionPolicy)) return false;
+  if (!item.available) return true;
+  return item.transmissionPolicy.version === item.policyVersion
+    && item.transmissionPolicy.providerName === item.providerName
+    && item.transmissionPolicy.modelName === item.modelName;
+}
+
 export function isLetterGenerationCapability(value: unknown): value is LetterGenerationCapability {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
   const hasPolicy = hasOwn(item, "policy");
   const hasBudget = hasOwn(item, "budget");
+  const hasTransmission = hasOwn(item, "transmissionPolicy");
   if (hasPolicy !== hasBudget) return false;
+  if (hasTransmission && !hasPolicy) return false;
   if (hasPolicy) {
-    if (!hasExactKeys(item, CAPABILITY_KEYS_WITH_POLICY) || !isLegacyCapabilityFields(item)) return false;
-    if (item.policy === null && item.budget === null) return true;
-    if (item.policy === null || item.budget === null) return false;
-    const policy = item.policy;
-    const budget = item.budget;
-    if (!isLetterGenerationBillingPolicy(policy) || !isLetterGenerationBudgetStatus(budget, policy)) {
-      return false;
-    }
-    if (item.available) {
-      return policy.version === item.policyVersion && policy.providerName === item.providerName
-        && policy.modelName === item.modelName;
-    }
-    return item.policyVersion === null && item.providerName === null && item.modelName === null;
+    const keys = hasTransmission ? CAPABILITY_KEYS_WITH_TRANSMISSION : CAPABILITY_KEYS_WITH_POLICY;
+    if (!hasExactKeys(item, keys) || !isLegacyCapabilityFields(item) || !isPolicyBudgetPair(item)) return false;
+    return hasTransmission ? isTransmissionPolicyConsistent(item) : true;
   }
   return hasExactKeys(item, CAPABILITY_KEYS) && isLegacyCapabilityFields(item);
 }
@@ -297,6 +355,20 @@ export function letterGenerationBudgetOf(
   capability: LetterGenerationCapability | null,
 ): LetterGenerationBudgetStatus | null {
   return capability?.budget ?? null;
+}
+
+export function letterGenerationTransmissionPolicyOf(
+  capability: LetterGenerationCapability | null,
+): LetterGenerationTransmissionPolicy | null {
+  return capability?.transmissionPolicy ?? null;
+}
+
+export function generationRequiresReviewedText(capability: LetterGenerationCapability | null): boolean {
+  return letterGenerationTransmissionPolicyOf(capability)?.requiresReviewedText === true;
+}
+
+export function reviewedTransmissionMaxChars(capability: LetterGenerationCapability | null): number {
+  return letterGenerationTransmissionPolicyOf(capability)?.maxChars ?? MAX_REVIEWED_TRANSMISSION_LENGTH;
 }
 
 export function formatUsdFromMicros(micros: number): string | null {
@@ -463,7 +535,10 @@ export function isLetterGenerationView(
 ): value is LetterGenerationView {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  if (!hasExactKeys(item, VIEW_KEYS) || !isSummaryMetadata(item, expected)) return false;
+  const hasReview = hasOwn(item, "reviewedTransmissionText");
+  if (!(hasReview ? hasExactKeys(item, VIEW_KEYS_WITH_REVIEW) : hasExactKeys(item, VIEW_KEYS))) return false;
+  if (!isSummaryMetadata(item, expected)) return false;
+  if (hasReview && !isNullableReviewedTransmissionText(item.reviewedTransmissionText)) return false;
   if (!hasOwn(item, "candidate") || !isLetterPosting(item.posting)) return false;
   if (!Array.isArray(item.inputs) || !item.inputs.every(isLetterGenerationInputView)) return false;
   if (!uniqueInputs(item.inputs as LetterGenerationInputView[])) return false;
@@ -522,6 +597,7 @@ export function letterGenerationFailureLabel(code: LetterGenerationFailureCode):
   if (code === "OUTPUT_LIMIT_EXCEEDED") return "생성된 답변이 허용 길이를 넘었습니다.";
   if (code === "LIMIT_EXCEEDED") return "입력 또는 호출 한도를 넘어 생성을 중단했습니다.";
   if (code === "BUDGET_EXCEEDED") return "앱이 계산한 월 예산을 넘어 생성을 중단했습니다.";
+  if (code === "QUOTA_EXCEEDED") return "무료 사용 한도를 넘어 생성을 중단했습니다. 유료로 자동 전환하지 않습니다.";
   if (code === "PROVIDER_ERROR") return "생성 제공자 처리 중 문제가 생겼습니다.";
   if (code === "TIMEOUT") return "제한 시간 안에 생성을 마치지 못했습니다.";
   return "생성 작업이 중간에 끊겼습니다.";

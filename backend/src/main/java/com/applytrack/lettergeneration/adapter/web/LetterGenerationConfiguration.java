@@ -1,7 +1,7 @@
 package com.applytrack.lettergeneration.adapter.web;
 
 import com.applytrack.files.application.ReadyFileQuery;
-import com.applytrack.lettergeneration.adapter.openai.OpenAiLetterGenerationProvider;
+import com.applytrack.lettergeneration.adapter.gemini.GeminiLetterGenerationProvider;
 import com.applytrack.lettergeneration.application.GenerationBudgetOperations;
 import com.applytrack.lettergeneration.application.GenerationBudgetService;
 import com.applytrack.lettergeneration.application.GenerationBudgetStore;
@@ -27,12 +27,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 public class LetterGenerationConfiguration {
     @Bean
     @ConditionalOnMissingBean(LetterGenerationProvider.class)
-    OpenAiLetterGenerationProvider letterGenerationProvider(
-            @Value("${OPENAI_LETTER_GENERATION_ENABLED:false}") boolean enabled,
-            @Value("${OPENAI_API_KEY:}") String key,
-            GenerationBudgetOperations budget
+    GeminiLetterGenerationProvider letterGenerationProvider(
+            @Value("${GEMINI_LETTER_GENERATION_ENABLED:false}") boolean enabled,
+            @Value("${GEMINI_API_KEY:}") String key,
+            @Value("${GEMINI_FREE_TIER_CONFIRMED:false}") boolean freeTierConfirmed
     ) {
-        return new OpenAiLetterGenerationProvider(enabled, key, budget);
+        return new GeminiLetterGenerationProvider(enabled, key, freeTierConfirmed);
     }
 
     @Bean

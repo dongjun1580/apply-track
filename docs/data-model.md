@@ -1,5 +1,7 @@
 # 데이터 관계 설계 초안
 
+2026-12-27 F08 V18: `letter_generation_job.reviewed_transmission_text`는 원본 문서가 아닌 사용자가 확인한 외부 전송용 글의 불변 스냅샷이다. 새 문서/테이블을 만들지 않고 기존 생성 작업의 입력 수명을 사용한다. 기존 행은 NULL로 보존하고 Gemini 정책 작업에는 필수, 수정은 trigger로 거절한다. 기존 문서·추출·수동/확정/제출본과 V1~V17을 유지한다. [검토 전송문 계약](gemini-reviewed-transmission-contract.md)을 따른다.
+
 2026-12-27 F08: V17은 `generation_budget_month`와 `generation_budget_reservation`을 추가한다. 월 첫날(UTC)을 기준으로 앱 전체 사용액·예약액·초과 차단 여부를 원자적으로 관리한다. 예약은 생성 작업당 유일하며 같은 작업/지원/소유자 복합 FK로 연결하고 정책·가격·토큰 상한 스냅샷은 변경할 수 없다. RESERVED/HELD/SETTLED 상태로 응답 불명의 비용을 보존한다. 이는 문서 복제가 아니라 외부 호출의 비용 수명이므로 별도 테이블을 둔다. V1~V16은 유지하고 생성 정책 버전과 실패 코드 CHECK만 확장한다. [연결 계약](openai-letter-integration-contract.md)과 롤백 전용 `scripts/check-openai-budget-migration.py`를 참조한다.
 
 2026-12-22 F08: V16의 공급자 중립 생성 작업은 `letter_generation_job`/`letter_generation_input`/`letter_generation_question`/`letter_generation_answer` 네 테이블로 구현했다. 로컬 추출과 다른 전송·비용 수명이므로 작업을 분리하고, 반복 문항/답변도 FK와 순서 유일성을 갖게 구체화했다. 입력은 소유자·문서·정확 버전·파일·검토 추출을 복합 FK로 연결하며 본문을 새 문서에 복제하지 않는다. 소유자/지원별 미종료1개 부분 유일, 요청 지문/재전송 키, claim token·세대·lease와 상태 CHECK를 둔다. `content_extraction`에는 정확 출처 유일키만 추가한다.
