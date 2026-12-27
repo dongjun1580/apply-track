@@ -11,11 +11,13 @@ import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import { limitUnitLabel, spacePolicyLabel } from "@/lib/preparation-response";
 import {
   buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration,
-  currentGenerationConsentTarget, isConfirmedLetterGenerationCreateFailure,
+  canRetryLetterGenerationNow, currentGenerationConsentTarget, generationBudgetExhausted,
+  generationBudgetExhaustedBanner, isConfirmedLetterGenerationCreateFailure,
   isConfirmedLetterGenerationImportFailure, isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt,
   nextLetterGenerationImportAttempt, providerUnavailableBanner, retryRequiresDuplicateCostAck,
   shouldApplyLetterGenerationFetch, type LetterGenerationCreateAttempt, type LetterGenerationImportAttempt,
 } from "@/lib/letter-generation-draft";
+import GenerationPolicyPanel, { generationTransmissionConsentLabel } from "../generation-policy-panel";
 import {
   apiLetterGenerationCapabilityPath, apiLetterGenerationCreatePath, apiLetterGenerationImportPath,
   apiLetterGenerationPath, letterGenerationJobHref, letterGenerationListHref,
@@ -316,10 +318,13 @@ export default function LetterGenerationJobScreen({
       return;
     }
     if (!createAttempt.current) {
-      if (!capability?.available || !capability.policyVersion || capabilityRefreshRequired) {
+      if (!capability?.available || !capability.policyVersion || capabilityRefreshRequired
+        || generationBudgetExhausted(capability)) {
         setFailed(true); setMessage(capabilityRefreshRequired
           ? "현재 전송 대상을 다시 확인한 뒤 요청해 주세요."
-          : "생성 제공자가 아직 준비되지 않았습니다.");
+          : generationBudgetExhausted(capability)
+            ? "이번 달 앱 계산 예산이 남아 있지 않아 새 요청을 보낼 수 없습니다."
+            : "생성 제공자가 아직 준비되지 않았습니다.");
         return;
       }
       if (!incompleteAck || !transmissionAck) {
@@ -421,7 +426,12 @@ export default function LetterGenerationJobScreen({
       {(job.status === "FAILED" || job.status === "OUTCOME_UNKNOWN") && job.failureCode
         && <p className="note">{letterGenerationFailureLabel(job.failureCode)}</p>}
       {capabilityRefreshRequired && !capability ? <p role="alert">전송 대상이 바뀌었습니다. 현재 제공자와 모델을 다시 확인하기 전에는 새 요청을 보낼 수 없습니다.</p>
-        : providerUnavailableBanner(capability) && <p role="alert">{providerUnavailableBanner(capability)}</p>}
+        : <>
+          {providerUnavailableBanner(capability) && <p role="alert">{providerUnavailableBanner(capability)}</p>}
+          {generationBudgetExhaustedBanner(capability) && <p role="alert">{generationBudgetExhaustedBanner(capability)}</p>}
+        </>}
+
+      <GenerationPolicyPanel capability={capability} />
 
       <section className="status-card" aria-labelledby="job-posting-heading">
         <h2 id="job-posting-heading">고정된 공고</h2>
@@ -499,7 +509,7 @@ export default function LetterGenerationJobScreen({
           <label htmlFor="retry-transmission-ack">
             <input id="retry-transmission-ack" type="checkbox" checked={transmissionAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
               onChange={event => setTransmissionAck(event.target.checked)} />
-            {" "}위에 표시한 현재 제공자·모델과 고정된 입력의 외부 전송에 다시 동의합니다.
+            {" "}{generationTransmissionConsentLabel(capability, true)}
           </label>
         </p>
         {retryRequiresDuplicateCostAck(job) && <p>
@@ -511,7 +521,9 @@ export default function LetterGenerationJobScreen({
         </p>}
         {createRetry && <p className="note">이전 재시도 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
         <p>
-          <button type="button" disabled={busy || !signedIn || (!createRetry && (!capability?.available || capabilityRefreshRequired || !consentTarget))}
+          <button type="button" disabled={busy || !signedIn || !canRetryLetterGenerationNow({
+            capability, capabilityRefreshRequired, unresolvedCreate: createRetry,
+          })}
             onClick={() => { void retryGeneration(); }}>
             {busy ? "요청 중" : createRetry ? "같은 요청으로 다시 만들기" : "새 요청으로 다시 생성"}
           </button>

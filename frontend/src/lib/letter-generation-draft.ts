@@ -7,7 +7,9 @@ import {
   isExpectedGenerationName, letterGenerationCreatePayload, type LetterGenerationCreateRequest,
   type LetterGenerationInputRequest,
 } from "./letter-generation-request.ts";
-import type { LetterGenerationCapability, LetterGenerationView } from "./letter-generation-response.ts";
+import {
+  letterGenerationBudgetOf, letterGenerationPolicyOf, type LetterGenerationCapability, type LetterGenerationView,
+} from "./letter-generation-response.ts";
 
 export type LetterGenerationCreateAttempt = {
   requestId: string;
@@ -74,7 +76,19 @@ export function generationBlockedReason(options: {
   if (!currentGenerationConsentTarget(options.capability)) {
     return "현재 전송 대상의 제공자와 모델을 확인한 뒤 요청할 수 있습니다.";
   }
+  if (generationBudgetExhausted(options.capability)) {
+    return "이번 달 앱 계산 예산이 남아 있지 않아 새 요청을 보낼 수 없습니다. 기존 작업 조회와 가져오기는 할 수 있습니다.";
+  }
   return null;
+}
+
+export function generationBudgetExhausted(capability: LetterGenerationCapability | null): boolean {
+  const budget = letterGenerationBudgetOf(capability);
+  return budget !== null && budget.remainingMicros <= 0;
+}
+
+export function generationHasBillingPolicy(capability: LetterGenerationCapability | null): boolean {
+  return letterGenerationPolicyOf(capability) !== null && letterGenerationBudgetOf(capability) !== null;
 }
 
 export function currentGenerationConsentTarget(capability: LetterGenerationCapability | null): {
@@ -121,7 +135,15 @@ export function buildLetterGenerationCreateRequest(options: {
 
 export function providerUnavailableBanner(capability: LetterGenerationCapability | null): string | null {
   if (!capability || capability.available) return null;
+  if (generationHasBillingPolicy(capability)) {
+    return "생성 제공자 키가 없거나 아직 켜지지 않았습니다. 공개된 비용과 보관 정책은 확인할 수 있습니다. 새 요청은 할 수 없고, 이미 성공한 수정안은 가져와 볼 수 있습니다.";
+  }
   return "생성 제공자가 아직 준비되지 않았습니다. 새 요청은 할 수 없고, 이미 성공한 수정안은 가져와 볼 수 있습니다.";
+}
+
+export function generationBudgetExhaustedBanner(capability: LetterGenerationCapability | null): string | null {
+  if (!capability?.available || !generationBudgetExhausted(capability)) return null;
+  return "이번 달 앱 계산 예산이 남아 있지 않아 새 요청을 보낼 수 없습니다. 기존 작업 조회와 가져오기는 할 수 있습니다.";
 }
 
 export function canStartLetterGeneration(options: {
@@ -135,6 +157,17 @@ export function canStartLetterGeneration(options: {
 }): boolean {
   if (options.unresolvedCreate) return true;
   return generationBlockedReason(options) === null;
+}
+
+export function canRetryLetterGenerationNow(options: {
+  capability: LetterGenerationCapability | null;
+  capabilityRefreshRequired: boolean;
+  unresolvedCreate: boolean;
+}): boolean {
+  if (options.unresolvedCreate) return true;
+  if (options.capabilityRefreshRequired) return false;
+  if (!currentGenerationConsentTarget(options.capability)) return false;
+  return !generationBudgetExhausted(options.capability);
 }
 
 export function canImportLetterGeneration(

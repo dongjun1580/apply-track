@@ -11,11 +11,13 @@ import { isExtractionPage, type ExtractionView } from "@/lib/document-extraction
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";
 import {
   buildLetterGenerationCreateRequest, canStartLetterGeneration, currentGenerationConsentTarget,
-  generationBlockedReason, generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
+  generationBlockedReason, generationBudgetExhausted, generationBudgetExhaustedBanner,
+  generationInputsFromSelection, isConfirmedLetterGenerationCreateFailure,
   isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt, providerUnavailableBanner,
   reviewedExtractionsForVersion, selectedGenerationSources, shouldApplyLetterGenerationFetch,
   type LetterGenerationCreateAttempt,
 } from "@/lib/letter-generation-draft";
+import GenerationPolicyPanel, { generationTransmissionConsentLabel } from "./generation-policy-panel";
 import {
   apiLetterGenerationCapabilityPath, apiLetterGenerationCreatePath, apiLetterGenerationListPath,
   letterGenerationJobHref, letterGenerationListHref, LETTER_GENERATION_LIST_DEFAULTS,
@@ -344,7 +346,8 @@ export default function LetterGenerationsScreen({
     }
     if (!createAttempt.current) {
       if (!application || !preparation || !capability?.available || !capability.policyVersion
-        || !resumeExtraction || !coverLetterExtraction || capabilityRefreshRequired) {
+        || !resumeExtraction || !coverLetterExtraction || capabilityRefreshRequired
+        || generationBudgetExhausted(capability)) {
         setFailed(true); setMessage(blocked ?? "수정안을 만들 수 없습니다.");
         return;
       }
@@ -433,6 +436,7 @@ export default function LetterGenerationsScreen({
 
     <p className="note">생성 결과는 바로 초안이 되지 않습니다. 검토한 뒤 가져올 때만 새 AI 초안이 만들어지며, 기존 수동 초안·확정본·제출본은 바뀌지 않습니다.</p>
     {providerUnavailableBanner(capability) && <p role="alert">{providerUnavailableBanner(capability)}</p>}
+    {generationBudgetExhaustedBanner(capability) && <p role="alert">{generationBudgetExhaustedBanner(capability)}</p>}
     <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>
     {loadFailed && <button type="button" onClick={() => setReload(value => value + 1)}>생성 화면 다시 불러오기</button>}
 
@@ -452,6 +456,8 @@ export default function LetterGenerationsScreen({
           <p>정책 버전 {capability.policyVersion}</p>
         </> : <p className="note">{providerUnavailableBanner(capability)}</p>}
       </section>
+
+      <GenerationPolicyPanel capability={capability} />
 
       <section className="status-card" aria-labelledby="posting-heading">
         <h2 id="posting-heading">전송할 공고</h2>
@@ -525,13 +531,13 @@ export default function LetterGenerationsScreen({
           <label htmlFor="external-transmission-ack">
             <input id="external-transmission-ack" type="checkbox" checked={transmissionAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
               onChange={event => { setTransmissionAck(event.target.checked); setFailed(false); setMessage(""); }} />
-            {" "}위에 표시한 제공자·모델·파일명·버전·회사·모집명과 검토된 본문·확인 문항을 외부로 보내는 데 동의합니다.
+            {" "}{generationTransmissionConsentLabel(capability, false)}
           </label>
         </p>
         {blocked && !createRetry && <p className="note">{blocked}</p>}
         {createRetry && <p className="note">이전 생성 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
         <p>
-          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || !capability?.available || capabilityRefreshRequired))}
+          <button type="button" disabled={busy || !signedIn || !canSubmit || (!createRetry && (!incompleteAck || !transmissionAck || !capability?.available || capabilityRefreshRequired || generationBudgetExhausted(capability)))}
             onClick={() => { void createGeneration(); }}>
             {busy ? "요청 중" : createRetry ? "같은 요청으로 다시 만들기" : "수정안 생성 요청"}
           </button>
