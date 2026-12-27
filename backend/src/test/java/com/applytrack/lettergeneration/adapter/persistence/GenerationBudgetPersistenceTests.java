@@ -323,6 +323,9 @@ class GenerationBudgetPersistenceTests {
     private LocalDate uniqueMonthStarting(int monthOfYear) {
         int year = 2099 + MONTH_OFFSET.getAndIncrement();
         LocalDate month = LocalDate.of(year, monthOfYear, 1);
+        while (monthExists(month) || monthExists(month.plusMonths(1))) {
+            month = LocalDate.of(2099 + MONTH_OFFSET.getAndIncrement(), monthOfYear, 1);
+        }
         testMonths.add(month);
         return month;
     }
