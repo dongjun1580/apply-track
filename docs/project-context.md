@@ -4,6 +4,8 @@
 
 ## 2026-12-28 최신 상태 — 여기서 재개
 
+- 현재 작업 브랜치 `test/application-list-browser-integration`, [초안 PR #26](https://github.com/dongjun1580/apply-track/pull/26), base=`feature/gemini-reviewed-transmission` (#25). 목록 검증 커밋 `93a6a5c` push 완료. 아래 #25 현재 브랜치 설명은 이전 작업 상태다.
+
 ### 현재: 검토 전송문·무료 Gemini 구현 (F08)
 
 - 2026-12-28 F05 일부: 새 `scripts/check-application-list-browser.mjs`로 지원 목록 Chrome20조건 PASS/FAIL0. 한국 시각 고정 합성 API에서 마감 빨강/주황의 계산된 CSS, 지난 당일 시각/남은 시각 구분, 상태·마감·정렬·페이지 요청과 새로고침 복원, 빈 결과·401·503/재시도·잘못된 응답/주소 차단, 쓰기0건을 검증했다. Cursor의 Grok 4.7 초안을 별도 `test/application-list-browser` worktree에서 회수하고 통합 검토했다. 제품 코드/의존성 변경 없음, 기존234개/378개와 빌드는 재실행하지 않았다. 컨테이너·전용 Chrome 종료. F05 전체/실제 로그인·공급자 호출은 미완료다.

@@ -2,6 +2,8 @@
 
 ## 2026-12-28 지원 목록 브라우저 검증 완료 (F05 일부)
 
+- 통합 브랜치 `test/application-list-browser-integration`, 검증 커밋 `93a6a5c` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/26 (base feature/gemini-reviewed-transmission). 다음 재개 시 이 브랜치와 최신 인수인계를 먼저 확인한다.
+
 - 독립 worktree `H:/apply-track-list-browser`, 브랜치 `test/application-list-browser`에서 Cursor에 신규 검증 스크립트만 배정했다. 실행 메타데이터는 Grok 4.7 256K High. 통합 담당은 기존 목록 계약·실제 CSS 색·URL 필터·오류 문구를 대조한다. 제품 코드·API·DB 계약 변경은 계획하지 않는다.
 - 한국 시각을 고정한 합성 자료로 오늘/임박/지난/상시/미확인 마감, 필터·페이지·주소 복원, 오류·재시도·잘못된 응답을 실제 Chrome에서 확인할 예정이다. 모든 API는 가로채고 실제 로그인·외부 API·업무 쓰기는 수행하지 않는다.
 - `scripts/check-application-list-browser.mjs` 통합 후 Chrome20조건 PASS/FAIL0. 오늘 빨강/굵게·임박 주황, D-8·상시·미확인, 당일 지난 시각은 마감됨/빨강 아님·남은 시각은 한국 시각과 빨강, 상태·마감·정렬 쿼리, 페이지 조건 유지/필터 변경 시0페이지, 실제 새로고침 URL 복원, 빈 결과/401/503 재시도/잘못된 요약·페이지/잘못된 URL 차단/쓰기0건을 확인했다.
