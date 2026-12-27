@@ -1,31 +1,9 @@
-# Checkpoint: openai-budget
+# OpenAI 예산 담당 체크포인트
 
-- Updated (UTC): 2026-12-27T07:20:00Z
-- Work item: F08
-- Branch: feature/openai-budget
-- Worktree: H:/apply-track-openai-budget
-- Existing commit before this checkpoint: 0902ae9
+2026-12-27: 공통 과금/예산 타입, GenerationBudgetService/GenerationBudgetStore/JdbcGenerationBudgetStore, V17, 동적 정책 비교, capability 예산, worker 안전 실패 처리를 구현했다. 월별 UTC 전역 잠금, 작업별 단일 예약, HELD 유지, 원래 월 정산, 초과 정산 차단, 복합 FK와 불변 가격 스냅샷 trigger를 포함한다.
 
-## Progress
+Cursor 최초 명령의 인자 전달 오류로 두 초안 실행이 겹쳤다. 두 프로세스를 모두 중단하고 중복 출력 포트/어댑터를 제거했다. 네이티브 검토에서 중복 catch와 중복 validator를 제거하고 JDBC와 V17의 누락 컬럼을 맞췄다. 현재 실행 중인 담당 CLI는 없다.
 
-OpenAI 연결 계약에 따라 예산/코어 구현을 시작했다. 공통 내부 타입·V17·예산 서비스/JDBC·worker/capability 반영이 범위다. HTTP 어댑터와 화면은 별도 worktree에서 병렬 진행한다. 실제 키/유료 호출은 없다.
+검증: git diff --check 확인. 빌드/테스트/실제 PostgreSQL/유료 API는 실행하지 않았다. 고정 요금/usage 범위/blocked 표시 단위 테스트 3개를 추가했으나 실행 전이다. 실제 PG 동시성/예약/정산/기존 행 보존 검증은 아직 필요하며 통합 담당에게 전달했다. 완료나 통과로 간주하지 않는다.
 
-## Validation
-
-기존 생성 포트·V16·capability·worker 실패 분기를 확인했다. 새 코드는 아직 미검증이다.
-
-## Running commands / sessions
-
-None
-
-## Blockers
-
-None
-
-## Next action
-
-공통 타입과 V17을 작성하고 예산 저장/정산·worker/capability를 연결한 뒤 단위/PG 검사를 실행한다.
-
-## Changes before this checkpoint write
-
-- ?? docs/checkpoints/openai-budget.md
+다음: 통합 담당 컴파일 결과 수정, PG fixture 기반 동시성/정산/불변 제약 검증, 전체 기존 테스트 회귀 확인. 설정 파일은 통합 담당 소유다.
