@@ -1,5 +1,7 @@
 # 아키텍처 검토 초안
 
+2026-12-27 F08: 기존 출력 포트에 OpenAI Responses 어댑터를 연결한다. SDK 추가 없이 JDK HttpClient와 기존 Jackson을 사용하며 내부 계층은 HTTP에 의존하지 않는다. 예산 서비스→출력 포트→JDBC 어댑터가 월 공유 예산 예약/정산을 짧은 독립 트랜잭션으로 처리하고 네트워크 중 DB 잠금을 유지하지 않는다. DISPATCHED 이후 예약한 호출은 한 번만 보내며 불명 결과는 HELD와 OUTCOME_UNKNOWN으로 보존한다. 기본 비활성이고 키를 설정한 경우에도 사용자 동의가 필요하다. [연결 계약](openai-letter-integration-contract.md)을 따른다.
+
 2026-12-22 F08: `lettergeneration`의 입력 포트→애플리케이션→저장/제공자 출력 포트를 구현했다. 웹·JDBC·스케줄러·미구성 제공자는 어댑터이며 실제 SDK는 없다. 같은 PostgreSQL의 별도 작업 큐를 사용하고 DISPATCHED를 호출 전에 커밋하며 외부 호출 중 DB 잠금을 유지하지 않는다. 응답 유실은 OUTCOME_UNKNOWN으로 남겨 자동 재호출하지 않고, 시간 초과 뒤 실제 실행이 끝나지 않으면 새 호출을 받지 않는다. 성공은 후보이며 사용자 가져오기만 지원→작업 잠금과 입력 일치 검사 후 새 AI DRAFT를 만든다. [계약](ai-letter-generation-contract.md)과 [실행 검증](ai-letter-generation-validation.md)을 따른다.
 
 2026-12-22 판독 이력은 기존 캡처 추출 입력/출력 포트의 읽기 메서드로 추가했다. 같은 지원·소유자·원본의 작업이 있는 캡처를 EXISTS로 중복 없이 조회하고 파일 메타데이터만 투영한다. 원문은 선택 후 기존 조회를 사용한다. 스키마·별도 큐·worker는 추가하지 않으며 [이력 계약](capture-history-contract.md)과 [실행 검증](capture-history-validation.md)을 따른다.

@@ -1,5 +1,11 @@
 # 로컬 컨테이너 개발
 
+## OpenAI 자기소개서 생성 설정
+
+`OPENAI_LETTER_GENERATION_ENABLED`는 기본 `false`다. 활성화하려면 로컬 비공개 `.env`에서 `OPENAI_API_KEY`를 설정하고 `OPENAI_LETTER_GENERATION_ENABLED=true`로 변경한 뒤 `docker compose up -d --force-recreate backend`를 실행한다. 키를 채팅·커밋·로그에 넣지 않는다. OpenAI 프로젝트의 결제·모델 접근 권한도 필요하며 ChatGPT 구독과 별도 과금된다. 현재 실제 키/유료 호출은 검증하지 않았다.
+
+고정 모델은 `gpt-5.4-mini-2026-03-17`이며 월$5는 앱 전체의 UTC 월 예산이다. 호출당$0.10 사전 예약과 출력8000토큰 상한을 사용한다. 이 값은 공급자의 청구 상한이 아니며 다른 앱의 호출·세금·환율을 포함하지 않는다. 응답 불명 시 예약을 보존하고 자동 재호출하지 않는다. 키/플래그가 없어도 기존 문서·후보 조회와 가져오기는 유지한다. 자세한 정책은 [연결 계약](openai-letter-integration-contract.md)을 따른다.
+
 Windows의 Docker Desktop Linux 엔진과 Docker Compose를 사용한다. 호스트에 프로젝트용 Java·Node.js·PostgreSQL을 추가 설치하지 않고 컨테이너에서 빌드·실행한다. 로컬 실행 설정이며 실제 서버 배포 설정은 아니다.
 
 backend는 Docker 내장 `init: true`를 사용해 프로세스 신호 전달과 고아 자식 회수를 맡긴다. 기존 이미지·서비스·패키지 버전은 유지하며 별도 프로그램을 설치하지 않는다. `compose run` 테스트에도 같은 옵션이 적용된다. 원리와 설정은 [Docker init 문서](https://docs.docker.com/reference/compose-file/container-spec/#init)를 따른다. OCR 가짜 CLI의 손자는 한 번만 생성하고 PID를 원자적으로 기록하며, 자손 생성 지연을 감안한3초 timeout에서도 부모·자식·손자 종료와 후속 호출 단언을 유지한다.
