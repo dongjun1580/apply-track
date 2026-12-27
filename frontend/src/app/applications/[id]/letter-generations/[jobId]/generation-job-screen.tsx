@@ -134,7 +134,7 @@ export default function LetterGenerationJobScreen({
       setCapabilityRefreshRequired(false);
       setJob(null);
     }
-    capabilityGeneration.current += 1;
+    const capabilityEpoch = ++capabilityGeneration.current;
     capabilityController.current?.abort();
     setCapabilityRefreshing(false);
     setLoadFailed(false); setNotFound(false); setLoadMessage("불러오는 중입니다.");
@@ -175,8 +175,15 @@ export default function LetterGenerationJobScreen({
         setParentStatus(applicationData.submissionStatus);
         setApplicationRevision(applicationData.revision);
         setPreparationRevision(preparationData.revision);
-        setCapability(capabilityData);
-        setCapabilityRefreshRequired(false);
+        if (capabilityEpoch === capabilityGeneration.current) {
+          setCapability(capabilityData);
+          setCapabilityRefreshRequired(false);
+          if (!createAttempt.current) {
+            setIncompleteAck(false);
+            setTransmissionAck(false);
+            setDuplicateCostAck(false);
+          }
+        }
         setLoadMessage("");
       } catch (error) {
         if (!abort.signal.aborted && current === loadGeneration.current) {
@@ -226,6 +233,11 @@ export default function LetterGenerationJobScreen({
       if (!isLetterGenerationCapability(data)) throw new Error("생성 가능 여부 응답을 확인하지 못했습니다.");
       setCapability(data);
       setCapabilityRefreshRequired(false);
+      if (!createAttempt.current) {
+        setIncompleteAck(false);
+        setTransmissionAck(false);
+        setDuplicateCostAck(false);
+      }
       setFailed(false);
       setMessage("현재 전송 대상을 다시 확인했습니다. 제공자와 모델을 확인한 뒤 다시 동의해 주세요.");
     } catch (error) {
@@ -363,6 +375,9 @@ export default function LetterGenerationJobScreen({
         setCreateRetry(false);
       }
       if (isLetterGenerationPolicyChanged(response.status, problemOf(data)?.code)) {
+        capabilityGeneration.current += 1;
+        capabilityController.current?.abort();
+        setCapabilityRefreshing(false);
         setIncompleteAck(false);
         setTransmissionAck(false);
         setDuplicateCostAck(false);

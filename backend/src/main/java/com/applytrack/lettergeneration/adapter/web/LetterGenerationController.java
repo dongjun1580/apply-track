@@ -65,8 +65,8 @@ public class LetterGenerationController {
                         body.policyVersion(),
                         body.retryOf(),
                         body.possibleDuplicateCostAcknowledged(),
-                        body.expectedProviderName(),
-                        body.expectedModelName()
+                        body.expectedProviderNameValue(),
+                        body.expectedModelNameValue()
                 )
         );
         return result.created()

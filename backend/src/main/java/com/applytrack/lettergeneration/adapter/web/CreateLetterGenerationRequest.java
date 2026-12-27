@@ -4,8 +4,7 @@ import com.applytrack.lettergeneration.application.LetterGenerationFailure;
 import com.applytrack.lettergeneration.domain.LetterGenerationExpectedTarget;
 import java.util.List;
 import java.util.UUID;
-import tools.jackson.annotation.JsonSetter;
-import tools.jackson.annotation.Nulls;
+import tools.jackson.databind.JsonNode;
 
 public record CreateLetterGenerationRequest(
         UUID requestId,
@@ -17,10 +16,8 @@ public record CreateLetterGenerationRequest(
         String policyVersion,
         UUID retryOf,
         Boolean possibleDuplicateCostAcknowledged,
-        @JsonSetter(nulls = Nulls.FAIL)
-        String expectedProviderName,
-        @JsonSetter(nulls = Nulls.FAIL)
-        String expectedModelName
+        JsonNode expectedProviderName,
+        JsonNode expectedModelName
 ) {
     public CreateLetterGenerationRequest(
             UUID requestId,
@@ -49,9 +46,23 @@ public record CreateLetterGenerationRequest(
     }
 
     public CreateLetterGenerationRequest {
-        if (!LetterGenerationExpectedTarget.validOrAbsent(expectedProviderName, expectedModelName)) {
+        if (!LetterGenerationExpectedTarget.validOrAbsent(optionalName(expectedProviderName), optionalName(expectedModelName))) {
             throw new LetterGenerationFailure.Invalid();
         }
+    }
+
+    public String expectedProviderNameValue() {
+        return optionalName(expectedProviderName);
+    }
+
+    public String expectedModelNameValue() {
+        return optionalName(expectedModelName);
+    }
+
+    private static String optionalName(JsonNode value) {
+        if (value == null || value.isMissingNode()) return null;
+        if (!value.isString()) throw new LetterGenerationFailure.Invalid();
+        return value.stringValue();
     }
 
     public record LetterGenerationInputRequest(
