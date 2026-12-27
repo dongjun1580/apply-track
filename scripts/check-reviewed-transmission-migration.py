@@ -18,6 +18,8 @@ def main():
     parts.extend(versions[v].read_text(encoding='utf-8-sig') for v in range(1, 16))
     parts.extend([fixture['FIXTURE'], versions[16].read_text(encoding='utf-8-sig'), fixture['ASSERTIONS'], versions[17].read_text(encoding='utf-8-sig')])
     parts.append("""
+UPDATE letter_generation_job SET status='FAILED',failure_code='WORKER_INTERRUPTED',finished_at=now()
+ WHERE id='00000000-0000-0000-0000-000000000010';
 CREATE TEMP TABLE legacy_snapshots(table_name text, rows jsonb);
 DO $$ DECLARE t record; BEGIN
  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='reviewed_transmission_probe' LOOP
@@ -60,11 +62,11 @@ DO $$ BEGIN
   INSERT INTO letter_generation_job(id,application_id,owner_id,request_id,creation_fingerprint,
    application_revision,preparation_revision,policy_version,incomplete_source_acknowledged,
    external_transmission_confirmed,possible_duplicate_cost_acknowledged,status,provider_name,
-   model_name,company_name,posting_title)
+   model_name,company_name,posting_title,failure_code,finished_at)
   VALUES('00000000-0000-0000-0000-000000000089','00000000-0000-0000-0000-000000000002',
    '00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000089',
    repeat('d',64),0,0,'gemini-free-v1',true,true,false,'FAILED','Google Gemini',
-   'gemini-3.5-flash-lite','Synthetic','Synthetic');
+   'gemini-3.5-flash-lite','Synthetic','Synthetic','PROVIDER_ERROR',now());
   RAISE EXCEPTION 'Missing privacy text accepted';
  EXCEPTION WHEN check_violation THEN NULL; END;
 END $$;

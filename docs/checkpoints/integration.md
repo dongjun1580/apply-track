@@ -19,6 +19,8 @@ OpenAI GPT-5.4 mini·앱 월$5 제안 승인 후 예산/core·HTTP·화면의 Cu
 
 신규 사용자 승인: 원본 보존/개인정보·기밀 제거/사용자 확인 후 Gemini 무료 전송. 계약60a95e5·공통타입921ae34 통합. core/http/ui3 worktree 병렬 작업 중. Cursor기본WSL VHDX 오류는 wsl -d Debian과 /home/rmfjcl/.local/bin/agent로 해결했다. 실제키/공급자호출없음. 현재새코드미검증, Gemini테스트미실행. 다음은3담당통합/DI/전체검증/브라우저/보존probe다.
 
+중간 저장: core/HTTP/UI 통합 및 기본 Gemini DI 연결. compileJava/compileTestJava PASS32초, V17→V18 독립 기존 모든 행 보존/불변 전송문/필수문구 probe PASS/ROLLBACK. 프론트232개/lint/typecheck/build PASS(exit0). 생성 요청 시 확인 글이 서버에 저장되고 Gemini에 전송된다는 UI문구를 바로잡았다. 백엔드 전체 session61314(.local/gemini-backend.log) 실행 중이며 추가 PG 재조회 테스트와 서버 비밀값 패턴 보완은 뒤에 관련 테스트를 실행해야 한다. 브라우저 확장 별도 작성 중. 실제 API키 미사용.
+
 없음. 최종 전체 백엔드368개 실패/오류/스킵0, test/bootJar 성공6분16초(bootJar UP-TO-DATE). .local/openai-final-regression.log 및 XML 합계 확인. 업무23테이블0행, backend/frontend/db 중단. Cursor 합성 자료/검증 절차를 검토·통합했고 로컬 DOCX2개 ZIP/XML 본문 일치를 확인했다. 실제 업로드·추출은 미검증이다.
 
 ## Blockers and next action

@@ -1,7 +1,7 @@
 package com.applytrack.lettergeneration.adapter.persistence;
 
 import com.applytrack.auth.application.port.in.LinkExternalIdentity;
-import com.applytrack.lettergeneration.application.GenerationBillingPolicy;
+import com.applytrack.lettergeneration.application.GenerationTransmissionPolicy;
 import com.applytrack.lettergeneration.application.LetterGenerationOperations;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -13,11 +13,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
- "OPENAI_LETTER_GENERATION_ENABLED=false",
+ "OPENAI_LETTER_GENERATION_ENABLED=true",
+ "OPENAI_API_KEY=unused-test-key",
+ "GEMINI_LETTER_GENERATION_ENABLED=false",
  "applytrack.letter-generation.polling-enabled=false",
  "applytrack.extraction.polling-enabled=false"
 })
-class DisabledOpenAiCapabilityPersistenceTests {
+class DisabledGeminiCapabilityPersistenceTests {
  @Autowired LetterGenerationOperations operations;
  @Autowired LinkExternalIdentity identities;
  @Autowired JdbcTemplate jdbc;
@@ -37,10 +39,9 @@ class DisabledOpenAiCapabilityPersistenceTests {
    assertThat(capability.policyVersion()).isNull();
    assertThat(capability.providerName()).isNull();
    assertThat(capability.modelName()).isNull();
-   assertThat(capability.policy()).isEqualTo(GenerationBillingPolicy.OPENAI);
-   assertThat(capability.budget()).isNotNull();
-   assertThat(capability.budget().periodStart()).isEqualTo(month);
-   if (before == 0) assertThat(capability.budget().remainingMicros()).isEqualTo(5_000_000L);
+   assertThat(capability.policy()).isNull();
+   assertThat(capability.budget()).isNull();
+   assertThat(capability.transmissionPolicy()).isEqualTo(GenerationTransmissionPolicy.GEMINI_FREE);
    assertThat(jdbc.queryForObject("select count(*) from generation_budget_month where period_start=?", Integer.class, month)).isEqualTo(before);
   } finally {
    jdbc.update("delete from job_application where id=? and owner_id=?", application, owner);

@@ -39,7 +39,7 @@ export default function ReviewedTransmissionPanel({
   const overLimit = text.length > maxChars;
   return <section className="status-card" aria-labelledby="reviewed-transmission-heading">
     <h2 id="reviewed-transmission-heading">전송할 글 검토</h2>
-    <p className="note">원본 문서와 읽기 결과는 바꾸지 않습니다. 전송 글은 이 화면 메모리에만 두고 저장소·로그·다른 서비스에 쓰지 않습니다.</p>
+    <p className="note">원본 문서와 읽기 결과는 바꾸지 않습니다. 전송 전 편집 글은 화면 메모리에 보관합니다. 생성 요청을 보내면 확인한 글이 작업 입력으로 서버에 저장되고 Gemini에 전송됩니다.</p>
     <p className="note">파일명·문서 번호·개인 메타데이터는 기본 전송 글에 넣지 않습니다. 회사·공고 본문·자격 요건·문항은 포함하니 식별 정보가 있으면 직접 지워 주세요.</p>
     {missingStoredText && <p role="status">이전 작업에는 저장된 검토 전송문이 없습니다. 원문을 자동으로 넣지 않습니다. 전송할 글을 직접 작성하거나 목록에서 새 생성 흐름으로 다시 구성해 주세요.</p>}
     {loadMessage && <p role={loadFailed ? "alert" : "status"}>{loadMessage}</p>}
