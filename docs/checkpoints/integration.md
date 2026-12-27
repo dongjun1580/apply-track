@@ -2,7 +2,7 @@
 
 - Updated (UTC): 2026-12-27T12:20:13Z
 - Work item: F08
-- Branch: feature/openai-letter-generation
+- Branch: feature/gemini-reviewed-transmission
 - Worktree: H:/apply-track
 - Reviewed implementation commit: cdaa93a
 - Draft PR: https://github.com/dongjun1580/apply-track/pull/24
@@ -16,6 +16,8 @@ OpenAI GPT-5.4 mini·앱 월$5 제안 승인 후 예산/core·HTTP·화면의 Cu
 프론트223개/lint/typecheck/build PASS. 최초 백엔드 전체361개 중360개 PASS/1개 기대코드 오류 수정 후 최종 관련30개(HTTP20·PG7·정책3)와 bootJar PASS. 전체368개 최종 재실행은 아님. 독립 V16→V17 기존 모든 행 보존·제약 probe PASS/ROLLBACK. Chrome 합성 API43조건·붙여넣기11조건 PASS. 서버 HTTP78조건/readiness UP/health200/홈HTML200 PASS. V17 success·업무23테이블0행. 실제키/유료 모델 호출/실제품질은 미검증.
 
 ## Running commands / sessions
+
+신규 사용자 승인: 원본 보존/개인정보·기밀 제거/사용자 확인 후 Gemini 무료 전송. 계약60a95e5·공통타입921ae34 통합. core/http/ui3 worktree 병렬 작업 중. Cursor기본WSL VHDX 오류는 wsl -d Debian과 /home/rmfjcl/.local/bin/agent로 해결했다. 실제키/공급자호출없음. 현재새코드미검증, Gemini테스트미실행. 다음은3담당통합/DI/전체검증/브라우저/보존probe다.
 
 없음. 최종 전체 백엔드368개 실패/오류/스킵0, test/bootJar 성공6분16초(bootJar UP-TO-DATE). .local/openai-final-regression.log 및 XML 합계 확인. 업무23테이블0행, backend/frontend/db 중단. Cursor 합성 자료/검증 절차를 검토·통합했고 로컬 DOCX2개 ZIP/XML 본문 일치를 확인했다. 실제 업로드·추출은 미검증이다.
 
