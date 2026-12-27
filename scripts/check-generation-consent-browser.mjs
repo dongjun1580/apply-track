@@ -92,6 +92,97 @@ const BUDGET_STOP_NOTE = "이번 달 앱 계산 예산이 남아 있지 않아 �
 const UNAVAILABLE_PUBLIC_NOTE = "생성 제공자 키가 없거나 아직 켜지지 않았습니다. 공개된 비용과 보관 정책은 확인할 수 있습니다.";
 const COLLECTION_BILLING_CONSENT = "위에 표시한 제공자·모델·비용·보관 정책과 파일명·버전·회사·모집명, 검토된 본문·확인 문항을 외부로 보내는 데 동의합니다.";
 const RETRY_BILLING_CONSENT = "위에 표시한 현재 제공자·모델·비용·보관 정책과 고정된 입력의 외부 전송에 다시 동의합니다.";
+const PREVIEW_PAGE_SIZE = 50;
+const PREVIEW_CHUNK_COUNT = 51;
+const SYNTHETIC_EMAIL = "synthetic.gemini@example.test";
+const SYNTHETIC_PHONE = "010-9876-5432";
+const SYNTHETIC_RRN = "910203-2345678";
+const EMAIL_MASK = "[이메일 가림]";
+const PHONE_MASK = "[전화번호 가림]";
+const RRN_MASK = "[주민등록번호 가림]";
+const RESUME_LAST_CHUNK = "이력서마지막페이지조각";
+const COVER_LAST_CHUNK = "자기소개서마지막페이지조각";
+const MANUAL_EDIT_SUFFIX = "\n직접 확인한 합성 전송문";
+const STORED_EDITED_TEXT = [
+  "[이력서]",
+  "저장된 검토 전송문 · 이력서",
+  "",
+  "[자기소개서]",
+  "저장된 검토 전송문 · 자기소개서",
+  "",
+  "[회사]",
+  "테스트회사",
+  "",
+  "[모집명]",
+  "백엔드",
+  "",
+  "[공고 본문]",
+  "서버 개발",
+  "",
+  "[자격 요건]",
+  "없음",
+  "",
+  "[문항]",
+  "1. 지원 동기를 작성해 주세요.",
+  "제한: 500 · 글자 수",
+  "공백: 공백 포함",
+].join("\n");
+const GEMINI_NOTICE = "무료 서비스는 제품 개선과 사람 검토에 쓰일 수 있습니다.";
+const GEMINI_POLICY_URL = "https://ai.google.dev/gemini-api/terms";
+const GEMINI_TRANSMISSION_POLICY = {
+  version: "gemini-free-v1",
+  providerName: "Google Gemini",
+  modelName: "gemini-3.5-flash-lite",
+  requiresReviewedText: true,
+  maxChars: 60000,
+  dataPolicyUrl: GEMINI_POLICY_URL,
+  notice: GEMINI_NOTICE,
+  freeTierOnly: true,
+};
+const CAP_GEMINI = {
+  available: true,
+  policyVersion: "gemini-free-v1",
+  providerName: "Google Gemini",
+  modelName: "gemini-3.5-flash-lite",
+  policy: null,
+  budget: null,
+  transmissionPolicy: GEMINI_TRANSMISSION_POLICY,
+};
+const CAP_7_NULL = {
+  available: true,
+  policyVersion: "letter-generation-v1",
+  providerName: "합성제공자A",
+  modelName: "합성모델A",
+  policy: null,
+  budget: null,
+  transmissionPolicy: null,
+};
+const COLLECTION_GEMINI_CONSENT = "위에 표시한 제공자·모델·무료 전송 정책과 직접 확인한 전송 글을 외부로 보내는 데 동의합니다.";
+const RETRY_GEMINI_CONSENT = "위에 표시한 현재 제공자·모델·무료 전송 정책과 직접 확인한 전송 글을 외부로 보내는 데 다시 동의합니다.";
+const MISSING_STORED_TEXT_NOTE = "이전 작업에는 저장된 검토 전송문이 없습니다. 원문을 자동으로 넣지 않습니다.";
+const METADATA_MARKERS = [
+  "resume.pdf", "cover.pdf", "기본 이력서", "기본 자기소개서",
+  RESUME_DOC_ID, COVER_DOC_ID, RESUME_VER_ID, COVER_VER_ID,
+  RESUME_FILE_ID, COVER_FILE_ID, RESUME_EXT_A, RESUME_EXT_B, COVER_EXT_A, COVER_EXT_B,
+];
+
+function previewChunks(kind) {
+  const first = kind === "resume"
+    ? `이력서본문 ${SYNTHETIC_EMAIL} ${SYNTHETIC_PHONE} ${SYNTHETIC_RRN} 이력서첫조각`
+    : "자기소개서본문 자기소개서첫조각";
+  const last = kind === "resume" ? RESUME_LAST_CHUNK : COVER_LAST_CHUNK;
+  const chunks = [first];
+  for (let index = 2; index < PREVIEW_CHUNK_COUNT; index += 1) {
+    chunks.push(`${kind}-chunk-${String(index).padStart(2, "0")}`);
+  }
+  chunks.push(last);
+  return chunks;
+}
+
+const RESUME_PREVIEW_CHUNKS = previewChunks("resume");
+const COVER_PREVIEW_CHUNKS = previewChunks("cover");
+const GEMINI_RESUME_TEXT = RESUME_PREVIEW_CHUNKS.join("");
+const GEMINI_COVER_TEXT = COVER_PREVIEW_CHUNKS.join("");
 
 const counters = { pass: 0, fail: 0 };
 const mock = {
@@ -100,6 +191,9 @@ const mock = {
   posts: [],
   imports: [],
   unexpectedWrites: [],
+  geminiPreview: false,
+  previewGets: [],
+  jobReviewedTransmissionText: undefined,
 };
 
 function usage() {
@@ -210,12 +304,16 @@ const POSTING = {
 };
 
 function jobView(id, status, failureCode) {
-  return {
+  const view = {
     id, applicationId: APP_ID, status, applicationRevision: 4, preparationRevision: 7,
     policyVersion: HISTORICAL.policyVersion, providerName: HISTORICAL.providerName, modelName: HISTORICAL.modelName,
     retryOf: null, importedLetterId: null, failureCode, createdAt: STAMP, startedAt: STAMP, completedAt: STAMP,
     posting: POSTING, inputs: JOB_INPUTS, questions: JOB_QUESTIONS, candidate: null,
   };
+  if (mock.jobReviewedTransmissionText !== undefined) {
+    view.reviewedTransmissionText = mock.jobReviewedTransmissionText;
+  }
+  return view;
 }
 
 function succeededJobView(id) {
@@ -290,11 +388,48 @@ async function fulfill(cdp, requestId, response) {
 }
 
 function extractionPage(versionId, page, size) {
-  const items = versionId === RESUME_VER_ID ? RESUME_EXTRACTIONS
+  const source = versionId === RESUME_VER_ID ? RESUME_EXTRACTIONS
     : versionId === COVER_VER_ID ? COVER_EXTRACTIONS : null;
-  if (!items) return jsonResponse(404, { code: "NOT_FOUND" });
+  if (!source) return jsonResponse(404, { code: "NOT_FOUND" });
+  const charCount = mock.geminiPreview
+    ? (versionId === RESUME_VER_ID ? GEMINI_RESUME_TEXT.length : GEMINI_COVER_TEXT.length)
+    : 120;
+  const items = source.map((item) => ({ ...item, charCount }));
   return jsonResponse(200, {
     items, page, size, totalElements: items.length, totalPages: 1,
+  });
+}
+
+function previewSource(extractionId) {
+  if (extractionId === RESUME_EXT_A || extractionId === RESUME_EXT_B) {
+    return { documentVersionId: RESUME_VER_ID, chunks: RESUME_PREVIEW_CHUNKS };
+  }
+  if (extractionId === COVER_EXT_A || extractionId === COVER_EXT_B) {
+    return { documentVersionId: COVER_VER_ID, chunks: COVER_PREVIEW_CHUNKS };
+  }
+  return null;
+}
+
+function extractionPreviewPage(extractionId, page, size) {
+  const source = previewSource(extractionId);
+  if (!source) return jsonResponse(404, { code: "NOT_FOUND" });
+  const totalElements = source.chunks.length;
+  const totalPages = Math.max(1, Math.ceil(totalElements / size));
+  const start = page * size;
+  const items = source.chunks.slice(start, start + size).map((text, index) => ({
+    position: start + index + 1,
+    text,
+  }));
+  return jsonResponse(200, {
+    extractionId,
+    documentVersionId: source.documentVersionId,
+    completeness: "UNVERIFIED",
+    warnings: ["LAYOUT_UNVERIFIED", "OCR_NOT_PERFORMED"],
+    items,
+    page,
+    size,
+    totalElements,
+    totalPages,
   });
 }
 
@@ -304,7 +439,7 @@ function listPage(page, size) {
   const items = Array.from({ length: count }, (_, index) => {
     const id = `${(page * size + index + 1).toString(16).padStart(8, "0")}-1234-1234-1234-123456789012`;
     const item = jobView(id, "FAILED", "PROVIDER_ERROR");
-    for (const key of ["posting", "inputs", "questions", "candidate"]) delete item[key];
+    for (const key of ["posting", "inputs", "questions", "candidate", "reviewedTransmissionText"]) delete item[key];
     return item;
   });
   return jsonResponse(200, {
@@ -340,6 +475,16 @@ async function handleApi(cdp, params, parsed) {
     const page = Number(parsed.searchParams.get("page") || "0");
     const size = Number(parsed.searchParams.get("size") || "20");
     return fulfill(cdp, params.requestId, extractionPage(extractionMatch[1], page, size));
+  }
+  const previewMatch = /^\/api\/extractions\/([0-9a-f-]{36})\/preview$/i.exec(pathname);
+  if (method === "GET" && previewMatch) {
+    const page = Number(parsed.searchParams.get("page") || "0");
+    const size = Number(parsed.searchParams.get("size") || "20");
+    mock.previewGets.push({ extractionId: previewMatch[1], page, size });
+    if (!mock.geminiPreview) {
+      return fulfill(cdp, params.requestId, jsonResponse(404, { code: "NOT_FOUND" }));
+    }
+    return fulfill(cdp, params.requestId, extractionPreviewPage(previewMatch[1], page, size));
   }
   if (method === "GET" && pathname === `/api/applications/${APP_ID}/letter-generations/capability`) {
     return fulfill(cdp, params.requestId, jsonResponse(200, mock.capability));
@@ -919,6 +1064,333 @@ async function exerciseUnavailableHistoryImport(cdp, origin) {
   }
 }
 
+async function readTextarea(cdp, id) {
+  return evaluate(cdp, `document.getElementById(${JSON.stringify(id)})?.value ?? null`);
+}
+
+async function setTextarea(cdp, id, value) {
+  const changed = await evaluate(cdp, `(() => {
+    const element = document.getElementById(${JSON.stringify(id)});
+    if (!element) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+    descriptor.set.call(element, ${JSON.stringify(value)});
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    return element.value === ${JSON.stringify(value)};
+  })()`);
+  if (!changed) throw new Error(`Could not edit #${id}`);
+}
+
+async function buttonTexts(cdp) {
+  return evaluate(cdp, `[...document.querySelectorAll("button")].map((item) => (item.textContent || "").trim())`);
+}
+
+function containsOriginalPii(text) {
+  return typeof text === "string"
+    && (text.includes(SYNTHETIC_EMAIL) || text.includes(SYNTHETIC_PHONE) || text.includes(SYNTHETIC_RRN));
+}
+
+function previewPagesRequested(extractionId) {
+  return mock.previewGets
+    .filter((entry) => entry.extractionId === extractionId)
+    .map((entry) => `${entry.page}:${entry.size}`);
+}
+
+async function waitReviewedTextarea(cdp) {
+  await waitForSelector(cdp, "#reviewed-transmission-text", 20000);
+  await waitForSelector(cdp, "#reviewed-transmission-privacy-ack", 10000);
+}
+
+async function waitFullGeminiPreview(cdp) {
+  await waitReviewedTextarea(cdp);
+  await waitFor(async () => {
+    const text = await readTextarea(cdp, "reviewed-transmission-text");
+    return typeof text === "string"
+      && text.includes(RESUME_LAST_CHUNK)
+      && text.includes(COVER_LAST_CHUNK)
+      && text.includes("[이력서]")
+      && text.includes("[자기소개서]");
+  }, 15000, "full Gemini preview loaded");
+}
+
+async function prepareGeminiCollection(cdp, origin) {
+  mock.capability = CAP_GEMINI;
+  mock.geminiPreview = true;
+  mock.jobReviewedTransmissionText = undefined;
+  mock.postMode = "policy409";
+  mock.posts = [];
+  mock.previewGets = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#incomplete-source-ack", 20000);
+  await waitForSelector(cdp, "#extraction-RESUME");
+  await waitFor(
+    async () => (await pageText(cdp)).includes(`제공자 ${CAP_GEMINI.providerName} · 모델 ${CAP_GEMINI.modelName}`),
+    10000,
+    "Gemini capability names",
+  );
+  mock.previewGets = [];
+  await setSelect(cdp, "extraction-RESUME", RESUME_EXT_B);
+  await setSelect(cdp, "extraction-COVER_LETTER", COVER_EXT_B);
+  await waitFor(() => {
+    const resumePages = previewPagesRequested(RESUME_EXT_B);
+    const coverPages = previewPagesRequested(COVER_EXT_B);
+    return resumePages.includes("0:50") && resumePages.includes("1:50")
+      && coverPages.includes("0:50") && coverPages.includes("1:50");
+  }, 15000, "selected Gemini preview pages");
+  await waitFullGeminiPreview(cdp);
+  await waitFor(
+    async () => (await pageText(cdp)).includes("전송 글을 확인한 뒤 필요한 내용을 고쳐 주세요."),
+    10000,
+    "Gemini preview composition complete",
+  );
+}
+
+async function confirmGeminiCollection(cdp) {
+  await ensureChecked(cdp, "incomplete-source-ack");
+  await ensureChecked(cdp, "external-transmission-ack");
+  await ensureChecked(cdp, "reviewed-transmission-privacy-ack");
+  await waitFor(async () => !(await buttonState(cdp, "수정안 생성 요청")).disabled, 5000, "Gemini generate enabled");
+}
+
+async function exerciseGeminiCollection(cdp, origin) {
+  await prepareGeminiCollection(cdp, origin);
+  const shown = await pageText(cdp);
+  const textarea = await readTextarea(cdp, "reviewed-transmission-text");
+  const buttons = await buttonTexts(cdp);
+  const consent = await labelText(cdp, "external-transmission-ack");
+  if (shown.includes("무료 전송 정책")
+    && shown.includes(`제공자 ${CAP_GEMINI.providerName} · 모델 ${CAP_GEMINI.modelName} · 정책 ${CAP_GEMINI.policyVersion}`)
+    && shown.includes(GEMINI_NOTICE)
+    && shown.includes(GEMINI_POLICY_URL)
+    && consent.includes(COLLECTION_GEMINI_CONSENT)) {
+    pass("gemini-collection-displays-capability-7");
+  } else fail("gemini-collection-displays-capability-7", shown.slice(0, 240));
+
+  const prepareButtons = buttons.filter((text) => /전송 글 준비|미리보기 준비|미리보기 구성|전송문 만들기|전송문 구성/.test(text));
+  if (typeof textarea === "string" && textarea.length > 0 && prepareButtons.length === 0
+    && buttons.includes("수정안 생성 요청")) {
+    pass("gemini-collection-auto-loads-full-preview-without-prepare-button");
+  } else {
+    fail(
+      "gemini-collection-auto-loads-full-preview-without-prepare-button",
+      JSON.stringify({ length: textarea?.length ?? null, prepareButtons, buttons }),
+    );
+  }
+
+  const resumePages = previewPagesRequested(RESUME_EXT_B);
+  const coverPages = previewPagesRequested(COVER_EXT_B);
+  if (typeof textarea === "string"
+    && textarea.includes(RESUME_LAST_CHUNK) && textarea.includes(COVER_LAST_CHUNK)
+    && textarea.includes("이력서첫조각") && textarea.includes("자기소개서첫조각")
+    && resumePages.includes("0:50") && resumePages.includes("1:50")
+    && coverPages.includes("0:50") && coverPages.includes("1:50")) {
+    pass("gemini-collection-preview-includes-all-pages");
+  } else {
+    fail("gemini-collection-preview-includes-all-pages", JSON.stringify({ resumePages, coverPages, snippet: textarea?.slice(0, 240) }));
+  }
+
+  const leaked = METADATA_MARKERS.filter((marker) => typeof textarea === "string" && textarea.includes(marker));
+  if (typeof textarea === "string" && leaked.length === 0
+    && textarea.includes("테스트회사") && textarea.includes("백엔드")
+    && textarea.includes("서버 개발") && textarea.includes("지원 동기를 작성해 주세요.")) {
+    pass("gemini-collection-preview-excludes-file-metadata");
+  } else fail("gemini-collection-preview-excludes-file-metadata", JSON.stringify({ leaked, snippet: textarea?.slice(0, 240) }));
+
+  if (typeof textarea === "string" && containsOriginalPii(textarea)
+    && shown.includes("이메일 1곳") && shown.includes("전화번호 1곳") && shown.includes("주민등록번호 1곳")
+    && buttons.includes("이메일·전화번호·주민등록번호 가림 제안 적용")) {
+    pass("gemini-collection-shows-masking-suggestions");
+  } else fail("gemini-collection-shows-masking-suggestions", shown.slice(0, 240));
+
+  await clickButton(cdp, "이메일·전화번호·주민등록번호 가림 제안 적용");
+  await waitFor(async () => {
+    const text = await readTextarea(cdp, "reviewed-transmission-text");
+    return typeof text === "string" && !containsOriginalPii(text)
+      && text.includes(EMAIL_MASK) && text.includes(PHONE_MASK) && text.includes(RRN_MASK);
+  }, 5000, "masking suggestions applied");
+  const masked = await readTextarea(cdp, "reviewed-transmission-text");
+  if (typeof masked === "string" && !containsOriginalPii(masked)
+    && masked.includes(EMAIL_MASK) && masked.includes(PHONE_MASK) && masked.includes(RRN_MASK)
+    && masked.includes(RESUME_LAST_CHUNK) && masked.includes(COVER_LAST_CHUNK)) {
+    pass("gemini-collection-applies-masking-suggestions");
+  } else fail("gemini-collection-applies-masking-suggestions", masked?.slice(0, 240) || "missing textarea");
+
+  await confirmGeminiCollection(cdp);
+  const edited = `${masked}${MANUAL_EDIT_SUFFIX}`;
+  await setTextarea(cdp, "reviewed-transmission-text", edited);
+  await waitFor(async () => (await readTextarea(cdp, "reviewed-transmission-text")) === edited, 5000, "manual edit applied");
+  await waitFor(async () => !(await readChecked(cdp, "reviewed-transmission-privacy-ack")), 5000, "privacy ack reset after edit");
+  const afterEdit = {
+    incomplete: await readChecked(cdp, "incomplete-source-ack"),
+    transmission: await readChecked(cdp, "external-transmission-ack"),
+    privacy: await readChecked(cdp, "reviewed-transmission-privacy-ack"),
+    create: await buttonState(cdp, "수정안 생성 요청"),
+  };
+  if (!afterEdit.incomplete && !afterEdit.transmission && !afterEdit.privacy && afterEdit.create.disabled) {
+    pass("gemini-collection-manual-edit-resets-final-acks");
+  } else fail("gemini-collection-manual-edit-resets-final-acks", JSON.stringify(afterEdit));
+
+  await confirmGeminiCollection(cdp);
+  const postedText = await readTextarea(cdp, "reviewed-transmission-text");
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(() => mock.posts.length === 1, 10000, "Gemini collection POST");
+  const payload = parsePost(mock.posts[0]);
+  if (namesMatch(payload, CAP_GEMINI) && payload?.retryOf === null
+    && payload?.reviewedTransmission?.confirmed === true
+    && payload.reviewedTransmission.text === postedText
+    && postedText === edited
+    && !containsOriginalPii(mock.posts[0].body)
+    && !containsOriginalPii(payload.reviewedTransmission.text)) {
+    pass("gemini-collection-post-sends-exact-edited-text-without-original-pii");
+  } else fail("gemini-collection-post-sends-exact-edited-text-without-original-pii", mock.posts[0]?.body || "missing body");
+}
+
+async function exerciseGeminiFrozenRetry(cdp, origin) {
+  await prepareGeminiCollection(cdp, origin);
+  await clickButton(cdp, "이메일·전화번호·주민등록번호 가림 제안 적용");
+  await waitFor(async () => {
+    const text = await readTextarea(cdp, "reviewed-transmission-text");
+    return typeof text === "string" && !containsOriginalPii(text) && text.includes(EMAIL_MASK);
+  }, 5000, "freeze masking applied");
+  const masked = await readTextarea(cdp, "reviewed-transmission-text");
+  await setTextarea(cdp, "reviewed-transmission-text", `${masked}${MANUAL_EDIT_SUFFIX}`);
+  await waitFor(
+    async () => (await readTextarea(cdp, "reviewed-transmission-text")) === `${masked}${MANUAL_EDIT_SUFFIX}`,
+    5000,
+    "freeze manual edit applied",
+  );
+  mock.postMode = "network";
+  await confirmGeminiCollection(cdp);
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(() => mock.posts.length === 1, 10000, "Gemini network-failed POST");
+  await waitFor(async () => (await buttonState(cdp, "같은 요청으로 다시 만들기")).present, 10000, "Gemini frozen retry button");
+  const frozen = mock.posts[0];
+  const frozenPayload = parsePost(frozen);
+  if (namesMatch(frozenPayload, CAP_GEMINI) && frozenPayload?.requestId
+    && frozenPayload?.reviewedTransmission?.text === `${masked}${MANUAL_EDIT_SUFFIX}`
+    && !containsOriginalPii(frozen.body)) {
+    pass("gemini-collection-ambiguous-response-freezes-body-and-request-id");
+  } else fail("gemini-collection-ambiguous-response-freezes-body-and-request-id", frozen?.body || "missing body");
+
+  mock.postMode = "policy409";
+  await clickButton(cdp, "같은 요청으로 다시 만들기");
+  await waitFor(() => mock.posts.length === 2, 10000, "Gemini frozen retry POST");
+  if (mock.posts[1].body === frozen.body && parsePost(mock.posts[1])?.requestId === frozenPayload.requestId) {
+    pass("gemini-collection-frozen-retry-sends-exact-body");
+  } else fail("gemini-collection-frozen-retry-sends-exact-body", JSON.stringify({
+    frozen: frozen.body, retry: mock.posts[1]?.body,
+  }));
+}
+
+async function exerciseGeminiStoredRetry(cdp, origin) {
+  mock.capability = CAP_GEMINI;
+  mock.geminiPreview = true;
+  mock.jobReviewedTransmissionText = STORED_EDITED_TEXT;
+  mock.postMode = "policy409";
+  mock.posts = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-incomplete-ack", 20000);
+  await waitReviewedTextarea(cdp);
+  await waitFor(
+    async () => (await readTextarea(cdp, "reviewed-transmission-text")) === STORED_EDITED_TEXT,
+    10000,
+    "stored edited retry text",
+  );
+  const shown = await readTextarea(cdp, "reviewed-transmission-text");
+  const consent = await labelText(cdp, "retry-transmission-ack");
+  if (shown === STORED_EDITED_TEXT && !containsOriginalPii(shown) && consent.includes(RETRY_GEMINI_CONSENT)) {
+    pass("gemini-retry-shows-stored-edited-text");
+  } else fail("gemini-retry-shows-stored-edited-text", JSON.stringify({ snippet: shown?.slice(0, 240), consent }));
+
+  const initial = {
+    incomplete: await readChecked(cdp, "retry-incomplete-ack"),
+    transmission: await readChecked(cdp, "retry-transmission-ack"),
+    privacy: await readChecked(cdp, "reviewed-transmission-privacy-ack"),
+    retry: await buttonState(cdp, "새 요청으로 다시 생성"),
+  };
+  if (!initial.incomplete && !initial.transmission && !initial.privacy && initial.retry.disabled) {
+    pass("gemini-retry-stored-text-requires-fresh-confirmation");
+  } else fail("gemini-retry-stored-text-requires-fresh-confirmation", JSON.stringify(initial));
+
+  await ensureChecked(cdp, "retry-incomplete-ack");
+  await ensureChecked(cdp, "retry-transmission-ack");
+  await ensureChecked(cdp, "reviewed-transmission-privacy-ack");
+  await waitFor(async () => !(await buttonState(cdp, "새 요청으로 다시 생성")).disabled, 5000, "Gemini retry enabled");
+  await clickButton(cdp, "새 요청으로 다시 생성");
+  await waitFor(() => mock.posts.length === 1, 10000, "Gemini stored retry POST");
+  const payload = parsePost(mock.posts[0]);
+  if (namesMatch(payload, CAP_GEMINI) && payload?.retryOf === FAILED_JOB_ID
+    && payload?.reviewedTransmission?.confirmed === true
+    && payload.reviewedTransmission.text === STORED_EDITED_TEXT
+    && !containsOriginalPii(mock.posts[0].body)) {
+    pass("gemini-retry-post-sends-stored-edited-text-without-original-pii");
+  } else fail("gemini-retry-post-sends-stored-edited-text-without-original-pii", mock.posts[0]?.body || "missing body");
+}
+
+async function exerciseGeminiLegacyRetry(cdp, origin) {
+  mock.capability = CAP_GEMINI;
+  mock.geminiPreview = true;
+  mock.jobReviewedTransmissionText = undefined;
+  mock.postMode = "policy409";
+  mock.posts = [];
+  mock.previewGets = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${FAILED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitForSelector(cdp, "#retry-incomplete-ack", 20000);
+  await waitReviewedTextarea(cdp);
+  await waitFor(async () => (await pageText(cdp)).includes(MISSING_STORED_TEXT_NOTE), 10000, "legacy missing stored text note");
+  const textarea = await readTextarea(cdp, "reviewed-transmission-text");
+  const shown = await pageText(cdp);
+  if ((textarea === "" || textarea === null) && !containsOriginalPii(textarea || "")
+    && !shown.includes(SYNTHETIC_EMAIL) && !shown.includes(RESUME_LAST_CHUNK)
+    && shown.includes(MISSING_STORED_TEXT_NOTE) && mock.previewGets.length === 0) {
+    pass("gemini-legacy-retry-absent-stored-text-does-not-show-originals");
+  } else {
+    fail("gemini-legacy-retry-absent-stored-text-does-not-show-originals", JSON.stringify({
+      textarea, previewGets: mock.previewGets.length, snippet: shown.slice(0, 240),
+    }));
+  }
+
+  await ensureChecked(cdp, "retry-incomplete-ack");
+  await ensureChecked(cdp, "retry-transmission-ack");
+  await ensureChecked(cdp, "reviewed-transmission-privacy-ack");
+  const retry = await buttonState(cdp, "새 요청으로 다시 생성");
+  if (retry.present && retry.disabled && mock.posts.length === 0) {
+    pass("gemini-legacy-retry-absent-stored-text-never-sends-originals");
+  } else fail("gemini-legacy-retry-absent-stored-text-never-sends-originals", JSON.stringify({ retry, posts: mock.posts.length }));
+}
+
+async function exerciseCap7NullCompatibility(cdp, origin) {
+  mock.capability = CAP_7_NULL;
+  mock.geminiPreview = false;
+  mock.jobReviewedTransmissionText = undefined;
+  mock.postMode = "policy409";
+  mock.posts = [];
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
+  await waitSignedIn(cdp);
+  await prepareCollectionForm(cdp);
+  await waitFor(
+    async () => (await pageText(cdp)).includes(`제공자 ${CAP_7_NULL.providerName} · 모델 ${CAP_7_NULL.modelName}`),
+    10000,
+    "cap7 null capability names",
+  );
+  const textareaPresent = await evaluate(cdp, `Boolean(document.getElementById("reviewed-transmission-text"))`);
+  await ensureChecked(cdp, "incomplete-source-ack");
+  await ensureChecked(cdp, "external-transmission-ack");
+  await waitFor(async () => !(await buttonState(cdp, "수정안 생성 요청")).disabled, 5000, "cap7 null generate enabled");
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(() => mock.posts.length === 1, 10000, "cap7 null collection POST");
+  const payload = parsePost(mock.posts[0]);
+  if (!textareaPresent && namesMatch(payload, CAP_7_NULL) && payload?.retryOf === null
+    && payload?.reviewedTransmission === undefined) {
+    pass("cap7-null-collection-keeps-legacy-generate-without-reviewed-text");
+  } else fail("cap7-null-collection-keeps-legacy-generate-without-reviewed-text", JSON.stringify({
+    textareaPresent, body: mock.posts[0]?.body,
+  }));
+}
+
 async function exercise(cdp, origin) {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
@@ -935,6 +1407,13 @@ async function exercise(cdp, origin) {
   await exerciseUnavailableHistoryImport(cdp, origin);
   if (mock.unexpectedWrites.length === 0) pass("billing-no-unexpected-api-writes");
   else fail("billing-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
+  await exerciseGeminiCollection(cdp, origin);
+  await exerciseGeminiFrozenRetry(cdp, origin);
+  await exerciseGeminiStoredRetry(cdp, origin);
+  await exerciseGeminiLegacyRetry(cdp, origin);
+  await exerciseCap7NullCompatibility(cdp, origin);
+  if (mock.unexpectedWrites.length === 0) pass("gemini-no-unexpected-api-writes");
+  else fail("gemini-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
 }
 
 async function main() {
@@ -952,6 +1431,7 @@ async function main() {
   console.log("MOCKED_API synthetic fixtures only; no real login, account, provider, or storage writes.");
   console.log("This harness does not validate an actual generation provider.");
   console.log("Legacy 4-field consent cases run first; independent 6-field policy/budget cases follow.");
+  console.log("Independent 7-field Gemini reviewed-transmission cases run last; 7-field null policy stays compatible.");
 
   let child;
   let cdp;
