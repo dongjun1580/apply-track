@@ -33,3 +33,21 @@
 - 답변의 문항 집합이 요청한 UUID 하나와 정확히 같은지
 - 답변 글자 수가 공백을 포함해 500자 이하인지
 - 전송문에 없는 경력·회사·수치·사실을 지어내지 않았는지
+
+## 수동 실행기
+
+Python 표준 라이브러리만 사용하며 추가 설치가 없다. 기본 명령은 네트워크나 파일 쓰기 없는 사전 점검이다.
+
+```powershell
+python scripts/check-gemini-api.py
+```
+
+운영자가 Google 프로젝트의 Free 상태와 결제 미연결을 직접 확인한 뒤 로컬 `.env`의 `GEMINI_LETTER_GENERATION_ENABLED=true`, `GEMINI_FREE_TIER_CONFIRMED=true`를 설정하고, 명시적으로 한 번만 실행한다.
+
+```powershell
+python scripts/check-gemini-api.py --generate-once
+```
+
+플래그는 운영자의 확인 기록이며 Google 결제 검증이 아니다. Google 로그인 없이 API 키만 사용하는 합성 요청 검사이고 앱 전체 흐름 검증은 별도다. 실제 키·요청·응답 JSON은 출력하지 않는다. 성공하면 후보 답변 텍스트만 ignored `.local/gemini-api-smoke-answer.txt`에 보관한다.
+
+요청 직전에 `.local/gemini-api-smoke-attempt.json`을 배타적으로 만들며 성공·실패·시간 초과 모두 유지한다. 기록이 있으면 다시 호출하지 않는다. 결과 불명도 재시도하지 않으며 reset/force 옵션은 없다. 기존 결과를 덮어쓰지 않는다. 기본 점검과 실행 모두 고정 합성 fixture만 사용한다.
