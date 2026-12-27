@@ -42,7 +42,7 @@ export default function GenerationPolicyPanel({
       <p>무료 서비스는 입력과 출력을 제품 개선에 사용할 수 있고, 사람이 내용을 검토할 수 있습니다.</p>
       <p>개인정보·민감정보·기밀정보는 제출하지 마세요. 앱이 이름이나 경력 맥락까지 자동으로 가리지는 않습니다.</p>
       {transmission.freeTierOnly && <p>유료 계정 연결 없이 무료 프로젝트에서 사용해야 합니다. 무료 한도가 끝나면 중단하며 유료로 자동 전환하지 않습니다. 앱이 결제 상태나 청구를 증명하지는 않습니다.</p>}
-      {transmission.requiresReviewedText && <p>외부로 보내는 글은 화면에서 직접 고치고 확인한 전송문입니다. 파일명·문서 번호·원래 공고 원문은 제공자에게 보내지 않습니다.</p>}
+      {transmission.requiresReviewedText && <p>외부로 보내는 글은 화면에서 직접 고치고 확인한 전송문입니다. 그 글에 포함한 공고·문항 내용도 함께 전송됩니다. 원본 문서를 별도로 첨부하거나 파일명·문서 번호를 추가해 보내지 않습니다.</p>}
       <p>전송문 최대 {transmission.maxChars}자</p>
       <p>
         공식 데이터 정책: <a href={transmission.dataPolicyUrl} rel="noopener noreferrer" target="_blank">{transmission.dataPolicyUrl}</a>

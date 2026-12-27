@@ -1,6 +1,14 @@
 # 로컬 컨테이너 개발
 
+## Gemini 무료·검토 전송문 설정 (현재 기본)
+
+기본 생성 제공자는 Gemini이며 OpenAI 플래그로 자동 대체하지 않는다. Gemini는 `.env`의 `GEMINI_API_KEY`, `GEMINI_LETTER_GENERATION_ENABLED=true`, `GEMINI_FREE_TIER_CONFIRMED=true`가 모두 준비돼야 활성화된다. 기본값은 키 없음/false/false다. 무료 확인값은 운영자가 **결제 연결 없는 무료 프로젝트**임을 확인했다는 뜻이며 앱이 Google 계정의 과금 상태를 검증하지는 않는다. 무료 한도 소진 시 중단하고 유료 모델로 자동 전환하지 않는다.
+
+대화에 노출한 키는 폐기/재발급하고 새 키는 로컬 비공개 `.env`에만 넣는다. 저장소·채팅·Cursor에 키를 전달하지 않는다. 설정 후 `docker compose up -d --force-recreate backend`로 반영한다. 사용자는 전송문에서 개인정보·민감·기밀정보를 제거하고 직접 확인해야 한다. 원본 문서/추출은 유지하며 확인한 글은 작업 입력으로 서버에 저장되고 Gemini에 전송된다. [계약](gemini-reviewed-transmission-contract.md)·[검증](gemini-reviewed-transmission-validation.md)을 따른다. 실제 로그인·키·무료 모델 품질은 미검증이다.
+
 ## OpenAI 자기소개서 생성 설정
+
+아래는 이전 어댑터의 참고 설정이다. 현재 기본 DI는 Gemini이므로 이 값만 설정해도 OpenAI로 전환되지 않는다. 유료 OpenAI 활성화는 사용자 무료 선호에 따라 보류했다.
 
 `OPENAI_LETTER_GENERATION_ENABLED`는 기본 `false`다. 활성화하려면 로컬 비공개 `.env`에서 `OPENAI_API_KEY`를 설정하고 `OPENAI_LETTER_GENERATION_ENABLED=true`로 변경한 뒤 `docker compose up -d --force-recreate backend`를 실행한다. 키를 채팅·커밋·로그에 넣지 않는다. OpenAI 프로젝트의 결제·모델 접근 권한도 필요하며 ChatGPT 구독과 별도 과금된다. 현재 실제 키/유료 호출은 검증하지 않았다.
 
