@@ -100,19 +100,6 @@ public record CreateLetterGenerationInput(
         return true;
     }
 
-    static boolean validPolicyVersion(String policyVersion) {
-        if (policyVersion == null || policyVersion.isEmpty() || policyVersion.length() > 32
-                || !policyVersion.equals(policyVersion.trim())) {
-            return false;
-        }
-        for (int index = 0; index < policyVersion.length(); index++) {
-            if (Character.isISOControl(policyVersion.charAt(index))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     public void requireReplayTarget(StoredLetterGeneration stored) {
         if (!hasExpectedTarget()) {
             return;
