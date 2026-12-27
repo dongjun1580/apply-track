@@ -5,7 +5,6 @@
 ## 공식 확인
 
 - 해당 스냅샷은 텍스트 입출력·구조화 출력을 지원하며 문맥400000/최대 출력128000토큰이다. 표준 텍스트 요금은100만토큰당 입력$0.75, 캐시 입력$0.075, 출력$4.50이다. 도구 호출·지역 처리 등 추가 조건은 이번 초안에서 사용하지 않는다. 계정별 모델 접근과 한도는 실제 연결 전에 확인한다. [모델 문서](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
-- 더 저렴했던 GPT-5 mini는 확인한 공식 페이지에 종료 상태로 표시돼 신규 추천에서 제외했다. 검색 요약에만 의존하지 않았다. [종료 모델 페이지](https://developers.openai.com/api/docs/models/gpt-5-mini)
 - ChatGPT와 API는 별도 청구 체계다. 일부 계정의 프로모션 크레딧 가능성과 무관하게 구독만으로 무료 API를 보장하지 않는다. [청구 안내](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
 - API 데이터는 명시적 공유 선택이 없으면 기본적으로 모델 학습에 사용되지 않는다. 그러나 오남용 모니터링에 내용이 포함될 수 있고 기본 최대30일 보관 및 예외가 있다. Zero Data Retention은 별도 승인 조건이므로 가정하지 않는다. Responses 요청은 `store:false`를 제안하되 이것이 모든 보관을 없앤다고 설명하지 않는다. [데이터 제어](https://developers.openai.com/api/docs/guides/your-data)
 

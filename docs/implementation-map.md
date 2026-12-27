@@ -1,5 +1,7 @@
 # 구현과 검증 대응
 
+2026-12-27 F08 보완: [전송 대상 동의 결합](generation-consent-binding-contract.md)을 구현했다. capability에서 확인한 제공자/모델과 새 예약이 다르면409/행 없음으로 거절하고 재조회·재동의를 받는다. 이전 body와 고정 재요청을 유지하며 DB/지문 변경은 없다. 전체 백엔드338건·프론트218건과 빌드, 합성 API 브라우저20조건·붙여넣기11조건·HTTP78조건을 통과했다. [검증](generation-consent-binding-validation.md)과 승인 전 [실제 공급자 제안](ai-provider-proposal.md)을 구분하며 실제 모델은 미연결이다.
+
 2026-12-27 F06 보완: 사람인 API는 사용자가 신청 후 승인을 대기 중이다. `/applications/new`의 [공고 본문 붙여넣기](pasted-posting-contract.md)를 구현해 API 없이도 명확한 라벨 후보를 확인하고 선택 반영한다. 기존 지원 저장을 재사용하고 새 서버/DB/의존성은 없다. 프론트214건/lint/typecheck/build·실제 브라우저11조건·관련HTTP64조건과 health/HTML을 통과했다. [검증 결과](pasted-posting-validation.md)를 따르며 실제 사람인 연결·로그인 저장 클릭은 별도다.
 
 AI 수정안 생성의 설계 근거는 [공급자 중립 생성·검토 계약](ai-letter-generation-contract.md)과 [설계 PR #20](https://github.com/dongjun1580/apply-track/pull/20)에 정리했다. 독립 후보/명시적 새 초안 가져오기·검토 입력 고정·불확실 전송의 자동 재호출 금지이며, 공급자 중립 작업 큐·후보 검토·새 AI 초안 가져오기와 V16을 구현했다. 실제 SDK/모델 호출은 없다. 실행 결과는 [생성 검증](ai-letter-generation-validation.md)을 따른다. 내부 흐름 구현과 실제 AI 작성 품질 검증을 구분한다.
