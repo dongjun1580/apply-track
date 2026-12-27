@@ -330,6 +330,27 @@ class GenerationBudgetPersistenceTests {
         return month;
     }
 
+    @Test
+    void reviewedTransmissionIsImmutableAndPromptUsesOnlyReviewedText() {
+        UUID owner = linkedOwner("reviewed");
+        UUID applicationId = application(owner);
+        UUID job = UUID.randomUUID();
+        jdbc.update("""
+                insert into letter_generation_job(id, application_id, owner_id, request_id, creation_fingerprint,
+                    application_revision, preparation_revision, policy_version,
+                    incomplete_source_acknowledged, external_transmission_confirmed,
+                    possible_duplicate_cost_acknowledged, status, provider_name, model_name,
+                    company_name, posting_title, reviewed_transmission_text)
+                values (?, ?, ?, ?, ?, 0, 0, 'gemini-free-v1', true, true, false, 'QUEUED',
+                    'Google Gemini', 'gemini-3.5-flash-lite', 'Example', 'Backend', 'Synthetic reviewed text')
+                """, job, applicationId, owner, UUID.randomUUID(), FINGERPRINT);
+        assertThatThrownBy(() -> jdbc.update(
+                "update letter_generation_job set reviewed_transmission_text='changed' where id=?", job))
+                .isInstanceOf(DataAccessException.class);
+        assertThat(jdbc.queryForObject("select reviewed_transmission_text from letter_generation_job where id=?",
+                String.class, job)).isEqualTo("Synthetic reviewed text");
+    }
+
     private GenerationBillingPolicy tinyPolicy(long monthlyLimitMicros, long perCallLimitMicros) {
         return new GenerationBillingPolicy(
                 "budget-test-v1",
