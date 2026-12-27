@@ -12,6 +12,14 @@ class ReviewedGenerationTransmissionTests {
             assertNull(failure.getMessage());
         }
     }
+    @Test void rejectsInternationalPhonesAndUnlabelledSyntheticCredentials() {
+        for (String value : new String[]{"+82 10 1234 5678", "+82-2-123-4567", "070-1234-5678",
+                "AIza" + "a".repeat(25), "sk-" + "b".repeat(25), "ghp_" + "c".repeat(25),
+                "xoxb-" + "d".repeat(25), "token_" + "e".repeat(25), "-----BEGIN RSA PRIVATE KEY-----"}) {
+            assertThrows(LetterGenerationFailure.PrivacyReviewRequired.class,
+                    () -> new ReviewedGenerationTransmission(value, true).requireSafe());
+        }
+    }
     @Test void requiresExplicitConfirmationAndBoundedText() {
         assertThrows(LetterGenerationFailure.PrivacyReviewRequired.class,
                 () -> new ReviewedGenerationTransmission("safe", false).requireSafe());
