@@ -3,6 +3,7 @@ package com.applytrack.lettergeneration.domain;
 import java.util.Set;
 
 public final class LetterGenerationFailureCodes {
+    public static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
     public static final String OUTPUT_INVALID = "OUTPUT_INVALID";
     public static final String OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED";
     public static final String LIMIT_EXCEEDED = "LIMIT_EXCEEDED";
@@ -12,6 +13,7 @@ public final class LetterGenerationFailureCodes {
     public static final String WORKER_INTERRUPTED = "WORKER_INTERRUPTED";
 
     private static final Set<String> ALLOWED = Set.of(
+            QUOTA_EXCEEDED,
             OUTPUT_INVALID,
             OUTPUT_LIMIT_EXCEEDED,
             LIMIT_EXCEEDED,
