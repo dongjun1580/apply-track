@@ -1,6 +1,6 @@
 # Checkpoint: integration
 
-- Updated (UTC): 2026-12-27T12:14:00Z
+- Updated (UTC): 2026-12-27T12:20:13Z
 - Work item: F08
 - Branch: feature/openai-letter-generation
 - Worktree: H:/apply-track
@@ -17,8 +17,8 @@ OpenAI GPT-5.4 mini·앱 월$5 제안 승인 후 예산/core·HTTP·화면의 Cu
 
 ## Running commands / sessions
 
-후속 전체 백엔드 test/bootJar 실행 중: session74221, .local/openai-final-regression.log. DB만 기동했다. 최종368개 결과는 아직 미확정이다. Cursor 담당은 별도 worktree에서 비민감 실제 검증 자료/절차 문서 초안을 작성 중이다.
+없음. 최종 전체 백엔드368개 실패/오류/스킵0, test/bootJar 성공6분16초(bootJar UP-TO-DATE). .local/openai-final-regression.log 및 XML 합계 확인. 업무23테이블0행, backend/frontend/db 중단. Cursor 합성 자료/검증 절차를 검토·통합했고 로컬 DOCX2개 ZIP/XML 본문 일치를 확인했다. 실제 업로드·추출은 미검증이다.
 
 ## Blockers and next action
 
-후속 진행 요청 후 확인한 OpenAI 키/활성 플래그와 Google 클라이언트ID/시크릿은 미설정이다(설정 여부 boolean만 확인). 실제 호출은 불가하며 사용자에게 로컬 설정 완료 여부를 요청했다. 키는 채팅·Cursor·커밋에 전달하지 않는다. 키 없이 가능한 전체 회귀와 합성 자료/실제 검증 절차를 마무리한 뒤 결과를 갱신하고 컨테이너를 중단한다. 사람인 승인 대기, main 병합·배포 없음.
+OpenAI 키/활성 플래그와 Google 클라이언트ID/시크릿은 로컬파일·프로세스 환경 모두 미설정이다(boolean만 확인). 사용자 API 키 개념 질문에 서비스용 비밀 인증키와 ChatGPT 별도 과금을 설명했다. 실제 호출 없음. 다음은 실제 연결을 원할 때 로컬 자격 증명 설정 후 docs/openai-live-verification.md 절차에 따른 합성1건 검증이다. 키는 채팅·Cursor·커밋에 전달하지 않는다. 사람인 승인 대기, main 병합·배포 없음.

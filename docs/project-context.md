@@ -6,6 +6,9 @@
 
 ### 현재: OpenAI 연결·지속 예산 구현 (F08)
 
+- 후속 진행(2026-12-27): 최종 전체 백엔드368개(실패/오류/스킵0), test/bootJar 성공(6분16초). 아래 이전 부분 검증 범위를 대체한다. 실행 후 업무23테이블0행, 컨테이너 중단 확인. OpenAI·Google 설정은 로컬 `.env`와 프로세스 환경 모두 미설정이며 실제 로그인/유료 호출은 진행하지 않았다. 사용자의 API 키 개념 질문에 서비스용 비밀 인증키와 별도 API 과금 체계를 설명했다. 키 발급/유료 호출을 완료로 간주하지 않는다.
+- [실제 검증 준비 문서](openai-live-verification.md)에 합성 이력서·자기소개서·공고·문항과 한 번 호출/불명 시 중단/사용자 검토 후 가져오기 절차를 준비했다. 로컬 `.local/openai-live/synthetic-resume.docx`, `synthetic-cover-letter.docx`는 ZIP/XML 본문 일치만 확인했으며 실제 업로드·추출은 미검증이다. 개인 정보 없이 만든 파일이며 커밋하지 않는다. 지금은 키 없이 개발 가능하고, 실제 연결이 필요할 때 로컬 자격 증명을 설정한다.
+
 - 현재 `feature/openai-letter-generation`, base=`feature/generation-consent-binding`, [초안 PR #24](https://github.com/dongjun1580/apply-track/pull/24). 사용자가 OpenAI GPT-5.4 mini·앱 월$5 제안에 진행을 요청해 승인받았다. 아래 이전의 공급자 미승인 설명보다 이 기록을 우선한다. [연결 계약](openai-letter-integration-contract.md)·[검증 기록](openai-letter-validation.md) 참조.
 - 기존 JDK HttpClient/Jackson/PG로 고정 Responses 어댑터를 구현했다. 모델 `gpt-5.4-mini-2026-03-17`, 정책 `openai-letter-v1`, `store:false`, 도구/검색/파일 업로드 없음. 문항 ID enum·엄격한 JSON·한국어 답변 지시, 사용량 정산 후 후보 검증을 적용했다. 사용자 검토/가져오기와 실제 사이트 수동 제출은 유지한다.
 - V17의 월/예약2테이블은 UTC 앱 전체 월$5·호출당$0.10 사전 예약과 HELD/SETTLED를 처리한다. 예약 초과 실사용은 전액 계산하고 해당 월 새 호출을 차단한다. 불명 응답은 비용을 보존하고 자동 재호출하지 않는다. 가격 스냅샷·정확한 소유자 FK·작업당 단일 예약·짧은 독립 트랜잭션을 사용한다. 앱 계산값은 공급자 청구 상한이 아니다.

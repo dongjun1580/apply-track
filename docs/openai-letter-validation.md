@@ -4,6 +4,9 @@
 
 ## 확인한 범위
 
+- 후속 전체 검증: 최종 소스로 `test bootJar`를 실행해 백엔드368개(실패/오류/스킵0), 성공6분16초를 확인했다. 아래 최초 실행/부분 재검증 이력보다 이 최종 결과를 우선한다. bootJar는 소스 변경이 없어 UP-TO-DATE였다. 검증 후 업무23테이블0행과 컨테이너 중단을 확인했다. 로그는 로컬 `.local/openai-final-regression.log`에 있고 비밀값을 포함하지 않는다.
+- 실제 호출 준비: [합성 자료·검증 절차](openai-live-verification.md)를 추가했다. 로컬 합성 DOCX2개는 ZIP/XML 본문 일치를 확인했고 실제 업로드/추출은 미검증이다. OpenAI 키/활성화와 Google OAuth ID/시크릿이 로컬 파일·프로세스 환경 모두 미설정이므로 실제 로그인/유료 호출은 보류했다.
+
 - 프론트 전체 테스트223개, 실패/취소/스킵0. lint·typecheck·production build 통과.
 - `scripts/check-openai-budget-migration.py`: 독립 스키마에서 V1~V16과 합성 기존 수동/확정/제출/검토 추출/생성 데이터를 만든 뒤 V17 적용. 모든 기존 테이블 행 보존, 월 첫날·예약 스냅샷 불변·정산 필수값·작업 삭제 RESTRICT·작업당 예약 유일 제약 PASS 후 전체 ROLLBACK.
 - 최초 백엔드 전체361개 실행에서360개 통과·1개 실패. 실패 원인은 호출당 LimitExceeded를 월 예산 BUDGET_EXCEEDED로 기대한 테스트였으며 LIMIT_EXCEEDED로 수정했다. 후속 스키마/한국어 지시·PG 테스트를 반영한 최종 관련30개(HTTP20·PG7·정책3)는 실패/오류/스킵0, bootJar 통과(2분26초). 기존 전체 회귀는6분58초였고 전체368개를 최종 소스로 재실행한 결과라고 표현하지 않는다.
