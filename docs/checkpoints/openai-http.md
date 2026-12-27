@@ -54,3 +54,4 @@ None
 - `.env.example`
 - `docs/checkpoints/openai-http.md`
 `n통합 검토: feature/openai-http, 기반0902ae9 / 공통계약 f7f3054 수신. Cursor 종료. 예약 중복·불가 unknown 처리, per-call 실패 구분, sendAsync 전체 본문 대기 제한과 키 헤더 문자 검사를 보완했다. 빌드/테스트 미실행, 통합 담당 실행 예정.
+후속 독립 리뷰: Responses 공식 structured outputs 문서에서 system/user input과 text.format JSON schema 형태를 대조했다. InterruptedException 경로에서 진행 중 HTTP future 취소를 추가하고 예약 저장의 일반 RuntimeException은 결과 불명으로 보수 처리했다. 테스트 미실행(통합 담당 실행).
