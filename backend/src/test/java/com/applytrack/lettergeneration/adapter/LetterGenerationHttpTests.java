@@ -99,6 +99,17 @@ class LetterGenerationUnconfiguredHttpTests {
                                 UUID.randomUUID(), UUID.randomUUID(), true, true)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("LETTER_GENERATION_UNAVAILABLE"));
+        mvc.perform(post(base(application))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(UUID.randomUUID(), 0, 0, UUID.randomUUID(), UUID.randomUUID(),
+                                UUID.randomUUID(), UUID.randomUUID(), true, true)
+                                .replace("\"possibleDuplicateCostAcknowledged\":false}",
+                                        "\"possibleDuplicateCostAcknowledged\":false,"
+                                                + "\"expectedProviderName\":\"fake-provider\","
+                                                + "\"expectedModelName\":\"fake-model\"}")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("LETTER_GENERATION_UNAVAILABLE"));
         assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isZero();
         assertThat(count("select count(*) from letter_generation_input where owner_id=?", owner)).isZero();
     }
@@ -435,6 +446,14 @@ class LetterGenerationHttpTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GENERATION_IN_PROGRESS"));
         assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select provider_name from letter_generation_job where id=?",
+                String.class,
+                UUID.fromString(jobId))).isEqualTo("fake-provider");
+        assertThat(jdbc.queryForObject(
+                "select model_name from letter_generation_job where id=?",
+                String.class,
+                UUID.fromString(jobId))).isEqualTo("fake-model");
         mvc.perform(get(base(ready.applicationId())).with(authentication(owner)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(0))
@@ -444,6 +463,195 @@ class LetterGenerationHttpTests {
                 .andExpect(jsonPath("$.items[0].candidate").doesNotExist())
                 .andExpect(jsonPath("$.items[0].inputs").doesNotExist())
                 .andExpect(jsonPath("$.items[0].questions").doesNotExist());
+    }
+
+    @Test
+    void configuredCreateWithoutExpectedNamesRequiresConsentAndWritesNoRows() throws Exception {
+        UUID owner = linkedOwner("generation-consent-names");
+        ReadyApplication ready = readyApplication(owner, "이력서 본문", "자소서 본문");
+
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ready.legacyCreateBody(UUID.randomUUID())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isZero();
+        assertThat(provider.calls()).isZero();
+    }
+
+    @Test
+    void mismatchedExpectedTargetRejectsNewRequestWithoutRowsOrCalls() throws Exception {
+        UUID owner = linkedOwner("generation-policy-changed");
+        ReadyApplication ready = readyApplication(owner, "이력서 본문", "자소서 본문");
+
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\"other-provider\"", "\"fake-model\"")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GENERATION_POLICY_CHANGED"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\"fake-provider\"", "\"other-model\"")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GENERATION_POLICY_CHANGED"));
+        assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isZero();
+        assertThat(count("select count(*) from letter_generation_input where owner_id=?", owner)).isZero();
+        assertThat(provider.calls()).isZero();
+    }
+
+    @Test
+    void malformedExpectedNamesAreRejectedAtTheWebBoundary() throws Exception {
+        UUID owner = linkedOwner("generation-malformed-names");
+        ReadyApplication ready = readyApplication(owner, "이력서 본문", "자소서 본문");
+        String tooLong = "a".repeat(65);
+
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(UUID.randomUUID(), ready, "null", "null")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(UUID.randomUUID(), ready, "null", "\"fake-model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(UUID.randomUUID(), ready, "\"fake-provider\"", "null")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","applicationRevision":0,"preparationRevision":0,
+                                 "inputs":[
+                                   {"kind":"RESUME","documentVersionId":"%s","extractionId":"%s","reviewRevision":1},
+                                   {"kind":"COVER_LETTER","documentVersionId":"%s","extractionId":"%s","reviewRevision":1}
+                                 ],
+                                 "incompleteSourceAcknowledged":true,"externalTransmissionConfirmed":true,
+                                 "policyVersion":"letter-generation-v1","retryOf":null,
+                                 "possibleDuplicateCostAcknowledged":false,
+                                 "expectedProviderName":"fake-provider"}
+                                """.formatted(
+                                UUID.randomUUID(),
+                                ready.resumeVersionId(), ready.resumeExtractionId(),
+                                ready.coverVersionId(), ready.coverExtractionId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\"fake-provider\"", "\"fake\\u0001model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\" fake-provider\"", "\"fake-model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\"\"", "\"fake-model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                UUID.randomUUID(), ready, "\"" + tooLong + "\"", "\"fake-model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(UUID.randomUUID(), ready, "1", "\"fake-model\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
+        assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isZero();
+        assertThat(provider.calls()).isZero();
+    }
+
+    @Test
+    void replayKeepsLegacyBodyWhenProviderTurnsOffOrApplicationIsSubmitted() throws Exception {
+        UUID owner = linkedOwner("generation-legacy-replay");
+        ReadyApplication ready = readyApplication(owner, "이력서 본문", "자소서 본문");
+        UUID requestId = UUID.randomUUID();
+
+        MvcResult created = mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ready.createBody(requestId)))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String jobId = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        provider.unavailable();
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ready.legacyCreateBody(requestId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(jobId));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ready.createBody(requestId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(jobId));
+        mvc.perform(post(base(ready.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                requestId, ready, "\"other-provider\"", "\"fake-model\"")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+
+        provider.reset();
+        worker.runOnce();
+        ReadyApplication submitted = readyApplication(owner, "제출 이력서", "제출 자소서");
+        UUID submittedRequest = UUID.randomUUID();
+        MvcResult submittedCreated = mvc.perform(post(base(submitted.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(submitted.createBody(submittedRequest)))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String submittedJob = JsonPath.read(submittedCreated.getResponse().getContentAsString(), "$.id");
+        jdbc.update("""
+                update job_application
+                   set submission_status='SUBMITTED', submitted_on=DATE '2026-01-15',
+                       submitted_company_name='Example', submitted_posting_title='Backend'
+                 where id=?
+                """, submitted.applicationId());
+        mvc.perform(post(base(submitted.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(submitted.legacyCreateBody(submittedRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(submittedJob));
+        mvc.perform(post(base(submitted.applicationId()))
+                        .with(authentication(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(namedCreateBody(
+                                submittedRequest, submitted, "\"fake-provider\"", "\"other-model\"")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_CONFLICT"));
+        assertThat(count("select count(*) from letter_generation_job where owner_id=?", owner)).isEqualTo(2);
+        assertThat(provider.calls()).isEqualTo(1);
     }
 
     @Test
@@ -1068,12 +1276,57 @@ class LetterGenerationHttpTests {
                    {"kind":"%s","documentVersionId":"%s","extractionId":"%s","reviewRevision":%d}
                  ],
                  "incompleteSourceAcknowledged":%s,"externalTransmissionConfirmed":%s,
-                 "policyVersion":"letter-generation-v1","retryOf":null,"possibleDuplicateCostAcknowledged":false}
+                 "policyVersion":"letter-generation-v1","retryOf":null,"possibleDuplicateCostAcknowledged":false,
+                 "expectedProviderName":"fake-provider","expectedModelName":"fake-model"}
                 """.formatted(
                 requestId, applicationRevision, preparationRevision,
                 firstKind, firstVersion, firstExtraction, firstReview,
                 secondKind, secondVersion, secondExtraction, secondReview,
                 incomplete, transmission);
+    }
+
+    private static String legacyCreateBody(
+            UUID requestId,
+            long applicationRevision,
+            long preparationRevision,
+            UUID firstVersion,
+            UUID firstExtraction,
+            UUID secondVersion,
+            UUID secondExtraction
+    ) {
+        return """
+                {"requestId":"%s","applicationRevision":%d,"preparationRevision":%d,
+                 "inputs":[
+                   {"kind":"RESUME","documentVersionId":"%s","extractionId":"%s","reviewRevision":1},
+                   {"kind":"COVER_LETTER","documentVersionId":"%s","extractionId":"%s","reviewRevision":1}
+                 ],
+                 "incompleteSourceAcknowledged":true,"externalTransmissionConfirmed":true,
+                 "policyVersion":"letter-generation-v1","retryOf":null,"possibleDuplicateCostAcknowledged":false}
+                """.formatted(
+                requestId, applicationRevision, preparationRevision,
+                firstVersion, firstExtraction, secondVersion, secondExtraction);
+    }
+
+    private static String namedCreateBody(
+            UUID requestId,
+            ReadyApplication ready,
+            String expectedProviderNameJson,
+            String expectedModelNameJson
+    ) {
+        return """
+                {"requestId":"%s","applicationRevision":0,"preparationRevision":0,
+                 "inputs":[
+                   {"kind":"RESUME","documentVersionId":"%s","extractionId":"%s","reviewRevision":1},
+                   {"kind":"COVER_LETTER","documentVersionId":"%s","extractionId":"%s","reviewRevision":1}
+                 ],
+                 "incompleteSourceAcknowledged":true,"externalTransmissionConfirmed":true,
+                 "policyVersion":"letter-generation-v1","retryOf":null,"possibleDuplicateCostAcknowledged":false,
+                 "expectedProviderName":%s,"expectedModelName":%s}
+                """.formatted(
+                requestId,
+                ready.resumeVersionId(), ready.resumeExtractionId(),
+                ready.coverVersionId(), ready.coverExtractionId(),
+                expectedProviderNameJson, expectedModelNameJson);
     }
 
     private record Source(UUID documentId, UUID versionId, UUID extractionId) {
@@ -1098,6 +1351,12 @@ class LetterGenerationHttpTests {
                     requestId, 0, 0,
                     resumeVersionId, resumeExtractionId, coverVersionId, coverExtractionId,
                     1, 1, incomplete, transmission);
+        }
+
+        String legacyCreateBody(UUID requestId) {
+            return LetterGenerationHttpTests.legacyCreateBody(
+                    requestId, 0, 0,
+                    resumeVersionId, resumeExtractionId, coverVersionId, coverExtractionId);
         }
 
         String createBody(UUID requestId, long applicationRevision, long preparationRevision) {

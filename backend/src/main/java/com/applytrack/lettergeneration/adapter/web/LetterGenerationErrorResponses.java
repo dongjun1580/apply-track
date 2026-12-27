@@ -37,6 +37,10 @@ final class LetterGenerationErrorResponses {
             status = 409;
             code = "REQUEST_CONFLICT";
             detail = "이 요청은 다른 내용으로 처리됐습니다. 저장된 작업을 확인해 주세요.";
+        } else if (error instanceof LetterGenerationFailure.PolicyChanged) {
+            status = 409;
+            code = "GENERATION_POLICY_CHANGED";
+            detail = "생성 대상 제공자 또는 모델이 바뀌었습니다. 현재 대상을 확인한 뒤 다시 동의해 주세요.";
         } else if (error instanceof LetterGenerationFailure.RevisionConflict) {
             status = 409;
             code = "REVISION_CONFLICT";

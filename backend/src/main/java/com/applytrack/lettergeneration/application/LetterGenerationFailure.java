@@ -22,6 +22,9 @@ public final class LetterGenerationFailure {
     public static class RequestConflict extends RuntimeException {
     }
 
+    public static class PolicyChanged extends RuntimeException {
+    }
+
     public static class RevisionConflict extends RuntimeException {
     }
 

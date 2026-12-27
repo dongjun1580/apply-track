@@ -41,20 +41,32 @@ public final class LetterGenerationService implements LetterGenerationOperations
         String fingerprint = fingerprint(applicationId, input);
         var existing = store.findByOwnerRequest(owner, input.requestId());
         if (existing.isPresent()) {
-            return replay(existing.get(), fingerprint);
+            return replay(existing.get(), fingerprint, input);
         }
         if (!provider.available()) {
             throw new LetterGenerationFailure.Unavailable();
+        }
+        if (!input.hasExpectedTarget()) {
+            throw new LetterGenerationFailure.ConsentRequired();
+        }
+        String providerName = provider.providerName();
+        String modelName = provider.modelName();
+        if (!Objects.equals(providerName, input.expectedProviderName())
+                || !Objects.equals(modelName, input.expectedModelName())) {
+            throw new LetterGenerationFailure.PolicyChanged();
         }
         var inserted = store.insertNew(
                 owner,
                 applicationId,
                 input,
                 fingerprint,
-                provider.providerName(),
-                provider.modelName(),
+                providerName,
+                modelName,
                 nowMicros()
         );
+        if (!inserted.created()) {
+            input.requireReplayTarget(inserted.stored());
+        }
         return new CreateLetterGenerationResult(LetterGenerationViews.view(inserted.stored(), files), inserted.created());
     }
 
@@ -102,10 +114,15 @@ public final class LetterGenerationService implements LetterGenerationOperations
         return new ImportLetterGenerationResult(letters.get(owner, applicationId, stored.letter().id()), stored.created());
     }
 
-    private CreateLetterGenerationResult replay(StoredLetterGeneration existing, String fingerprint) {
+    private CreateLetterGenerationResult replay(
+            StoredLetterGeneration existing,
+            String fingerprint,
+            CreateLetterGenerationInput input
+    ) {
         if (!fingerprint.equals(existing.creationFingerprint())) {
             throw new LetterGenerationFailure.RequestConflict();
         }
+        input.requireReplayTarget(existing);
         return new CreateLetterGenerationResult(LetterGenerationViews.view(existing, files), false);
     }
 
