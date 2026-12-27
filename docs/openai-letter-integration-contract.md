@@ -25,7 +25,7 @@
 ## 내부 공통 계약 (application 패키지, SDK/HTTP 타입 없음)
 
 - `GenerationBillingPolicy` record: `version,providerName,modelName,currency,monthlyLimitMicros,perCallLimitMicros,inputRateMicrosPerMillion,outputRateMicrosPerMillion,maxOutputTokens,store,trainingOptIn,dataPolicyUrl,retentionNotice`. `OPENAI` 상수는 위 고정 정책. URL은 공식 your-data, 안내는 기본 비학습/일부 로그 최대30일·예외/별도요금/앱 계산 예산을 구분한다.
-- `GenerationBudgetStatus` record: `LocalDate periodStart,long spentMicros,long reservedMicros,long remainingMicros`.
+- `GenerationBudgetStatus` record: `LocalDate periodStart,long spentMicros,long reservedMicros,long remainingMicros,boolean blocked`。blocked이면 remaining은0으로 표시하며 실제 사용/예약 사실을 줄이지 않는다.
 - `GenerationBudgetReservation` record: `UUID id,UUID jobId,long reservedMicros`.
 - `GenerationUsage` record: `long inputTokens,long outputTokens` (음수/비정상 범위 거절).
 - 입력 포트 `GenerationBudgetOperations`: `status(GenerationBillingPolicy)`, `reserve(UUID jobId,UUID applicationId,GenerationBillingPolicy,long inputTokensUpperBound)`, `settle(GenerationBudgetReservation,GenerationUsage)`, `hold(GenerationBudgetReservation)`; 각각 status/예약/void/void. 서비스→출력 BudgetStore→JDBC로 짧은 트랜잭션을 쓴다. 예외 `GenerationBudgetFailure.LimitExceeded/Exhausted/AlreadyReserved/Unavailable`.

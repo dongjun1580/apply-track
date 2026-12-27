@@ -2,6 +2,7 @@ package com.applytrack.lettergeneration.application;
 
 import com.applytrack.files.application.ReadyFileQuery;
 import com.applytrack.lettergeneration.domain.LetterGenerationFingerprints;
+import com.applytrack.lettergeneration.domain.LetterGenerationLimits;
 import com.applytrack.letters.application.LetterOperations;
 import com.applytrack.letters.application.LetterView;
 import java.time.Clock;
