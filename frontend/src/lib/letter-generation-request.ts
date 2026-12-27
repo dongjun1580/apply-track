@@ -9,6 +9,11 @@ export type LetterGenerationInputRequest = {
   reviewRevision: number;
 };
 
+export type ReviewedGenerationTransmission = {
+  text: string;
+  confirmed: true;
+};
+
 export type LetterGenerationCreateRequest = {
   requestId: string;
   applicationRevision: number;
@@ -21,6 +26,7 @@ export type LetterGenerationCreateRequest = {
   possibleDuplicateCostAcknowledged: boolean;
   expectedProviderName?: string;
   expectedModelName?: string;
+  reviewedTransmission?: ReviewedGenerationTransmission | null;
 };
 
 export type LetterGenerationImportRequest = {
@@ -38,6 +44,7 @@ const INPUT_KEYS = ["kind", "documentVersionId", "extractionId", "reviewRevision
 const IMPORT_KEYS = ["requestId"] as const;
 export const MAX_POLICY_VERSION_LENGTH = 200;
 export const MAX_EXPECTED_GENERATION_NAME_LENGTH = 64;
+export const MAX_REVIEWED_TRANSMISSION_LENGTH = 60000;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -66,7 +73,22 @@ export function isExpectedGenerationName(value: unknown): value is string {
     && value.length <= MAX_EXPECTED_GENERATION_NAME_LENGTH && !hasC0OrC1Control(value);
 }
 
+export function isReviewedGenerationTransmission(value: unknown): value is ReviewedGenerationTransmission {
+  const review = asRecord(value);
+  return !!review && hasExactKeys(review, ["text", "confirmed"]) && review.confirmed === true
+    && typeof review.text === "string" && review.text.length >= 1
+    && review.text.length <= MAX_REVIEWED_TRANSMISSION_LENGTH && !review.text.includes("\0");
+}
+
 function hasCreateRequestKeys(item: Record<string, unknown>): boolean {
+  if (hasOwn(item, "reviewedTransmission")) {
+    if (item.reviewedTransmission !== null && !isReviewedGenerationTransmission(item.reviewedTransmission)) {
+      return false;
+    }
+    const legacy = { ...item };
+    delete legacy.reviewedTransmission;
+    return hasCreateRequestKeys(legacy);
+  }
   const hasProvider = hasOwn(item, "expectedProviderName");
   const hasModel = hasOwn(item, "expectedModelName");
   if (hasProvider !== hasModel) return false;
@@ -142,6 +164,11 @@ export function letterGenerationCreatePayload(
   if (request.expectedProviderName !== undefined && request.expectedModelName !== undefined) {
     payload.expectedProviderName = request.expectedProviderName;
     payload.expectedModelName = request.expectedModelName;
+  }
+  if (request.reviewedTransmission !== undefined) {
+    payload.reviewedTransmission = request.reviewedTransmission === null
+      ? null
+      : { text: request.reviewedTransmission.text, confirmed: true };
   }
   return payload;
 }

@@ -13,18 +13,25 @@ import {
   buildLetterGenerationCreateRequest, canImportLetterGeneration, canRetryLetterGeneration,
   canRetryLetterGenerationNow, currentGenerationConsentTarget, generationBudgetExhausted,
   generationBudgetExhaustedBanner, isConfirmedLetterGenerationCreateFailure,
-  isConfirmedLetterGenerationImportFailure, isLetterGenerationPolicyChanged, nextLetterGenerationCreateAttempt,
-  nextLetterGenerationImportAttempt, providerUnavailableBanner, retryRequiresDuplicateCostAck,
-  shouldApplyLetterGenerationFetch, type LetterGenerationCreateAttempt, type LetterGenerationImportAttempt,
+  isConfirmedLetterGenerationImportFailure, isLetterGenerationPolicyChanged,
+  isLetterGenerationPrivacyReviewRequired, nextLetterGenerationCreateAttempt,
+  nextLetterGenerationImportAttempt, providerUnavailableBanner, retryDuplicateAckLabel,
+  retryRequiresDuplicateCostAck, shouldApplyLetterGenerationFetch, storedReviewedTransmissionText,
+  type LetterGenerationCreateAttempt, type LetterGenerationImportAttempt,
 } from "@/lib/letter-generation-draft";
+import {
+  isReviewedTransmissionTextReady, retryReviewedTransmissionSeed,
+} from "@/lib/letter-generation-transmission";
 import GenerationPolicyPanel, { generationTransmissionConsentLabel } from "../generation-policy-panel";
+import ReviewedTransmissionPanel from "../reviewed-transmission-panel";
 import {
   apiLetterGenerationCapabilityPath, apiLetterGenerationCreatePath, apiLetterGenerationImportPath,
   apiLetterGenerationPath, letterGenerationJobHref, letterGenerationListHref,
 } from "@/lib/letter-generation-query";
 import {
-  isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus, isLetterGenerationImportSuccessStatus,
-  isLetterGenerationView, letterGenerationFailureLabel, letterGenerationStatusLabel, shouldPollLetterGeneration,
+  generationRequiresReviewedText, isLetterGenerationCapability, isLetterGenerationCreateSuccessStatus,
+  isLetterGenerationImportSuccessStatus, isLetterGenerationView, letterGenerationFailureLabel,
+  letterGenerationStatusLabel, reviewedTransmissionMaxChars, shouldPollLetterGeneration,
   type LetterGenerationCapability, type LetterGenerationView,
 } from "@/lib/letter-generation-response";
 import { isLetterView } from "@/lib/letter-response";
@@ -50,6 +57,9 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
   }
   if (status === 409 && problem?.code === "GENERATION_POLICY_CHANGED") {
     return "전송 대상이 바뀌어 생성하지 못했습니다. 현재 제공자와 모델을 다시 확인한 뒤 다시 동의해 주세요.";
+  }
+  if (isLetterGenerationPrivacyReviewRequired(status, problem?.code)) {
+    return "전송 글에 개인정보로 보이는 값이 남아 있을 수 있습니다. 글을 다시 확인하고 가린 뒤 다시 동의해 주세요. 일치한 값은 표시하지 않습니다.";
   }
   if (status === 503) return "생성 제공자가 아직 준비되지 않았습니다. 이미 성공한 수정안은 가져올 수 있습니다.";
   return typeof problem?.detail === "string" ? problem.detail : fallback;
@@ -85,6 +95,8 @@ export default function LetterGenerationJobScreen({
   const [duplicateCostAck, setDuplicateCostAck] = useState(false);
   const [transmissionAck, setTransmissionAck] = useState(false);
   const [incompleteAck, setIncompleteAck] = useState(false);
+  const [privacyAck, setPrivacyAck] = useState(false);
+  const [reviewedText, setReviewedText] = useState("");
   const [capabilityRefreshRequired, setCapabilityRefreshRequired] = useState(false);
   const [capabilityRefreshing, setCapabilityRefreshing] = useState(false);
   const importAttempt = useRef<LetterGenerationImportAttempt | null>(null);
@@ -95,10 +107,23 @@ export default function LetterGenerationJobScreen({
   const capabilityGeneration = useRef(0);
   const capabilityController = useRef<AbortController | null>(null);
   const loadedKey = useRef<string | null>(null);
+  const seededReviewJobId = useRef<string | null>(null);
 
   const signedIn = login?.kind === "signed-in";
   const canImport = canImportLetterGeneration(parentStatus, job, importRetry);
   const consentTarget = currentGenerationConsentTarget(capability);
+  const requiresReviewedText = generationRequiresReviewedText(capability);
+  const storedReviewText = storedReviewedTransmissionText(job);
+  const reviewedReady = !requiresReviewedText || (
+    isReviewedTransmissionTextReady(reviewedText, reviewedTransmissionMaxChars(capability)) && privacyAck
+  );
+
+  function resetFinalConfirmations() {
+    setIncompleteAck(false);
+    setTransmissionAck(false);
+    setDuplicateCostAck(false);
+    setPrivacyAck(false);
+  }
 
   useEffect(() => {
     const abort = new AbortController();
@@ -133,8 +158,11 @@ export default function LetterGenerationJobScreen({
       setDuplicateCostAck(false);
       setTransmissionAck(false);
       setIncompleteAck(false);
+      setPrivacyAck(false);
+      setReviewedText("");
       setCapabilityRefreshRequired(false);
       setJob(null);
+      seededReviewJobId.current = null;
     }
     const capabilityEpoch = ++capabilityGeneration.current;
     capabilityController.current?.abort();
@@ -177,13 +205,15 @@ export default function LetterGenerationJobScreen({
         setParentStatus(applicationData.submissionStatus);
         setApplicationRevision(applicationData.revision);
         setPreparationRevision(preparationData.revision);
+        if (seededReviewJobId.current !== jobData.id) {
+          seededReviewJobId.current = jobData.id;
+          setReviewedText(retryReviewedTransmissionSeed(jobData.reviewedTransmissionText));
+        }
         if (capabilityEpoch === capabilityGeneration.current) {
           setCapability(capabilityData);
           setCapabilityRefreshRequired(false);
           if (!createAttempt.current) {
-            setIncompleteAck(false);
-            setTransmissionAck(false);
-            setDuplicateCostAck(false);
+            resetFinalConfirmations();
           }
         }
         setLoadMessage("");
@@ -236,9 +266,7 @@ export default function LetterGenerationJobScreen({
       setCapability(data);
       setCapabilityRefreshRequired(false);
       if (!createAttempt.current) {
-        setIncompleteAck(false);
-        setTransmissionAck(false);
-        setDuplicateCostAck(false);
+        resetFinalConfirmations();
       }
       setFailed(false);
       setMessage("현재 전송 대상을 다시 확인했습니다. 제공자와 모델을 확인한 뒤 다시 동의해 주세요.");
@@ -331,8 +359,14 @@ export default function LetterGenerationJobScreen({
         setFailed(true); setMessage("내용 완전성 확인과 외부 전송 동의를 각각 체크해 주세요.");
         return;
       }
+      if (requiresReviewedText && !reviewedReady) {
+        setFailed(true); setMessage("전송 글을 확인하고 개인정보 제거를 체크한 뒤에만 다시 요청할 수 있습니다.");
+        return;
+      }
       if (retryRequiresDuplicateCostAck(job) && !duplicateCostAck) {
-        setFailed(true); setMessage("결과가 불확실한 작업은 추가 비용 가능성을 확인한 뒤에만 다시 요청할 수 있습니다.");
+        setFailed(true); setMessage(generationRequiresReviewedText(capability)
+          ? "결과가 불확실한 작업은 이전 호출 가능성을 확인한 뒤에만 다시 요청할 수 있습니다."
+          : "결과가 불확실한 작업은 추가 비용 가능성을 확인한 뒤에만 다시 요청할 수 있습니다.");
         return;
       }
       if (applicationRevision === null || preparationRevision === null) {
@@ -352,6 +386,8 @@ export default function LetterGenerationJobScreen({
         capability,
         retryOf: job.id,
         possibleDuplicateCostAcknowledged: retryRequiresDuplicateCostAck(job) ? duplicateCostAck : false,
+        reviewedTransmissionText: requiresReviewedText ? reviewedText : undefined,
+        privacyConfirmed: requiresReviewedText ? privacyAck : undefined,
       });
       createAttempt.current = nextLetterGenerationCreateAttempt(null, payload);
     }
@@ -383,11 +419,13 @@ export default function LetterGenerationJobScreen({
         capabilityGeneration.current += 1;
         capabilityController.current?.abort();
         setCapabilityRefreshing(false);
-        setIncompleteAck(false);
-        setTransmissionAck(false);
-        setDuplicateCostAck(false);
+        resetFinalConfirmations();
         setCapability(null);
         setCapabilityRefreshRequired(true);
+      }
+      if (isLetterGenerationPrivacyReviewRequired(response.status, problemOf(data)?.code)) {
+        setPrivacyAck(false);
+        setTransmissionAck(false);
       }
       if (!response.ok) throw new Error(mutationMessage(response.status, data, "다시 생성하지 못했습니다."));
       if (!isLetterGenerationCreateSuccessStatus(response.status) || !isLetterGenerationView(data, { applicationId })) {
@@ -498,6 +536,18 @@ export default function LetterGenerationJobScreen({
           </button>
         </p> : consentTarget ? <p>현재 전송 대상: 제공자 {consentTarget.expectedProviderName} · 모델 {consentTarget.expectedModelName}</p>
           : <p className="note">현재 전송 대상의 제공자와 모델을 확인한 뒤에만 동의할 수 있습니다.</p>}
+        {requiresReviewedText && <ReviewedTransmissionPanel
+          capability={capability}
+          text={reviewedText}
+          privacyAck={privacyAck}
+          disabled={busy || createRetry}
+          loading={false}
+          loadFailed={false}
+          loadMessage=""
+          missingStoredText={storedReviewText === null}
+          onTextChange={value => { setReviewedText(value); resetFinalConfirmations(); setFailed(false); setMessage(""); }}
+          onPrivacyAckChange={value => { setPrivacyAck(value); setFailed(false); setMessage(""); }}
+        />}
         <p>
           <label htmlFor="retry-incomplete-ack">
             <input id="retry-incomplete-ack" type="checkbox" checked={incompleteAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
@@ -516,12 +566,12 @@ export default function LetterGenerationJobScreen({
           <label htmlFor="retry-cost-ack">
             <input id="retry-cost-ack" type="checkbox" checked={duplicateCostAck} disabled={busy || createRetry || !consentTarget || capabilityRefreshRequired}
               onChange={event => setDuplicateCostAck(event.target.checked)} />
-            {" "}이전 호출 비용이 이미 발생했을 수 있음을 확인했습니다.
+            {" "}{retryDuplicateAckLabel(capability)}
           </label>
         </p>}
         {createRetry && <p className="note">이전 재시도 요청이 끝나지 않았습니다. 같은 요청으로 다시 시도해 주세요.</p>}
         <p>
-          <button type="button" disabled={busy || !signedIn || !canRetryLetterGenerationNow({
+          <button type="button" disabled={busy || !signedIn || (!createRetry && !reviewedReady) || !canRetryLetterGenerationNow({
             capability, capabilityRefreshRequired, unresolvedCreate: createRetry,
           })}
             onClick={() => { void retryGeneration(); }}>
