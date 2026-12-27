@@ -186,6 +186,9 @@ public final class OpenAiLetterGenerationProvider implements LetterGenerationPro
                 pending.cancel(true);
                 throw new HttpTimeoutException("provider timeout");
             } catch (java.util.concurrent.ExecutionException error) {
+                if (error.getCause() instanceof HttpTimeoutException) {
+                    throw new HttpTimeoutException("provider timeout");
+                }
                 throw new IOException("provider transport failure");
             }
         } catch (HttpTimeoutException error) {
