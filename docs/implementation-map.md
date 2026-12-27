@@ -1,5 +1,7 @@
 # 구현과 검증 대응
 
+2026-12-27 F08 실제 연결: [OpenAI 연결 계약](openai-letter-integration-contract.md)에 따라 JDK HTTP 어댑터·V17 지속 예산·비용/보관 동의 화면을 구현했다. 사용자가 모델/월$5 제안을 승인했으며 기본 비활성이다. 프론트223개/빌드·최종 관련 백엔드30개/bootJar·브라우저54조건·HTTP78조건·V17 보존 probe 통과. 최초 전체 회귀의 기대코드 오류1개 수정과 후속 검증 범위는 [검증 기록](openai-letter-validation.md)에 구분한다. 실제 키/유료 호출/출력 품질은 미검증이다. 아래 공급자 미연결/승인 전 설명은 이전 단계 기록이다.
+
 2026-12-27 F08 보완: [전송 대상 동의 결합](generation-consent-binding-contract.md)을 구현했다. capability에서 확인한 제공자/모델과 새 예약이 다르면409/행 없음으로 거절하고 재조회·재동의를 받는다. 이전 body와 고정 재요청을 유지하며 DB/지문 변경은 없다. 전체 백엔드338건·프론트218건과 빌드, 합성 API 브라우저20조건·붙여넣기11조건·HTTP78조건을 통과했다. [검증](generation-consent-binding-validation.md)과 승인 전 [실제 공급자 제안](ai-provider-proposal.md)을 구분하며 실제 모델은 미연결이다.
 
 2026-12-27 F06 보완: 사람인 API는 사용자가 신청 후 승인을 대기 중이다. `/applications/new`의 [공고 본문 붙여넣기](pasted-posting-contract.md)를 구현해 API 없이도 명확한 라벨 후보를 확인하고 선택 반영한다. 기존 지원 저장을 재사용하고 새 서버/DB/의존성은 없다. 프론트214건/lint/typecheck/build·실제 브라우저11조건·관련HTTP64조건과 health/HTML을 통과했다. [검증 결과](pasted-posting-validation.md)를 따르며 실제 사람인 연결·로그인 저장 클릭은 별도다.

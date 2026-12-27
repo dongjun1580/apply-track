@@ -46,3 +46,5 @@
 
 통합 담당이 관련 Node 검사와 기존 생성 조회/가져오기 회귀, 그리고 `node scripts/check-generation-consent-browser.mjs`로 기존 20조건과 새 비용·차단·고정 재시도·예산 0 차단·비활성 공개 조건·가져오기 독립을 검증한다.
 통합 전달 전 node --check scripts/check-generation-consent-browser.mjs 및 git diff --check 통과. 실제 브라우저/서버 실행은 미실행.
+
+통합 최종 확인: 프론트223개/lint/typecheck/build와 Chrome 합성 API43조건·붙여넣기11조건 통과. 전용 프로필/프로세스 정리 완료. 실제 로그인·모델 호출을 검증한 것은 아니다.
