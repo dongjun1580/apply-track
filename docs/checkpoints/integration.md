@@ -1,5 +1,14 @@
 # Checkpoint: integration
 
+## 2026-12-28 문항·직접 초안·확정/복사 브라우저 검증 완료 (F05 일부)
+
+- 분리 worktree `H:/apply-track-letter-browser`, 브랜치 `test/letter-workflow-browser`에서 Cursor에 신규 검증 스크립트만 배정했다. 통합 담당은 준비·직접 초안·확정 계약과 화면을 대조한다. 제품 코드·API·DB·의존성 변경은 계획하지 않는다.
+- 합성 API의 문항 확인 저장→직접 초안 만들기→답변 중간 저장→검토 두 확인→확정→문항/전체 복사와 실패 시 직접 복사 안내를 연결한다. 클립보드는 브라우저 내 가짜 구현을 사용해 실제 OS 클립보드를 바꾸지 않는다. 지원은 PREPARING으로 유지하고 실제 제출·AI 호출은 하지 않는다.
+- 실제 Cursor 실행 메타데이터 Grok 4.7 256K High 확인, 초안 회수 후 통합 검토. 신규 `scripts/check-letter-workflow-browser.mjs` Chrome19조건 PASS/FAIL0. 문항 확인 전 생성 차단·문항 PUT/준비 revision·직접 초안 POST/화면 이동·답변 PUT/중간 저장·새로고침 복원·400 뒤 입력 보존·두 확인/편집 초기화·빈 답변/초과 차단·확정 후 읽기 전용/PREPARING 유지·정확한 전체/문항 복사·실패 시 읽기 전용 대체 글·확정본 새로고침·예상한 변경 요청5개만 발생함을 확인했다.
+- 최초 검사에서 취소된 읽기 응답의 Invalid InterceptionId를 오류로 집계했다. Chrome Network.loadingFailed의 canceled=true와 일치한 요청 ID가 있는 GET/HEAD만 취소로 구분했다. 변경 요청과 입증되지 않은 오류는 계속 실패한다. 최종 실행은 이러한 취소4건을 별도로 출력하며 통과했다. 문항/초안/확정 요청은 모두 가로챈 합성 자료로 실제 서버 쓰기는 없다.
+- `node --check`·`--help` PASS, 외부 URL 입력은 종료1 거절. 제품/의존성 변경 없음으로 기존 프론트234개/백엔드378개·빌드는 재실행하지 않았다. 실제 Google·DB 영속·OS 클립보드·AI·채용 사이트 제출은 검증 범위 밖이며 F05 전체 완료가 아니다.
+- 종료 시 프로젝트 컨테이너 중단·전용 Chrome/프로필 없음, 볼륨/worktree 보존. 로그 `.local/letter-workflow-browser-final.log`. 무료 Gemini 프로젝트 확인 대기/비활성 설정 유지, 실제 생성 호출 없음.
+
 ## 2026-12-28 지원 목록 브라우저 검증 완료 (F05 일부)
 
 - 통합 브랜치 `test/application-list-browser-integration`, 검증 커밋 `93a6a5c` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/26 (base feature/gemini-reviewed-transmission). 다음 재개 시 이 브랜치와 최신 인수인계를 먼저 확인한다.

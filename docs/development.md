@@ -41,6 +41,8 @@ ESLint는 지원 중인 10 계열과 공식 Next.js 플러그인·TypeScript ESL
 
 ## 2. 실행
 
+문항부터 자기소개서 확정·복사의 브라우저 회귀는 프론트 실행 후 `node scripts/check-letter-workflow-browser.mjs`로 확인한다. 기존 Node24/Chrome과 전용 프로필 정리 도구를 사용하며 `--help`, localhost만 허용하는 `--url`, `--browser`를 지원한다. 기본 합성 지원 ID의 준비 화면에서 시작해19조건을 검사한다. API와 클립보드를 가로채므로 실제 로그인/DB 쓰기/OS 클립보드/외부 AI 요청은 없다. Chrome이 취소했다고 입증한 GET/HEAD만 취소로 구분하고 변경 요청 오류는 실패로 집계한다. 제품 코드·의존성 설치나 실행 환경 변경은 필요 없다.
+
 지원 목록의 브라우저 회귀는 프론트 실행 후 `node scripts/check-application-list-browser.mjs`로 확인한다(기존 Node24/Chrome 사용). `--help`, `--url http://127.0.0.1:3000/applications`, `--browser <Chrome 경로>`를 지원하고 localhost만 허용한다. API는 모두 합성 응답으로 가로채므로 백엔드·Google 로그인·키가 필요 없다. 한국 시각을 고정한 마감 색/문구·필터·페이지·오류/재시도20조건 검사이며 실제 서버 정렬이나 로그인 검증은 아니다. 전용 Chrome/프로필은 종료 시 정리한다. 기존 컨테이너 실행 방식을 유지하며 새로운 도구를 설치하지 않는다.
 
 Docker Desktop을 실행하고 Linux 엔진이 준비됐는지 확인한다.

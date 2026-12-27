@@ -4,6 +4,8 @@
 
 ## 확정과 새 초안
 
+2026-12-28 브라우저 검증 추가: `node scripts/check-letter-workflow-browser.mjs` Chrome19조건 PASS/FAIL0. 합성 API로 문항 확인→직접 초안→답변 중간 저장/복원→두 확인·편집 시 초기화·빈 답변/초과 차단→확정 읽기 전용→정확한 전체/문항 복사 및 복사 실패 대체 텍스트→확정본 복원을 연결했다. API 요청 본문/revision과 지원 PREPARING 유지도 확인했다. 실제 Google/DB 영속/OS 클립보드/채용 사이트 제출은 검증하지 않으며 기존 PG/API 검증과 구분한다.
+
 기존 LetterView/LetterSummary의 status는 DRAFT|CONFIRMED, `confirmedAt`(DRAFT null, CONFIRMED timestamp), `parentLetterId`(기본 초안 null, 확정본에서 파생한 초안의 UUID)를 추가한다. 기존 입력 스냅샷은 보존한다.
 
 - POST `/api/applications/{applicationId}/letters/{letterId}/confirmation` `{revision,answers:[{questionId,text}],reviewed:true,siteLimitsReviewed:true}` →200 LetterView. 답변 정규화·전체 문항 ID·길이/제어문자 검사는 중간 저장과 동일. 모든 답변은 공백만으로 비어 있지 않아야 한다. 사용자 두 확인 값은 true 필수. 지원 PREPARING·초안 DRAFT·정확한 revision에서 답변 전체 저장+CONFIRMED+confirmedAt+초안 revision1증가를 한 트랜잭션으로 처리한다. 기존 공고/문항/입력·지원 revision·준비 revision·지원 상태는 바꾸지 않는다.
