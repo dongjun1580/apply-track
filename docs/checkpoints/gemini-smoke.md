@@ -9,3 +9,5 @@
 - Cursor 초안을 회수한 뒤 통합 계약(환경 우선순위·정확한 차단 이유·사전 fixture 검증·경로 제한·결과 파일 보존·응답 불명)을 직접 보완했다.
 - 검증: python -m py_compile 및 git diff --check 성공. main 실행/실제 네트워크 호출 없음. 행동 테스트는 아직 통합 담당 실행 전.
 - Cursor 프로세스 종료. 다음: 통합 담당 오프라인 계약 테스트 후 수정.
+- 후속 수정: 런타임 root .env 3항목 읽기 복원, 환경값 우선 적용, 실제 transport 직전부터 generationRequested=true, 기존 시도는 ALREADY_ATTEMPTED 상태로 반환.
+- 검증: 통합 담당의 합성 임시폴더/가짜 transport 오프라인 unittest 12개 PASS(0.217초). 실제 workspace .env/main 실행/네트워크 없음. 테스트 파일은 담당 범위 밖이므로 커밋하지 않는다.
