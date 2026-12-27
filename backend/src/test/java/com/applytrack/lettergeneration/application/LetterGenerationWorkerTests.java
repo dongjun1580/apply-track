@@ -22,12 +22,14 @@ class LetterGenerationWorkerTests {
     private final AtomicInteger calls = new AtomicInteger();
     private final AtomicInteger dispatches = new AtomicInteger();
 
+    private String reviewedText;
+
     private LetterGenerationStore store(LetterGenerationStore.DispatchMark dispatch) {
         return (LetterGenerationStore) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{LetterGenerationStore.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "claimNext" -> { claims.incrementAndGet(); yield Optional.of(job); }
                     case "loadPrompt" -> Optional.of(new GenerationPrompt(job.id(), job.applicationId(), "letter-generation-v1", "test-only", "synthetic", null,
-                            List.of(), List.of(new LetterGenerationQuestionView(question, 1, "Synthetic", null, "UNKNOWN", "UNKNOWN"))));
+                            List.of(), List.of(new LetterGenerationQuestionView(question, 1, "Synthetic", null, "UNKNOWN", "UNKNOWN")), reviewedText));
                     case "markDispatched" -> { dispatches.incrementAndGet(); yield dispatch; }
                     case "completeSuccess" -> { successes.incrementAndGet(); yield true; }
                     case "completeFailure" -> { failures.incrementAndGet(); yield true; }
@@ -47,6 +49,14 @@ class LetterGenerationWorkerTests {
     }
     private GenerationProviderResult valid() {
         return new GenerationProviderResult(List.of(new GenerationProviderAnswer(question, "Synthetic answer", List.of("POSTING", "QUESTION"))));
+    }
+    @Test void reviewedCandidateAcceptsResumeAttributionWithoutOriginalSources() {
+        reviewedText = "Synthetic reviewed text";
+        new LetterGenerationWorkerService(store(LetterGenerationStore.DispatchMark.DISPATCHED),
+                provider(() -> new GenerationProviderResult(List.of(new GenerationProviderAnswer(
+                        question, "Synthetic answer", List.of("RESUME"))))), Clock.systemUTC()).runOnce();
+        assertThat(successes).hasValue(1);
+        assertThat(failures).hasValue(0);
     }
     @Test void dispatchedProviderExceptionIsUnknownAndNeverOrdinaryFailure() {
         var worker = new LetterGenerationWorkerService(store(LetterGenerationStore.DispatchMark.DISPATCHED),
