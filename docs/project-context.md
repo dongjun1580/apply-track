@@ -1,10 +1,12 @@
 # 프로젝트 기준과 인수인계
 
-최종 갱신: 2026-12-27. 다음 대화에서는 루트 `AGENTS.md`와 이 문서를 먼저 읽는다. 작업 후 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
+최종 갱신: 2026-12-28. 다음 대화에서는 루트 `AGENTS.md`와 이 문서를 먼저 읽는다. 작업 후 실제 결정·구현·검증 결과와 다음 작업을 갱신한다.
 
-## 2026-12-27 최신 상태 — 여기서 재개
+## 2026-12-28 최신 상태 — 여기서 재개
 
 ### 현재: 검토 전송문·무료 Gemini 구현 (F08)
+
+- 2026-12-28 실제 연결 준비 점검: Gemini 키/활성/무료 프로젝트 확인과 Google ID/시크릿이 로컬 `.env`·실행 환경 모두 미설정임을 값 없이 확인했다. 로컬 `.env`에 누락된 Gemini3항목·Google3항목을 추가했다(키/ID/시크릿은 빈칸, Gemini 두 플래그는 false, 로그인 리디렉션은 기존 합의 localhost8080). 기존 값은 변경하지 않았고 `.env`는 git ignored로 커밋하지 않는다. 새 비밀값을 사용자가 로컬에 입력하기 전에는 실제 로그인/모델 호출을 진행할 수 없다. 컨테이너는 중단 상태이며 기능 코드 변경·불필요한 테스트 재실행은 하지 않았다.
 
 - 현재 `feature/gemini-reviewed-transmission`, base=`feature/openai-letter-generation`, [초안 PR #25](https://github.com/dongjun1580/apply-track/pull/25). 사용자가 원본 보존→개인정보·기밀 제거→사용자 확인→무료 Gemini 수정 흐름을 승인했다. [계약](gemini-reviewed-transmission-contract.md)·[검증 기록](gemini-reviewed-transmission-validation.md)·[실제 연결 순서](gemini-live-verification.md)를 따른다. 아래 OpenAI/Groq 설명은 이전 기록이며 유료 자동 전환은 없다.
 - 전송문은 원본 파일/추출을 바꾸지 않고 별도로 편집한다. 이메일·전화·주민등록번호의 가림 제안을 제공하고 이름·주소·생년월일·식별 경력·기밀은 직접 제거하도록 안내한다. 편집/선택/문항/정책 변경 시 확인을 초기화한다. 자동 익명화는 보장하지 않는다.
