@@ -2,6 +2,8 @@
 
 ## 2026-12-28 전형·일정/할 일 브라우저 검증 완료 (F05 일부)
 
+- 통합 브랜치 `test/progress-planning-browser-integration`, 검증 커밋 `97279b6` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/29 (base test/submission-browser-integration). 다음 재개 시 이 브랜치와 시연 범위를 먼저 확인한다.
+
 - 두 독립 Cursor 작업을 병렬 실행: `H:/apply-track-progress-browser`/`test/progress-browser`의 신규 전형 스크립트, `H:/apply-track-planning-browser`/`test/planning-browser`의 신규 일정/할 일 스크립트. 통합 담당은 기존 계약·상태/revision 분리·한국 시각·실패 후 입력 보존을 대조하고 최종 실행과 시연 범위 문서를 맡는다.
 - 합성 API만 사용해 모든 업무 요청을 가로채며 실제 DB·Google·메일·AI·사이트 제출은 사용하지 않는다. 제품 코드·의존성 변경은 계획하지 않는다. 프론트 컨테이너만 시작, 종료 시 정리한다.
 - 두 Cursor 실행의 실제 모델 Grok 4.7 256K High 확인. 초안 회수 후 통합 검토·실행했다. `check-progress-browser.mjs`14조건, `check-planning-browser.mjs`14조건 각각 PASS/FAIL0/종료0. 예상 밖 API와 미처리 요청 최종0건.

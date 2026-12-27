@@ -4,6 +4,8 @@
 
 ## 2026-12-28 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `test/progress-planning-browser-integration`, [초안 PR #29](https://github.com/dongjun1580/apply-track/pull/29), base=`test/submission-browser-integration` (#28). 검증/시연 문서 커밋 `97279b6` push 완료. 아래 #28 현재 브랜치 설명은 이전 상태다.
+
 - 2026-12-28 F05 전형/계획 검증: `scripts/check-progress-browser.mjs`14조건·`check-planning-browser.mjs`14조건 각각 PASS/FAIL0/종료0. Cursor Grok 4.7 작업 두 개를 별도 worktree에서 병렬 실행했고 통합 담당이 검토·종료 처리 보완·미저장 타 영역 입력 보존/제거 취소 조건을 추가했다. 최종 예상 밖 API·미처리 요청0. 모든 API는 합성이며 실제 Google/DB/외부 호출 검증이 아니다. 제품/의존성 변경 없음, 기존234개/378개·빌드 재실행 없음. 컨테이너·전용 Chrome/프로필 종료, 볼륨/worktree 보존.
 - [시연 검증 범위](demo-validation.md)에 목록20·직접 초안19·제출16·전형14·계획14 및 기존 생성 동의64/붙여넣기11의 개별 검증 이력을 정리했다. 실제 계정·DB로 이어지는 전체 시연 및 F03/F04 Gmail은 미완료다. 다음은 실제 연결이 필요한 항목과 남은 MVP 범위를 이 문서 기준으로 확인하는 단계이며 합성 검사를 실제 연결 완료로 표시하지 않는다.
 
