@@ -1,4 +1,4 @@
-﻿"""Offline-first Gemini API smoke check. Generation runs only with --generate-once."""
+"""Offline-first Gemini API smoke check. Generation runs only with --generate-once."""
 from __future__ import annotations
 
 import hashlib
@@ -460,4 +460,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
