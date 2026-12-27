@@ -6,3 +6,4 @@
 - Cursor: 기본 WSL distro VHDX 누락 후 Debian agent로 scoped read-only review 요청. 최종 리뷰 결과는 아직 회수하지 못함. 개인 키트/비밀 설정 전달 없음.
 - 다음: 통합 담당이 컴파일 및 전용 테스트 포함 전체 검증 후 결과 갱신.
 - 후속 보강: 응답 modelVersion은 선택 모델 alias 또는 ISO 날짜 suffix만 허용. 공통 requireSafe로 길이/NUL/명확한 개인정보 로컬 거절. 모델 불일치/날짜 snapshot/중복 답변/unsafe input 테스트 추가. 실행은 통합 담당 대기.
+- 2026-12-28: Cursor 초안 검토 후 API 단독 합성 요청 JSON과 수동 1회 smoke 준비 문서 작성. JSON/내부 payload parse, 정확한 필드/문항 enum/500자 제한/금지 메타데이터 부재 확인. 무료 Billing Tier/결제 미연결 확인 선행 및 GetModel200의 범위 명시. 환경 조회·실제 API 호출·테스트 네트워크 실행 없음.
