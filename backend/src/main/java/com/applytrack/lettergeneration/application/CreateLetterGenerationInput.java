@@ -18,7 +18,25 @@ public record CreateLetterGenerationInput(
         Boolean possibleDuplicateCostAcknowledged,
         String expectedProviderName,
         String expectedModelName
+,
+        ReviewedGenerationTransmission reviewedTransmission
 ) {
+    public CreateLetterGenerationInput(
+        UUID requestId,
+        Long applicationRevision,
+        Long preparationRevision,
+        List<LetterGenerationInputRef> inputs,
+        Boolean incompleteSourceAcknowledged,
+        Boolean externalTransmissionConfirmed,
+        String policyVersion,
+        UUID retryOf,
+        Boolean possibleDuplicateCostAcknowledged,
+        String expectedProviderName,
+        String expectedModelName
+    ) {
+        this(requestId, applicationRevision, preparationRevision, inputs, incompleteSourceAcknowledged, externalTransmissionConfirmed, policyVersion, retryOf, possibleDuplicateCostAcknowledged, expectedProviderName, expectedModelName, null);
+    }
+
     public CreateLetterGenerationInput(
             UUID requestId,
             Long applicationRevision,
