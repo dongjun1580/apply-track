@@ -25,8 +25,8 @@ const COVER_EXT_B = "e2345678-1234-1234-1234-123456789012";
 const DEFAULT_ORIGIN = "http://localhost:3000";
 const STAMP = "2026-12-22T01:00:00Z";
 const CAP_A = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자A", modelName: "합성모델A" };
-const CAP_B = { available: true, policyVersion: "letter-generation-v2", providerName: "합성제공자B", modelName: "합성모델B" };
-const CAP_C = { available: true, policyVersion: "letter-generation-v3", providerName: "합성제공자C", modelName: "합성모델C" };
+const CAP_B = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자B", modelName: "합성모델B" };
+const CAP_C = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자C", modelName: "합성모델C" };
 const HISTORICAL = { providerName: "이전제공자", modelName: "이전모델", policyVersion: "letter-generation-v0" };
 
 const counters = { pass: 0, fail: 0 };
@@ -205,8 +205,16 @@ function extractionPage(versionId, page, size) {
 }
 
 function listPage(page, size) {
+  const totalElements = 21;
+  const count = Math.max(0, Math.min(size, totalElements - page * size));
+  const items = Array.from({ length: count }, (_, index) => {
+    const id = `${(page * size + index + 1).toString(16).padStart(8, "0")}-1234-1234-1234-123456789012`;
+    const item = jobView(id, "FAILED", "PROVIDER_ERROR");
+    for (const key of ["posting", "inputs", "questions", "candidate"]) delete item[key];
+    return item;
+  });
   return jsonResponse(200, {
-    items: [], page, size, totalElements: 0, totalPages: 2,
+    items, page, size, totalElements, totalPages: Math.ceil(totalElements / size),
   });
 }
 
