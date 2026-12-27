@@ -20,6 +20,7 @@ import {
 } from "@/lib/letter-generation-draft";
 import {
   composeReviewedTransmissionDraft, isReviewedTransmissionTextReady, loadAllExtractionPreviewText,
+  reviewedTransmissionSeedKey,
 } from "@/lib/letter-generation-transmission";
 import GenerationPolicyPanel, { generationTransmissionConsentLabel } from "./generation-policy-panel";
 import ReviewedTransmissionPanel from "./reviewed-transmission-panel";
@@ -157,6 +158,7 @@ export default function LetterGenerationsScreen({
   const capabilityController = useRef<AbortController | null>(null);
   const reviewedGeneration = useRef(0);
   const reviewedController = useRef<AbortController | null>(null);
+  const lastReviewedSeedKey = useRef<string | null>(null);
   const loadedApplicationId = useRef(applicationId);
 
   const signedIn = login?.kind === "signed-in";
@@ -218,6 +220,7 @@ export default function LetterGenerationsScreen({
       setTransmissionAck(false);
       setPrivacyAck(false);
       setReviewedText("");
+      lastReviewedSeedKey.current = null;
       setCapabilityRefreshRequired(false);
     }
     const capabilityEpoch = ++capabilityGeneration.current;
@@ -326,7 +329,12 @@ export default function LetterGenerationsScreen({
       }
       return;
     }
-    if (!resumeExtraction || !coverLetterExtraction || !application || !preparation) {
+    if (!application || !preparation) {
+      setReviewedLoading(false);
+      return;
+    }
+    if (!resumeExtraction || !coverLetterExtraction) {
+      lastReviewedSeedKey.current = null;
       setReviewedText("");
       setReviewedLoading(false);
       setReviewedFailed(false);
@@ -337,6 +345,37 @@ export default function LetterGenerationsScreen({
     const cover = coverLetterExtraction;
     const currentApplication = application;
     const currentPreparation = preparation;
+    const seedKey = reviewedTransmissionSeedKey({
+      applicationId,
+      resume: {
+        id: resume.id,
+        documentVersionId: resume.documentVersionId,
+        revision: resume.revision,
+      },
+      coverLetter: {
+        id: cover.id,
+        documentVersionId: cover.documentVersionId,
+        revision: cover.revision,
+      },
+      posting: {
+        companyName: currentApplication.companyName,
+        postingTitle: currentApplication.postingTitle,
+        jobDescription: currentApplication.jobDescription,
+        qualifications: currentApplication.qualifications,
+      },
+      questions: currentPreparation.questions.map(question => ({
+        id: question.id,
+        position: question.position,
+        prompt: question.prompt,
+        limitValue: question.limitValue,
+        limitUnit: question.limitUnit,
+        spacePolicy: question.spacePolicy,
+      })),
+    });
+    if (seedKey === lastReviewedSeedKey.current) {
+      setReviewedLoading(false);
+      return;
+    }
     const abort = new AbortController();
     const current = ++reviewedGeneration.current;
     reviewedController.current?.abort();
@@ -378,6 +417,7 @@ export default function LetterGenerationsScreen({
             spacePolicy: question.spacePolicy,
           })),
         }));
+        lastReviewedSeedKey.current = seedKey;
         resetFinalConfirmations();
         setReviewedLoading(false);
         setReviewedMessage("전송 글을 확인한 뒤 필요한 내용을 고쳐 주세요.");
@@ -385,6 +425,7 @@ export default function LetterGenerationsScreen({
         if (!shouldApplyLetterGenerationFetch({
           generation: current, currentGeneration: reviewedGeneration.current, aborted: abort.signal.aborted,
         })) return;
+        lastReviewedSeedKey.current = null;
         setReviewedText("");
         setReviewedLoading(false);
         setReviewedFailed(true);
@@ -395,7 +436,7 @@ export default function LetterGenerationsScreen({
     void loadReviewedSources();
     return () => abort.abort();
   }, [
-    application, preparation, resumeExtraction, coverLetterExtraction, requiresReviewedText,
+    applicationId, application, preparation, resumeExtraction, coverLetterExtraction, requiresReviewedText,
     createRetry, reviewedReload,
   ]);
 
@@ -647,7 +688,10 @@ export default function LetterGenerationsScreen({
         missingStoredText={false}
         onTextChange={value => { setReviewedText(value); resetFinalConfirmations(); setFailed(false); setMessage(""); }}
         onPrivacyAckChange={value => { setPrivacyAck(value); setFailed(false); setMessage(""); }}
-        onReload={() => setReviewedReload(value => value + 1)}
+        onReload={() => {
+          lastReviewedSeedKey.current = null;
+          setReviewedReload(value => value + 1);
+        }}
       />}
 
       <section className="status-card" aria-labelledby="consent-heading">

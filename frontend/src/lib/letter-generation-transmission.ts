@@ -5,7 +5,9 @@ import {
 } from "./document-extraction-response.ts";
 import { MAX_REVIEWED_TRANSMISSION_LENGTH } from "./letter-generation-request.ts";
 import type { LetterGenerationQuestionView } from "./letter-generation-response.ts";
-import { limitUnitLabel, spacePolicyLabel } from "./preparation-response.ts";
+import {
+  limitUnitLabel, spacePolicyLabel, type LimitUnit, type SpacePolicy,
+} from "./preparation-response.ts";
 
 export const REVIEWED_TRANSMISSION_PREVIEW_SIZE = 50;
 export const REVIEWED_TRANSMISSION_EMAIL_MASK = "[이메일 가림]";
@@ -49,6 +51,26 @@ export type ReviewedTransmissionPrivacyHints = {
   secret: boolean;
 };
 
+export type ReviewedTransmissionSeedKeyOptions = {
+  applicationId: string;
+  resume: { id: string; documentVersionId: string; revision: number };
+  coverLetter: { id: string; documentVersionId: string; revision: number };
+  posting: {
+    companyName: string;
+    postingTitle: string;
+    jobDescription: string | null;
+    qualifications: string | null;
+  };
+  questions: Array<{
+    id: string;
+    position: number;
+    prompt: string;
+    limitValue: number | null;
+    limitUnit: LimitUnit;
+    spacePolicy: SpacePolicy;
+  }>;
+};
+
 function countMatches(text: string, pattern: RegExp): number {
   const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
   return [...text.matchAll(new RegExp(pattern.source, flags))].length;
@@ -72,6 +94,29 @@ function questionBlock(question: ReviewedTransmissionQuestion): string {
     `제한: ${limit}`,
     `공백: ${spacePolicyLabel(question.spacePolicy)}`,
   ].join("\n");
+}
+
+export function reviewedTransmissionSeedKey(options: ReviewedTransmissionSeedKeyOptions): string {
+  const questions = [...options.questions].sort((left, right) => left.position - right.position);
+  return JSON.stringify([
+    options.applicationId,
+    [options.resume.id, options.resume.documentVersionId, options.resume.revision],
+    [options.coverLetter.id, options.coverLetter.documentVersionId, options.coverLetter.revision],
+    [
+      options.posting.companyName,
+      options.posting.postingTitle,
+      options.posting.jobDescription,
+      options.posting.qualifications,
+    ],
+    questions.map(question => [
+      question.id,
+      question.position,
+      question.prompt,
+      question.limitValue,
+      question.limitUnit,
+      question.spacePolicy,
+    ]),
+  ]);
 }
 
 export function composeReviewedTransmissionDraft(input: ReviewedTransmissionDraftInput): string {

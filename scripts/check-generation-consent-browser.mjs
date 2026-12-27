@@ -526,6 +526,11 @@ async function handleApi(cdp, params, parsed) {
       await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
       return;
     }
+    if (mock.postMode === "privacy400") {
+      return fulfill(cdp, params.requestId, jsonResponse(400, {
+        code: "GENERATION_PRIVACY_REVIEW_REQUIRED", detail: "전송 글을 다시 확인해 주세요.",
+      }));
+    }
     return fulfill(cdp, params.requestId, jsonResponse(409, {
       code: "GENERATION_POLICY_CHANGED",
       detail: "전송 대상이 바뀌었습니다.",
@@ -1153,6 +1158,55 @@ async function confirmGeminiCollection(cdp) {
   await waitFor(async () => !(await buttonState(cdp, "수정안 생성 요청")).disabled, 5000, "Gemini generate enabled");
 }
 
+async function exerciseGeminiEditPreservation(cdp, origin) {
+  await prepareGeminiCollection(cdp, origin);
+  await clickButton(cdp, "이메일·전화번호·주민등록번호 가림 제안 적용");
+  await waitFor(async () => !containsOriginalPii(await readTextarea(cdp, "reviewed-transmission-text")), 5000, "preservation masking");
+  const edited = `${await readTextarea(cdp, "reviewed-transmission-text")}${MANUAL_EDIT_SUFFIX}`;
+  await setTextarea(cdp, "reviewed-transmission-text", edited);
+  const previewCount = mock.previewGets.length;
+  mock.postMode = "privacy400";
+  await confirmGeminiCollection(cdp);
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(async () => (await pageText(cdp)).includes("일치한 값은 표시하지 않습니다."), 10000, "privacy failure settled");
+  if (await readTextarea(cdp, "reviewed-transmission-text") === edited
+    && mock.previewGets.length === previewCount
+    && !(await readChecked(cdp, "reviewed-transmission-privacy-ack"))
+    && !(await readChecked(cdp, "external-transmission-ack"))) {
+    pass("gemini-edits-survive-confirmed-privacy-failure");
+  } else fail("gemini-edits-survive-confirmed-privacy-failure", JSON.stringify({
+    sameText: await readTextarea(cdp, "reviewed-transmission-text") === edited,
+    previews: mock.previewGets.length, previewCount,
+    privacy: await readChecked(cdp, "reviewed-transmission-privacy-ack"),
+    transmission: await readChecked(cdp, "external-transmission-ack"),
+  }));
+
+  await setTextarea(cdp, "reviewed-transmission-text", edited);
+  mock.postMode = "policy409";
+  await confirmGeminiCollection(cdp);
+  await clickButton(cdp, "수정안 생성 요청");
+  await waitFor(async () => (await buttonState(cdp, "현재 전송 대상 다시 확인")).present, 10000, "policy refresh required");
+  await clickButton(cdp, "현재 전송 대상 다시 확인");
+  await waitForSelector(cdp, "#reviewed-transmission-text");
+  await waitFor(async () => !(await buttonState(cdp, "현재 전송 대상 다시 확인")).present, 10000, "policy refresh settled");
+  if (await readTextarea(cdp, "reviewed-transmission-text") === edited
+    && mock.previewGets.length === previewCount
+    && !(await readChecked(cdp, "reviewed-transmission-privacy-ack"))
+    && !(await readChecked(cdp, "external-transmission-ack"))) {
+    pass("gemini-edits-survive-policy-refresh-with-consent-reset");
+  } else fail("gemini-edits-survive-policy-refresh-with-consent-reset", "edited text or reset consent mismatch");
+
+  await setTextarea(cdp, "reviewed-transmission-text", edited);
+  await clickButton(cdp, "다음");
+  await waitFor(async () => (await evaluate(cdp, "location.search")).includes("page=1"), 10000, "next list page");
+  await waitForSelector(cdp, "#extraction-RESUME");
+  await waitFor(async () => (await pageText(cdp)).includes("2 페이지") && !(await buttonState(cdp, "이전")).disabled
+    && (await readSelect(cdp, "extraction-RESUME")) === RESUME_EXT_B, 10000, "next page sources restored");
+  if (await readTextarea(cdp, "reviewed-transmission-text") === edited && mock.previewGets.length === previewCount) {
+    pass("gemini-edits-survive-list-pagination");
+  } else fail("gemini-edits-survive-list-pagination", "edited text was overwritten or originals fetched again");
+}
+
 async function exerciseGeminiCollection(cdp, origin) {
   await prepareGeminiCollection(cdp, origin);
   const shown = await pageText(cdp);
@@ -1413,6 +1467,7 @@ async function exercise(cdp, origin) {
   if (mock.unexpectedWrites.length === 0) pass("billing-no-unexpected-api-writes");
   else fail("billing-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
   await exerciseGeminiCollection(cdp, origin);
+  await exerciseGeminiEditPreservation(cdp, origin);
   await exerciseGeminiFrozenRetry(cdp, origin);
   await exerciseGeminiStoredRetry(cdp, origin);
   await exerciseGeminiLegacyRetry(cdp, origin);

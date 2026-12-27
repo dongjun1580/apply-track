@@ -1,5 +1,14 @@
 # Checkpoint: integration
 
+## 2026-12-28 전송문 편집 보존 완료
+
+- 별도 worktree `H:/apply-track-reviewed-ux`에서 Cursor 기본 모델의 실제 실행 메타데이터 `Grok 4.7 256K High`를 확인했다. 코드 리뷰와 두 프론트 파일 수정 초안을 회수하고 통합 담당이 검토했다. 개인 키트·비밀 설정은 전달하지 않았다.
+- 같은 문서 추출 ID/버전/검토 revision·공고·문항에는 기존 편집문을 유지하는 seed key를 추가했다. 정책 재확인·확정 실패·목록 페이지 이동은 원문 재구성 사유에서 제외한다. 실제 원본 변경·명시적 재시도에는 새로 구성한다.
+- 수정 전 브라우저 회귀에서 개인정보 검토 실패·정책 재확인·페이지 이동 3건 실패를 재현했다. 수정 후 전체64조건 PASS/FAIL0. 컨테이너 시작 대기 부족으로 발생한 탐색 실패는 제품 회귀 결과에서 구분했고 시작 후 재검증했다.
+- 프론트 전체234개 PASS. 새 테스트의 ESLint 전역 선언 오류를 `globalThis.structuredClone`으로 고친 뒤 관련6개 재실행 PASS, lint/typecheck/build PASS. 테스트 실패/스킵0. 백엔드 코드는 변경하지 않아 기존378개를 재실행하지 않았다.
+- 실행 종료: 프로젝트 컨테이너 중단, 테스트 전용 Chrome 종료. 볼륨과 분리 worktree 보존. main 병합·배포 없음. 로그는 `.local/reviewed-edit-{red,green,frontend,frontend-final}.log`에 보관했다.
+- 실제 Gemini 생성은 호출하지 않았다. 무료 프로젝트 확인은 미완료이며 기존 비활성 설정을 유지한다.
+
 - Updated (UTC): 2026-12-27T17:56:14Z
 - Work item: F08
 - Branch/worktree: feature/gemini-reviewed-transmission / H:/apply-track
