@@ -1,5 +1,12 @@
 # Checkpoint: integration
 
+## 2026-12-30 실제 Google 로그인 연결 준비 점검 — 설정 대기
+
+- 로컬 `.env`와 현재 프로세스의 GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET 설정 여부만 검사해 모두false를 확인했다. 값은 출력/변경하지 않았고 `.env` Git 제외를 확인했다. 프로젝트 실행 컨테이너는 없다.
+- 기존 compose/예제/연결 가이드/`check-google-login.ps1` 계약을 대조했다. 실제 계정 프로젝트/웹 OAuth 클라이언트 발급과 본인 로그인은 사용자가 해야 한다. 로컬 두 값 설정 안내/완료 여부 질문을 보냈고 답변 대기다. Gemini 키와는 별개이며 사람인 승인도 필요 없다.
+- Google 공식 OIDC/웹 서버 OAuth 문서를 읽어 웹 클라이언트/redirect URI 절차를 확인했다. 실제 로그인/동의/callback/DB 저장 검증은 하지 않았다. 키 없는 상태에서 컨테이너나 기존234/378개 테스트를 불필요하게 재실행하지 않았다. 코드 변경과 Cursor 작업 배정 없음.
+- 다음: 사용자 로컬 설정 후 비밀값 출력 없이 설정 유무 재확인→기존 Compose 실행/연결 검사→사용자 본인 브라우저 로그인→합성 지원 저장/재조회/로그아웃 검증. 검증 완료로 기록하지 않는다.
+
 ## 2026-12-30 사람인 미승인 독립 공고 등록 흐름 완료
 
 - 통합 브랜치 `feature/paste-first-posting-integration`, 검증 커밋 `9ef7b88` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/30 (base test/progress-planning-browser-integration). 다음은 이 브랜치와 최신 인수인계에서 재개한다.
