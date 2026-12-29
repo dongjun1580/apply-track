@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- 최신 Google 연결 상태: 사용자가 `.env` 저장을 알렸고 ID/Secret 설정true·ID 접미사 형식/로컬 redirect 일치true를 값 없이 확인했다. Compose up --wait 종료0/3서비스healthy, `scripts/check-google-login.ps1` 종료0 PASS(인증 이동·redirect/code·로그인3권한·필수 파라미터 존재). 실제 계정 로그인/동의/callback·지원 저장은 미검증이며 사용자 본인 브라우저 확인을 기다린다. 아래 미설정 기록보다 이 상태가 우선한다. 사용자 로그인에 필요해 localhost3000/8080 서비스를 의도적으로 켜 두었다. 실제 로그인 완료 후 합성 지원 저장/재조회/로그아웃을 확인하고 종료 시 중단한다. 코드·비밀값·Gemini 플래그 변경/추가 전체 테스트는 없다.
+
 - 실제 Google 로그인 검증 준비 점검: 로컬 `.env`·프로세스의 GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET가 모두 비어 있다(설정 여부만 출력). 값 변경 없음, `.env` Git 제외·프로젝트 컨테이너 미실행 확인. 기존 [Google 연결 가이드](google-login-local.md)와 검사 스크립트가 준비돼 있으나 두 값이 없어 실제 로그인/저장 검증은 진행하지 않았다. 사용자에게 발급·설정 안내 또는 설정 완료 여부 질문을 보냈다. Gemini 키와 별개이며 사람인 승인 없이 진행 가능하다. 코드/새 도구/추가 검사 래퍼를 만들지 않았다.
 
 - 현재 브랜치 `feature/paste-first-posting-integration`, [초안 PR #30](https://github.com/dongjun1580/apply-track/pull/30), base=`test/progress-planning-browser-integration` (#29). 구현/검증 커밋 `9ef7b88` push 완료. 아래12월28일 브랜치 설명은 이전 상태다.

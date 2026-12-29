@@ -1,5 +1,12 @@
 # Checkpoint: integration
 
+## 2026-12-30 Google OAuth 설정·인증 이동 검사 통과 — 본인 로그인 대기
+
+- 사용자가 로컬 `.env` 저장을 알렸다. 설정 유무만 검사해 ID/Secret 모두true, Client ID 접미사 형식·로컬 redirect 일치true를 확인했다. 원문 출력/외부 도구 전달/변경 없음. `.env` Git 제외 유지.
+- 기존 Compose up --wait 종료0, backend/frontend/db healthy. 기존 `check-google-login.ps1` 종료0 PASS: 로그인 설정 인식, Google HTTPS 인증 이동302, 로컬 redirect 일치·code flow, openid/email/profile 외 권한 없음, client_id/state 존재를 값 없이 확인했다. 실제 계정 로그인/동의/callback/지원 저장은 아직 미검증이다.
+- 사용자 브라우저 로그인에 필요한 서버를 준비하는 순차 작업이며 코드 변경/별도 Cursor 배정/전체 테스트 재실행은 하지 않는다. 무료 Gemini 플래그는 변경하지 않는다.
+- 사용자가 바로 로그인하도록 프로젝트3서비스를 의도적으로 켜 두었다. 무인 테스트 종료 상태와 구분한다. 다음은 http://localhost:3000/applications/new 에서 본인 Google 로그인→돌아온 화면의 표시 이름 확인→합성 지원 저장/재조회/로그아웃이다. 비밀번호·코드·callback 전체 URL/토큰은 채팅으로 받지 않는다. 완료/중단 후 기존 compose stop으로 정리한다.
+
 ## 2026-12-30 실제 Google 로그인 연결 준비 점검 — 설정 대기
 
 - 로컬 `.env`와 현재 프로세스의 GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET 설정 여부만 검사해 모두false를 확인했다. 값은 출력/변경하지 않았고 `.env` Git 제외를 확인했다. 프로젝트 실행 컨테이너는 없다.
