@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- feat/split-questions-integration (#33 후속). 캡처 및 합쳐진 기존 문항에 분리 미리보기와 명시적 적용 추가. 첫 ID·제한 유지, 확인 초기화, 별도 저장. 244개/lint/typecheck 및 준비 페이지 HTTP 200. 다음은 실제 문항 분리·저장 재조회, 직접 작성 초안 확인.
+
 - fix/ocr-editor-integration (#32 후속). 사용자 문항 저장 확인. 캡처 읽기 편집칸 10줄, 원문 접기, 선택/전체 추가 버튼 구분. 저장 동작 동일. 프론트 234개·lint·typecheck 통과, 실제 화면 재확인과 직접 작성 초안 중간 저장이 다음 단계.
 
 - 현재 브랜치 `feat/source-picker-ux-integration`, [초안 PR #32](https://github.com/dongjun1580/apply-track/pull/32), base=`fix/extraction-readability-integration` (#31). UI/검증 커밋 `3a2bc2d` push 완료. 아래 #31 현재 브랜치 설명은 이전 상태다.

@@ -1,5 +1,6 @@
 "use client";
 
+import QuestionSplit from "./question-split";
 import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
 import {
@@ -58,6 +59,7 @@ export default function CaptureOcrPanel({
   signedIn,
   canEditQuestions,
   questionCount,
+  onSplit,
   onAddQuestion,
 }: {
   historyOnly?: boolean;
@@ -68,6 +70,7 @@ export default function CaptureOcrPanel({
   signedIn: boolean;
   canEditQuestions: boolean;
   questionCount: number;
+  onSplit?: (parts: string[]) => void;
   onAddQuestion: (prompt: string) => { ok: true } | { ok: false; message: string };
 }) {
   const [items, setItems] = useState<CaptureExtractionView[]>([]);
@@ -479,7 +482,7 @@ export default function CaptureOcrPanel({
       {job.status === "SUCCEEDED" && <section aria-labelledby={`preview-${job.id}`}>
         <h4 id={`preview-${job.id}`}>읽은 내용</h4>
         {canEditOcrDraft
-          ? <p className="note" id={`ocr-question-guide-${job.id}`}>문항이 여러 개라면 한 문항씩 드래그해 추가하세요. 전체를 추가하면 한 문항으로 묶입니다.</p>
+          ? <p className="note" id={`ocr-question-guide-${job.id}`}>여러 문항이 감지되면 나눠서 추가할 수 있습니다. 필요한 부분만 드래그해 추가해도 됩니다.</p>
           : <p className="note">문항을 자동으로 나누지 않습니다. 읽은 원문만 확인할 수 있습니다.</p>}
         <p role={previewFailed ? "alert" : "status"}>{previewMessage}</p>
         {previewFailed && <button type="button" onClick={() => setPreviewReload(value => value + 1)}>내용 다시 불러오기</button>}
@@ -503,6 +506,8 @@ export default function CaptureOcrPanel({
                 onChange={event => setChunkDrafts(current => ({ ...current, [key]: event.target.value }))}
               />
             </div>}
+            {canEditOcrDraft && <QuestionSplit text={chunkDrafts[key] ?? item.text}
+              count={questionCount} onApply={onSplit} />}
             {canEditOcrDraft && <p className="actions ocr-chunk-actions">
               <button type="button" onClick={event => {
                 const field = event.currentTarget.form?.querySelector(`#ocr-chunk-${CSS.escape(key)}`) as HTMLTextAreaElement | null
