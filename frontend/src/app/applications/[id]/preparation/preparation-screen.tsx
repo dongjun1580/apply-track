@@ -59,6 +59,7 @@ export default function PreparationScreen({
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
   const [view, setView] = useState<PreparationView | null>(null);
+  const [editing, setEditing] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<QuestionDraft[]>([]);
   const [loadMessage, setLoadMessage] = useState("불러오는 중입니다.");
   const [loadFailed, setLoadFailed] = useState(false);
@@ -129,6 +130,7 @@ export default function PreparationScreen({
         if (abort.signal.aborted) return;
         if (!isPreparationView(data, applicationId)) throw new Error("지원 준비 응답을 확인하지 못했습니다.");
         setView(data);
+        setEditing([]);
         setDrafts(draftsFromView(data.questions));
         setLoadMessage("");
       } catch (error) {
@@ -168,6 +170,7 @@ export default function PreparationScreen({
   }, [applicationId]);
 
   function applyLoadedView(next: PreparationView) {
+    setEditing([]);
     setView(next);
     setDrafts(draftsFromView(next.questions));
     setConflict(false);
@@ -391,7 +394,7 @@ export default function PreparationScreen({
       setFailed(true); setMessage("로그인 상태를 확인한 뒤 문항을 저장해 주세요. 작성 중인 내용은 유지됩니다.");
       return;
     }
-    const payload = questionsSavePayload(view.revision, drafts);
+    const payload = questionsSavePayload(view.revision, drafts.map(draft => ({ ...draft, confirmed: true })));
     if (!payload) {
       setFailed(true); setMessage("문항 문구는 앞뒤 공백을 제외하고 1자 이상 5000자 이하로 입력해 주세요. 제한 값은 비우거나 1~100000 사이여야 합니다.");
       return;
@@ -526,9 +529,14 @@ export default function PreparationScreen({
           {drafts.length === 0 && <p>아직 문항이 없습니다. 문항을 추가하거나 빈 목록으로 중간 저장할 수 있습니다.</p>}
           {drafts.map((draft, index) => {
             const separated = ocrPrompts(draft.prompt).length === 1 ? separateLimit(draft) : draft;
-            return <fieldset key={draft.id} className="status-card question-card">
+            const editable = editing.includes(draft.id);
+            return <fieldset data-confirmed={draft.confirmed} key={draft.id} className="status-card question-card">
             <legend>{index + 1}번 문항</legend>
-            <div className="question-fields">
+            {!editable ? <div className="question-summary">
+              <strong id={`prompt-summary-${draft.id}`}>{draft.prompt}</strong>
+              <span>{draft.limitText ? draft.limitText + (draft.limitUnit === "BYTES" ? "바이트" : "자") : "제한 미확인"} · {spacePolicyLabel(draft.spacePolicy)}</span>
+              <button type="button" disabled={busy} onClick={() => setEditing(ids => [...ids, draft.id])}>수정하기</button>
+            </div> : <div className="question-fields">
             <p>
               <label htmlFor={`prompt-${draft.id}`}>문항 문구</label>
               <textarea id={`prompt-${draft.id}`} value={draft.prompt} maxLength={MAX_PROMPT_LENGTH} disabled={busy}
@@ -565,21 +573,14 @@ export default function PreparationScreen({
                 <option value="EXCLUDED">공백 제외</option>
               </select>
             </p>
-            </div>
+            </div>}
             {separated !== draft && <button type="button" disabled={busy}
               onClick={() => updateDraft(index, { ...separated, confirmed: false })}>
               문구에서 {separated.limitText}{separated.limitUnit === "BYTES" ? "바이트" : "자"} 분리
             </button>}
             <QuestionSplit text={draft.prompt} count={drafts.length - 1} existing
               onApply={busy ? undefined : parts => applySplit(parts, index)} />
-            <p>
-              <label htmlFor={`confirmed-${draft.id}`}>
-                <input id={`confirmed-${draft.id}`} type="checkbox" checked={draft.confirmed} disabled={busy}
-                  onChange={event => updateDraft(index, { confirmed: event.target.checked })} />
-                {" "}이 문항의 문구와 제한을 확인했습니다.
-              </label>
-            </p>
-            <p className="actions">
+            {editable && <p className="actions">
               <button type="button" disabled={busy || index === 0} onClick={() => {
                 setDrafts(current => moveQuestionDraft(current, index, -1));
                 saveAttempt.current = null;
@@ -592,12 +593,15 @@ export default function PreparationScreen({
                 setDrafts(current => current.filter(item => item.id !== draft.id));
                 saveAttempt.current = null;
               }}>문항 삭제</button>
-            </p>
+            </p>}
           </fieldset>;
           })}
+          <p className="note">문항 저장을 누르면 위 문항의 문구와 제한을 모두 확인한 것으로 저장합니다.</p>
           <p className="actions">
             <button type="button" disabled={busy || !canAddQuestion(drafts)} onClick={() => {
-              setDrafts(current => canAddQuestion(current) ? [...current, emptyQuestionDraft(crypto.randomUUID())] : current);
+              const id = crypto.randomUUID();
+              setEditing(ids => [...ids, id]);
+              setDrafts(current => canAddQuestion(current) ? [...current, emptyQuestionDraft(id)] : current);
               saveAttempt.current = null;
             }}>문항 추가</button>
             <button type="submit" disabled={busy || !signedIn}>{busy ? "저장 중" : "문항 저장"}</button>

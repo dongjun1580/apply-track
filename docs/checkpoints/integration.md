@@ -160,3 +160,6 @@ Grok 테스트로 한 줄 첫 문항 누락 발견·수정. Chrome 합성 신규
 문항 제한 분리 시작. Cursor 단위 테스트와 화면·추출 구현 병렬.
 제한 추출·화면 통합. 브라우저 검증 전.
 feat/prompt-limits Chrome 합성 제한 분리·375px·중복 방지 확인. 249개/lint/typecheck 통과. 실제 저장 없음.
+문항 수정하기 및 저장 시 일괄 확인 시작. 브라우저 검증 스크립트 분리.
+수정하기 UI 연결, 저장 시 확인 처리. 검증 전.
+feat/question-edit 합성 Chrome 21개·249개/lint/typecheck 통과. 사용자 데이터 저장 없음.

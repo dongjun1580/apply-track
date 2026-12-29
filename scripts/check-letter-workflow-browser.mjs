@@ -304,7 +304,9 @@ async function readUi(cdp) {
       body: document.body.innerText || "",
       status: [...document.querySelectorAll("[role='status']")].map((el) => el.textContent || "").join("\\n"),
       alert: [...document.querySelectorAll("[role='alert']")].map((el) => el.textContent || "").join("\\n"),
-      confirmed: Boolean(document.getElementById(${JSON.stringify(`confirmed-${QUESTION_ID}`)})?.checked),
+      confirmed: document.querySelector("fieldset.question-card")?.getAttribute("data-confirmed") ?? null,
+      hasQuestionCheckbox: Boolean(document.getElementById(${JSON.stringify(`confirmed-${QUESTION_ID}`)})),
+      promptSummary: document.getElementById(${JSON.stringify(`prompt-summary-${QUESTION_ID}`)})?.textContent ?? null,
       prompt: document.getElementById(${JSON.stringify(`prompt-${QUESTION_ID}`)})?.value ?? null,
       answer: document.getElementById(${JSON.stringify(`answer-${QUESTION_ID}`)})?.value ?? null,
       reviewed: Boolean(document.getElementById("letter-reviewed")?.checked),
@@ -381,8 +383,11 @@ async function exercise(cdp, pageUrl) {
   if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
 
   await waitIdle(cdp, (ui) => ui.body.includes("준비 중") && ui.body.includes("준비 저장 번호 0")
-    && ui.prompt === PROMPT && ui.confirmed === false && ui.body.includes("합성사용자"), 20000, "preparation loaded");
+    && ui.promptSummary === PROMPT && ui.prompt === null && ui.confirmed === "false"
+    && ui.hasQuestionCheckbox === false && ui.body.includes("합성사용자"), 20000, "preparation loaded");
   pass("preparation-unconfirmed-question");
+  if ((await readUi(cdp)).hasQuestionCheckbox === false) pass("preparation-question-no-checkbox");
+  else fail("preparation-question-no-checkbox", "preparation question checkbox still present");
 
   await clickLink(cdp, "자기소개서 초안");
   const blocked = await waitIdle(cdp, (ui) => ui.href.includes("/letters") && ui.createDisabled === true
@@ -390,15 +395,22 @@ async function exercise(cdp, pageUrl) {
   if (blocked.createDisabled === true) pass("create-disabled-before-confirm");
   else fail("create-disabled-before-confirm", JSON.stringify(blocked));
   await clickLink(cdp, "지원 준비");
-  await waitIdle(cdp, (ui) => ui.href.includes("/preparation") && ui.prompt === PROMPT && ui.confirmed === false, 15000, "back to preparation");
+  await waitIdle(cdp, (ui) => ui.href.includes("/preparation") && ui.promptSummary === PROMPT
+    && ui.prompt === null && ui.confirmed === "false" && ui.hasQuestionCheckbox === false, 15000, "back to preparation");
 
-  await ensureChecked(cdp, `confirmed-${QUESTION_ID}`);
+  await clickButton(cdp, "수정하기");
+  const editing = await waitIdle(cdp, (ui) => ui.prompt === PROMPT && ui.promptSummary === null
+    && ui.confirmed === "false" && ui.hasQuestionCheckbox === false, 5000, "question edit opens");
+  if (editing.prompt === PROMPT && editing.hasQuestionCheckbox === false) pass("preparation-question-edit-opens");
+  else fail("preparation-question-edit-opens", JSON.stringify(editing));
   await clickButton(cdp, "문항 저장");
   const savedPrep = await waitIdle(cdp, (ui) => ui.status.includes("문항을 저장했습니다") && ui.body.includes("준비 저장 번호 1")
-    && ui.confirmed === true, 15000, "question save success");
+    && ui.confirmed === "true" && ui.promptSummary === PROMPT && ui.prompt === null
+    && ui.hasQuestionCheckbox === false, 15000, "question save success");
   const putQuestions = lastMutation(`/api/applications/${APP_ID}/preparation/questions`);
   if (putQuestions?.body?.revision === 0 && putQuestions.body.questions?.[0]?.confirmed === true
-    && mock.prepRevision === 1 && savedPrep.confirmed) pass("question-confirm-put-revision1");
+    && mock.prepRevision === 1 && savedPrep.confirmed === "true" && savedPrep.promptSummary === PROMPT
+    && savedPrep.prompt === null) pass("question-confirm-put-revision1");
   else fail("question-confirm-put-revision1", JSON.stringify(putQuestions));
 
   await clickLink(cdp, "자기소개서 초안");
