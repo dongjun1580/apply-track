@@ -476,6 +476,22 @@ function isJobExtractionUrl(url) {
 
 async function exercise(cdp, pageUrl) {
   const extractionRequests = [];
+  let extractionFailures = 0;
+  const stopMocks = cdp.on(message => {
+    if (message.method !== "Fetch.requestPaused") return;
+    const params = message.params;
+    const pathname = new URL(params.request.url).pathname;
+    const response = pathname === "/api/auth/status" ? [200, { googleConfigured: false }]
+      : pathname === "/api/auth/session" ? [401, { authenticated: false }]
+      : pathname === "/api/auth/csrf" ? [200, { token: "synthetic-csrf", headerName: "X-CSRF-TOKEN" }]
+      : [503, { code: "PROVIDER_NOT_CONFIGURED", detail: "지금은 주소로 정보를 가져올 수 없습니다." }];
+    if (pathname === "/api/job-extractions") extractionFailures += 1;
+    void cdp.send("Fetch.fulfillRequest", {
+      requestId: params.requestId, responseCode: response[0],
+      responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+      body: Buffer.from(JSON.stringify(response[1])).toString("base64"),
+    }).catch(error => fail("synthetic-api-response", error.message));
+  });
   const stop = cdp.on((message) => {
     if (message.method === "Network.requestWillBeSent") {
       const url = message.params?.request?.url;
@@ -487,6 +503,10 @@ async function exercise(cdp, pageUrl) {
     await cdp.send("Network.enable");
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    await cdp.send("Fetch.enable", { patterns: [
+      { urlPattern: "*/api/auth/*", requestStage: "Request" },
+      { urlPattern: "*/api/job-extractions", requestStage: "Request" },
+    ] });
     const navigated = await cdp.send("Page.navigate", { url: pageUrl });
     if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
     await waitForSelector(cdp, "#pasted-posting-body", 20000);
@@ -506,6 +526,17 @@ async function exercise(cdp, pageUrl) {
     const initial = await readForm(cdp);
     if (initial.saveDisabled === true) pass("signedout-save-disabled");
     else fail("signedout-save-disabled", "save button was not disabled");
+
+    const entry = await evaluate(cdp, `(() => {
+      const options = document.getElementById("posting-url-options");
+      const paste = document.getElementById("pasted-posting-body");
+      const source = document.getElementById("sourceUrl");
+      return { closed: options?.open === false, optional: source?.required === false,
+        pasteFirst: Boolean(paste && options && (paste.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        url: source?.value };
+    })()`);
+    if (entry.closed && entry.optional && entry.pasteFirst && entry.url === "") pass("paste-primary-url-optional-auto-collapsed");
+    else fail("paste-primary-url-optional-auto-collapsed", JSON.stringify(entry));
 
     await insertRawText(cdp, FIXTURE.body);
     await clickId(cdp, "pasted-posting-preview");
@@ -600,8 +631,28 @@ async function exercise(cdp, pageUrl) {
 
     if (extractionRequests.length === 0) pass("no-job-extraction-requests");
     else fail("no-job-extraction-requests", extractionRequests.join(", "));
+
+    await evaluate(cdp, `document.getElementById("sourceUrl").focus()`);
+    const referenceUrl = "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=12345678";
+    await cdp.send("Input.insertText", { text: referenceUrl });
+    await evaluate(cdp, `document.querySelector("#posting-url-options summary").click()`);
+    await evaluate(cdp, `document.querySelector("#posting-url-extraction button[type='submit']").click()`);
+    await waitFor(async () => (await readForm(cdp)).statusText.includes("지금은 주소로 정보를 가져올 수 없습니다."), 10000, "optional extraction unavailable");
+    const afterUnavailable = await readForm(cdp);
+    const keptKeys = ["companyName", "postingTitle", "jobDescription", "qualifications", "deadlineKind", "deadlineDate", "raw"];
+    if (extractionFailures === 1 && keptKeys.every(key => afterUnavailable[key] === afterAll[key])) {
+      pass("optional-url-failure-preserves-input");
+    } else fail("optional-url-failure-preserves-input", "edited posting changed after unavailable response");
+    await clickId(cdp, "continue-with-paste");
+    await waitFor(() => evaluate(cdp, `document.activeElement?.id === "pasted-posting-body"`), 5000, "continue paste focus");
+    const afterContinue = await readForm(cdp);
+    const keptUrl = await evaluate(cdp, `document.getElementById("sourceUrl").value`);
+    if (keptKeys.every(key => afterContinue[key] === afterAll[key]) && keptUrl === referenceUrl && afterContinue.saveDisabled) {
+      pass("continue-paste-preserves-body-fields-and-reference");
+    } else fail("continue-paste-preserves-body-fields-and-reference", "fallback lost data or enabled unauthenticated save");
   } finally {
     stop();
+    stopMocks();
   }
 }
 
@@ -616,6 +667,7 @@ async function main() {
   }
 
   const pageUrl = assertLocalhostUrl(options.url);
+  console.log("SCOPE synthetic signed-out auth and unavailable extraction; no real Google/Saramin calls or application writes.");
   const browserPath = resolveBrowser(options.browser);
   const profileDir = createOwnedProfile(PROFILE_PREFIX);
 
