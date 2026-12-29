@@ -15,8 +15,8 @@ export default async function PreparationSourcesPage({ params }: { params: Promi
       <Link href={`/applications/${id}`}>지원 상세</Link>
       <Link href={`/applications/${id}/preparation`}>지원 준비</Link>
     </p>
-    <h1>기본 문서 선택</h1>
-    <p className="intro">이 지원 준비에 사용할 이력서와 자기소개서의 특정 버전을 고릅니다. 최신 버전을 자동으로 고르지 않으며, 선택을 저장해도 지원 상태는 바뀌지 않습니다.</p>
+    <h1>지원 서류 선택</h1>
+    <p className="intro">이 지원에 쓸 이력서와 자기소개서 파일을 고른 뒤 저장합니다. 새 파일을 추가해도 이전에 고른 파일은 그대로 유지됩니다.</p>
     <SourcesScreen applicationId={id} loginUrl={loginUrl} />
   </main>;
 }

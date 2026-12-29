@@ -40,15 +40,39 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
   return typeof problem?.detail === "string" ? problem.detail : fallback;
 }
 
+function loadedSelectionFile(
+  selectedId: string,
+  library: DocumentView[],
+  versions: VersionView[],
+): { title: string; version: VersionView } | null {
+  for (const document of library) {
+    if (document.latestVersion.id === selectedId) {
+      return { title: document.title, version: document.latestVersion };
+    }
+  }
+  const version = versions.find(item => item.id === selectedId);
+  if (!version) return null;
+  const document = library.find(item => item.id === version.documentId);
+  return { title: document?.title ?? "", version };
+}
+
+function FileLinks({ fileId, versionId }: { fileId: string; versionId: string }) {
+  const href = sourceDownloadPath(fileId) ?? fileDownloadPath(fileId);
+  return <p className="source-inline-links">
+    {href ? <a href={href}>다운로드</a> : <span>다운로드할 수 없습니다.</span>}
+    <ExtractionEntryLink versionId={versionId} />
+  </p>;
+}
+
 function SelectedFacts({ source }: { source: SourceView }) {
-  const href = sourceDownloadPath(source.file.id) ?? fileDownloadPath(source.file.id);
   return <>
-    <p>{source.documentTitle} · 버전 {source.versionNo}</p>
-    <p>{source.file.originalName} · {formatFileSize(source.file.size)}</p>
-    {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
-    <p><ExtractionEntryLink versionId={source.documentVersionId} /></p>
-    {source.inLibrary ? <p className="note">목록에 있는 문서의 선택한 버전입니다.</p>
-      : <p className="note">목록에서 숨긴 문서입니다. 선택을 바꾸기 전까지 이 버전이 유지됩니다.</p>}
+    <p className="source-filename">{source.file.originalName} · {formatFileSize(source.file.size)}</p>
+    <p className="source-file-meta">
+      {source.documentTitle} · <span className="source-update-no">등록본 {source.versionNo}</span>
+    </p>
+    <FileLinks fileId={source.file.id} versionId={source.documentVersionId} />
+    {source.inLibrary ? null
+      : <p className="note">목록에서 숨긴 문서입니다. 선택을 바꾸기 전까지 이 파일이 유지됩니다.</p>}
   </>;
 }
 
@@ -232,25 +256,25 @@ export default function SourcesScreen({
     }
     const abort = new AbortController();
     const currentDocument = openDocumentId;
-    setVersions([]); setVersionFailed(false); setVersionMessage("버전 이력을 불러오는 중입니다.");
+    setVersions([]); setVersionFailed(false); setVersionMessage("이전 파일을 불러오는 중입니다.");
     async function load() {
       try {
         const response = await fetch(`/api/documents/${currentDocument}/versions?page=${versionPage}&size=${VERSION_PAGE_SIZE}`, {
           signal: abort.signal, cache: "no-store",
         });
-        if (!response.ok) throw new Error(response.status === 404 ? "서류 이력을 찾지 못했습니다." : "버전 이력을 불러오지 못했습니다.");
+        if (!response.ok) throw new Error(response.status === 404 ? "서류 이력을 찾지 못했습니다." : "이전 파일을 불러오지 못했습니다.");
         const data: unknown = await response.json();
         if (abort.signal.aborted) return;
         if (!isVersionPage(data) || data.page !== versionPage || data.size > 100
           || data.items.some(item => item.documentId !== currentDocument)) {
-          throw new Error("버전 이력 응답을 확인하지 못했습니다.");
+          throw new Error("이전 파일 응답을 확인하지 못했습니다.");
         }
         setVersions(data.items); setVersionPages(data.totalPages);
-        setVersionMessage(data.items.length ? "" : "표시할 버전이 없습니다.");
+        setVersionMessage(data.items.length ? "" : "표시할 이전 파일이 없습니다.");
       } catch (error) {
         if (!abort.signal.aborted) {
           setVersionFailed(true);
-          setVersionMessage(koreanError(error, "버전 이력을 불러오지 못했습니다."));
+          setVersionMessage(koreanError(error, "이전 파일을 불러오지 못했습니다."));
         }
       }
     }
@@ -353,7 +377,7 @@ export default function SourcesScreen({
     }
   }
 
-  return <>
+  return <div className="source-picker">
     <section aria-label="로그인 상태">
       <p role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
         : !login ? "로그인 상태를 확인하는 중입니다."
@@ -377,20 +401,19 @@ export default function SourcesScreen({
     {view && <>
       <p>{view.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"} · 준비 저장 번호 {view.revision}</p>
       {readonly && <p className="note">지원 완료된 지원의 기본 문서 선택은 읽기만 할 수 있습니다.</p>}
-      <p className="note">새 파일을 올리려면 <Link href="/documents">기본 서류</Link>에서 등록한 뒤 이 화면에서 특정 버전을 고르세요. 최신 버전은 자동으로 선택되지 않습니다.</p>
 
       {hiddenSelectedSources(view.sources).map(source => <section key={source.documentVersionId} className="status-card"
         aria-labelledby={`hidden-${source.kind}`}>
         <h2 id={`hidden-${source.kind}`}>숨긴 {kindLabel(source.kind)} 선택</h2>
         <SelectedFacts source={source} />
-        <p className="note">숨긴 문서는 목록에서 찾을 수 없습니다. 다른 버전을 고르거나 해제하기 전까지 현재 선택을 유지합니다.</p>
+        <p className="note">숨긴 문서는 목록에서 찾을 수 없습니다. 다른 파일을 고르거나 해제하기 전까지 현재 선택을 유지합니다.</p>
         {!readonly && <p className="actions">
           <button type="button" disabled={busy || reloading} onClick={() => changeDraft({
             ...draft, [source.kind]: source.documentVersionId,
           })}>현재 선택 유지</button>
-          <button type="button" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, source.kind))}>선택 해제</button>
+          <button type="button" className="source-clear" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, source.kind))}>선택 해제</button>
         </p>}
-        {hiddenSelectionMustStay(view.sources, draft, source.kind) && <p>현재 숨긴 버전을 유지합니다.</p>}
+        {hiddenSelectionMustStay(view.sources, draft, source.kind) && <p>현재 숨긴 파일을 유지합니다.</p>}
       </section>)}
 
       <form onSubmit={saveSources}>
@@ -398,59 +421,100 @@ export default function SourcesScreen({
           const selected = sourceForKind(view.sources, kind);
           const selectedId = draft[kind];
           const documents = library.filter(item => item.kind === kind);
+          const savedMatch = selectedId === (selected?.documentVersionId ?? null);
+          const unsavedFile = selectedId && !savedMatch ? loadedSelectionFile(selectedId, library, versions) : null;
           return <section key={kind} className="status-card" aria-labelledby={`kind-${kind}`}>
-            <h2 id={`kind-${kind}`}>{kindLabel(kind)}</h2>
-            {selectedId === null ? <p>선택한 {kindLabel(kind)} 버전이 없습니다.</p>
+            <div className="source-kind-head">
+              <h2 id={`kind-${kind}`}>{kindLabel(kind)}</h2>
+              <p className="source-save-state">{savedMatch ? "저장됨" : "저장 전"}</p>
+            </div>
+            {selectedId === null ? <p>선택한 {kindLabel(kind)}가 없습니다.</p>
               : selected && selected.documentVersionId === selectedId ? <SelectedFacts source={selected} />
-              : <p>저장하지 않은 {kindLabel(kind)} 버전을 선택했습니다.</p>}
+              : unsavedFile ? <>
+                <p className="source-filename">{unsavedFile.version.file.originalName} · {formatFileSize(unsavedFile.version.file.size)}</p>
+                <p className="source-file-meta">
+                  {unsavedFile.title ? `${unsavedFile.title} · ` : ""}<span className="source-update-no">등록본 {unsavedFile.version.versionNo}</span>
+                </p>
+                <FileLinks fileId={unsavedFile.version.file.id} versionId={unsavedFile.version.id} />
+              </>
+              : <p>저장하지 않은 {kindLabel(kind)} 파일을 선택했습니다. 목록에서 해당 파일을 확인하면 이름과 크기를 표시합니다.</p>}
             {!readonly && selectedId && <p>
-              <button type="button" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, kind))}>
-                {kindLabel(kind)} 선택 해제
+              <button type="button" className="source-clear" disabled={busy || reloading} onClick={() => changeDraft(clearSourceKind(draft, kind))}>
+                선택 해제
               </button>
             </p>}
-            {documents.length === 0 && <p>이 페이지에 고를 수 있는 {kindLabel(kind)}가 없습니다.</p>}
-            {documents.map(document => <article key={document.id}>
-              <h3>{document.title}</h3>
-              <p className="note">목록의 최신 버전 번호는 {document.latestVersion.versionNo}입니다. 사용할 버전은 이력에서 직접 고르세요.</p>
-              <p className="actions">
-                <button type="button" disabled={busy || reloading} onClick={() => {
-                  setOpenDocumentId(current => current === document.id ? null : document.id);
-                  setVersionPage(0);
-                }}>{openDocumentId === document.id ? "버전 이력 닫기" : "버전 이력에서 선택"}</button>
-              </p>
-              {openDocumentId === document.id && <section aria-label={`${document.title} 버전 이력`}>
-                <p role={versionFailed ? "alert" : "status"}>{versionMessage}</p>
-                {versionFailed && <button type="button" onClick={() => setVersionReload(value => value + 1)}>이력 다시 불러오기</button>}
-                {versions.map(version => {
-                  const href = fileDownloadPath(version.file.id);
-                  const chosen = selectedId === version.id;
-                  return <div key={version.id}>
-                    <p>버전 {version.versionNo} · {version.file.originalName} · {formatFileSize(version.file.size)}
-                      {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
-                      {" · "}<ExtractionEntryLink versionId={version.id} />
-                      {chosen ? " · 선택됨" : ""}</p>
-                    {!readonly && <p>
-                      <button type="button" disabled={busy || reloading} onClick={() => {
-                        const next = selectVisibleVersion(draft, kind, document, version);
-                        if (!next) {
-                          setFailed(true);
-                          setMessage("같은 분류의 목록 문서 버전만 고를 수 있습니다. 선택한 내용은 유지됩니다.");
-                          return;
-                        }
-                        changeDraft(next);
-                      }}>{chosen ? "이 버전 유지" : "이 버전 선택"}</button>
-                    </p>}
-                  </div>;
-                })}
-                <nav aria-label={`${document.title} 버전 페이지`}>
-                  <button type="button" disabled={versionPage === 0} onClick={() => setVersionPage(versionPage - 1)}>이전 버전</button>
-                  <span> {versionPage + 1} 페이지 </span>
-                  <button type="button" disabled={versionPage + 1 >= versionPages} onClick={() => setVersionPage(versionPage + 1)}>다음 버전</button>
-                </nav>
-              </section>}
-            </article>)}
+            {documents.length === 0 && library.length > 0 && <p>이 목록에 {kindLabel(kind)} 파일이 없습니다. <Link href="/documents">{kindLabel(kind)} 등록하기</Link></p>}
+            {documents.map(document => {
+              const latest = document.latestVersion;
+              const latestChosen = selectedId === latest.id;
+              const latestHref = fileDownloadPath(latest.file.id);
+              return <article key={document.id} className="source-file-row">
+                <div className="source-file-copy">
+                  <h3>{document.title}</h3>
+                  <p className="source-file-meta">
+                    {latest.file.originalName} · {formatFileSize(latest.file.size)}
+                    {" · "}<span className="source-update-no">등록본 {latest.versionNo}</span>
+                    {latestHref ? <> · <a href={latestHref}>다운로드</a></> : " · 다운로드할 수 없습니다."}
+                    {" · "}<ExtractionEntryLink versionId={latest.id} />
+                  </p>
+                </div>
+                <p className="source-file-actions">
+                  {!readonly && <button type="button" aria-pressed={latestChosen}
+                    disabled={busy || reloading || latestChosen} onClick={() => {
+                      const next = selectVisibleVersion(draft, kind, document, document.latestVersion);
+                      if (!next) {
+                        setFailed(true);
+                        setMessage("같은 분류의 목록 문서 버전만 고를 수 있습니다. 선택한 내용은 유지됩니다.");
+                        return;
+                      }
+                      changeDraft(next);
+                    }}>{latestChosen ? "선택됨" : "이 파일 선택"}</button>}
+                  {readonly && latestChosen && <span>선택됨</span>}
+                  <button type="button" disabled={busy || reloading} onClick={() => {
+                    setOpenDocumentId(current => current === document.id ? null : document.id);
+                    setVersionPage(0);
+                  }}>{openDocumentId === document.id ? "이전 파일 닫기" : "이전 파일 보기"}</button>
+                </p>
+                {openDocumentId === document.id && <section className="source-history" aria-label={`${document.title} 이전 파일`}>
+                  <p role={versionFailed ? "alert" : "status"}>{versionMessage}</p>
+                  {versionFailed && <button type="button" onClick={() => setVersionReload(value => value + 1)}>이전 파일 다시 불러오기</button>}
+                  {versions.map(version => {
+                    const href = fileDownloadPath(version.file.id);
+                    const chosen = selectedId === version.id;
+                    return <div key={version.id} className="source-history-item">
+                      <p className="source-filename">{version.file.originalName} · {formatFileSize(version.file.size)}</p>
+                      <p className="source-file-meta">
+                        <span className="source-update-no">등록본 {version.versionNo}</span>
+                        {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
+                        {" · "}<ExtractionEntryLink versionId={version.id} />
+                        {chosen ? " · 선택됨" : ""}
+                      </p>
+                      {!readonly && <p>
+                        <button type="button" disabled={busy || reloading || chosen} onClick={() => {
+                          const next = selectVisibleVersion(draft, kind, document, version);
+                          if (!next) {
+                            setFailed(true);
+                            setMessage("같은 분류의 목록 문서 버전만 고를 수 있습니다. 선택한 내용은 유지됩니다.");
+                            return;
+                          }
+                          changeDraft(next);
+                        }}>{chosen ? "선택됨" : "이 파일 선택"}</button>
+                      </p>}
+                    </div>;
+                  })}
+                  <nav aria-label={`${document.title} 버전 페이지`}>
+                    <button type="button" disabled={versionPage === 0} onClick={() => setVersionPage(versionPage - 1)}>이전 버전</button>
+                    <span> {versionPage + 1} 페이지 </span>
+                    <button type="button" disabled={versionPage + 1 >= versionPages} onClick={() => setVersionPage(versionPage + 1)}>다음 버전</button>
+                  </nav>
+                </section>}
+              </article>;
+            })}
           </section>;
         })}
+        {library.length === 0 && !libraryFailed && libraryMessage === "목록에 있는 기본 서류가 없습니다." && <p>
+          등록된 기본 서류가 없습니다. <Link href="/documents">기본 서류 등록</Link>
+        </p>}
         <p role={libraryFailed ? "alert" : "status"}>{libraryMessage}</p>
         {libraryFailed && <button type="button" onClick={() => setLibraryReload(value => value + 1)}>기본 서류 목록 다시 불러오기</button>}
         <nav aria-label="기본 서류 페이지">
@@ -459,11 +523,11 @@ export default function SourcesScreen({
           <button type="button" disabled={libraryPage + 1 >= libraryPages} onClick={() => setLibraryPage(libraryPage + 1)}>다음</button>
         </nav>
         {!readonly && <p>
-          <button type="submit" disabled={busy || reloading || !signedIn}>{busy ? "저장 중" : "기본 문서 선택 저장"}</button>
+          <button type="submit" disabled={busy || reloading || !signedIn}>{busy ? "저장 중" : "선택 저장"}</button>
         </p>}
-        <p className="note">이력서와 자기소개서는 각각 없거나 하나만 고를 수 있습니다. 저장 실패 시 선택한 내용은 유지됩니다.</p>
+        <p className="note">선택을 바꾼 뒤 저장해 주세요. 새 파일이 등록돼도 저장한 선택은 자동으로 바뀌지 않습니다.</p>
       </form>
       <p role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
     </>}
-  </>;
+  </div>;
 }

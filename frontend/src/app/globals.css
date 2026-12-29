@@ -30,3 +30,24 @@ label { display: inline-block; margin-bottom: 4px; }
 @media (max-width: 600px) {
   .shell { padding: 32px 16px; }
 }
+.source-picker .status-card { margin-top: 24px; padding: 16px; }
+.source-picker .source-kind-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between; }
+.source-picker .source-kind-head h2 { margin-bottom: 0; }
+.source-picker .source-save-state { margin: 0; font-size: 14px; }
+.source-picker .source-filename { margin: 8px 0 4px; font-weight: 700; overflow-wrap: anywhere; }
+.source-picker .source-file-meta { margin: 0 0 8px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.source-picker .source-update-no { font-size: 12px; }
+.source-picker .source-inline-links,
+.source-picker .source-file-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.source-picker .source-file-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; justify-content: space-between; padding: 12px 0; border-top: 1px solid #d4dfd9; }
+.source-picker .source-file-copy { flex: 1 1 220px; min-width: 0; }
+.source-picker .source-file-row h3 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; }
+.source-picker .source-history { flex: 1 1 100%; margin-top: 4px; }
+.source-picker .source-history-item { padding: 8px 0; }
+.source-picker .source-clear { background: transparent; border: 0; padding: 0 4px; color: inherit; text-decoration: underline; }
+.source-picker button,
+.source-picker a { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .source-picker .source-file-row { align-items: stretch; }
+  .source-picker .source-file-actions { width: 100%; }
+}
