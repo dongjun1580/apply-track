@@ -19,6 +19,7 @@ import {
   CAPTURE_ACCEPT, nextCaptureUploadAttempt, uploadBrowserCapture, validateSelectedCapture,
   type PreparationUploadAttempt,
 } from "@/lib/preparation-upload";
+import { ocrPrompts } from "@/lib/question-split";
 import QuestionSplit from "./question-split";
 import { splitDrafts } from "@/lib/split-drafts";
 import { addOcrPromptToDrafts } from "@/lib/capture-extraction-draft";
@@ -345,11 +346,21 @@ export default function PreparationScreen({
     setFailed(false);
     setMessage("문항을 나눴습니다. 각 문항을 확인한 뒤 문항 저장을 눌러 주세요.");
     document.getElementById("question-heading")?.scrollIntoView();
+    return true;
   }
 
   function addQuestionFromOcr(raw: string): { ok: true } | { ok: false; message: string } {
     if (readonly) {
       return { ok: false, message: "지원 완료된 지원의 문항은 읽기만 할 수 있습니다." };
+    }
+    if (busy) return { ok: false, message: "저장이 끝난 뒤 다시 시도해 주세요." };
+    const parts = ocrPrompts(raw);
+    if (parts.length > 1) {
+      if (drafts.some(draft => draft.prompt.trim() === raw.trim() || parts.includes(draft.prompt.trim()))) {
+        return { ok: false, message: "이미 추가한 문항이 있습니다. 아래 문항 확인에서 기존 문항을 나누거나 빠진 부분만 선택해 주세요." };
+      }
+      if (!applySplit(parts)) return { ok: false, message: "최대 30문항, 문항당 5,000자까지 추가할 수 있습니다." };
+      return { ok: true };
     }
     const added = addOcrPromptToDrafts(drafts, raw, () => crypto.randomUUID());
     if (!added.ok) {
@@ -470,7 +481,6 @@ export default function PreparationScreen({
               canEditQuestions={!readonly}
               questionCount={drafts.length}
               onAddQuestion={addQuestionFromOcr}
-              onSplit={busy ? undefined : applySplit}
             />
             {!readonly && <p>
               <button type="button" disabled={captureLocked} onClick={() => { void removeCapture(capture); }}>
