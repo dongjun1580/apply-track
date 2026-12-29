@@ -20,6 +20,7 @@ import {
   type PreparationUploadAttempt,
 } from "@/lib/preparation-upload";
 import { ocrPrompts } from "@/lib/question-split";
+import { extractPromptLimit, separateLimit } from "@/lib/prompt-limit";
 import QuestionSplit from "./question-split";
 import { splitDrafts } from "@/lib/split-drafts";
 import { addOcrPromptToDrafts } from "@/lib/capture-extraction-draft";
@@ -356,7 +357,7 @@ export default function PreparationScreen({
     if (busy) return { ok: false, message: "저장이 끝난 뒤 다시 시도해 주세요." };
     const parts = ocrPrompts(raw);
     if (parts.length > 1) {
-      if (drafts.some(draft => draft.prompt.trim() === raw.trim() || parts.includes(draft.prompt.trim()))) {
+      if (drafts.some(draft => draft.prompt.trim() === raw.trim() || parts.some(part => (extractPromptLimit(part)?.prompt ?? part) === draft.prompt.trim() || part === draft.prompt.trim()))) {
         return { ok: false, message: "이미 추가한 문항이 있습니다. 아래 문항 확인에서 기존 문항을 나누거나 빠진 부분만 선택해 주세요." };
       }
       if (!applySplit(parts)) return { ok: false, message: "최대 30문항, 문항당 5,000자까지 추가할 수 있습니다." };
@@ -511,7 +512,7 @@ export default function PreparationScreen({
 
       <section aria-labelledby="question-heading" className="status-card">
         <h2 id="question-heading">문항 확인 · {drafts.length}개</h2>
-        <p>문항 문구와 제한, 공백 계산 기준을 직접 입력합니다. 모르는 제한과 공백 기준은 미확인으로 둡니다. 글자 수·바이트 계산과 답변 작성은 이후 단계에서 다룹니다.</p>
+        <p>캡처에서 읽은 글자 수 제한을 문항 옆에서 확인하세요. 공백 계산 기준이 없으면 미확인으로 두세요.</p>
         {readonly ? <>
           {view.questions.length === 0 && <p>저장한 문항이 없습니다.</p>}
           {view.questions.map(question => <article key={question.id}>
@@ -523,19 +524,20 @@ export default function PreparationScreen({
           </article>)}
         </> : <form onSubmit={saveQuestions}>
           {drafts.length === 0 && <p>아직 문항이 없습니다. 문항을 추가하거나 빈 목록으로 중간 저장할 수 있습니다.</p>}
-          {drafts.map((draft, index) => <fieldset key={draft.id} className="status-card question-card">
+          {drafts.map((draft, index) => {
+            const separated = ocrPrompts(draft.prompt).length === 1 ? separateLimit(draft) : draft;
+            return <fieldset key={draft.id} className="status-card question-card">
             <legend>{index + 1}번 문항</legend>
+            <div className="question-fields">
             <p>
               <label htmlFor={`prompt-${draft.id}`}>문항 문구</label>
               <textarea id={`prompt-${draft.id}`} value={draft.prompt} maxLength={MAX_PROMPT_LENGTH} disabled={busy}
-                rows={4} style={{ width: "100%" }}
+                rows={3} style={{ width: "100%" }}
                 onChange={event => updateDraft(index, { prompt: event.target.value })} />
             </p>
-            <QuestionSplit text={draft.prompt} count={drafts.length - 1} existing
-              onApply={busy ? undefined : parts => applySplit(parts, index)} />
             <p>
-              <label htmlFor={`limit-${draft.id}`}>제한 값</label>
-              <input id={`limit-${draft.id}`} inputMode="numeric" value={draft.limitText} disabled={busy}
+              <label htmlFor={`limit-${draft.id}`}>답변 제한</label>
+              <input id={`limit-${draft.id}`} placeholder="미확인" inputMode="numeric" value={draft.limitText} disabled={busy}
                 onChange={event => {
                   const limitText = event.target.value;
                   updateDraft(index, {
@@ -563,6 +565,13 @@ export default function PreparationScreen({
                 <option value="EXCLUDED">공백 제외</option>
               </select>
             </p>
+            </div>
+            {separated !== draft && <button type="button" disabled={busy}
+              onClick={() => updateDraft(index, { ...separated, confirmed: false })}>
+              문구에서 {separated.limitText}{separated.limitUnit === "BYTES" ? "바이트" : "자"} 분리
+            </button>}
+            <QuestionSplit text={draft.prompt} count={drafts.length - 1} existing
+              onApply={busy ? undefined : parts => applySplit(parts, index)} />
             <p>
               <label htmlFor={`confirmed-${draft.id}`}>
                 <input id={`confirmed-${draft.id}`} type="checkbox" checked={draft.confirmed} disabled={busy}
@@ -584,7 +593,8 @@ export default function PreparationScreen({
                 saveAttempt.current = null;
               }}>문항 삭제</button>
             </p>
-          </fieldset>)}
+          </fieldset>;
+          })}
           <p className="actions">
             <button type="button" disabled={busy || !canAddQuestion(drafts)} onClick={() => {
               setDrafts(current => canAddQuestion(current) ? [...current, emptyQuestionDraft(crypto.randomUUID())] : current);
