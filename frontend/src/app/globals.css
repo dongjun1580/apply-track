@@ -111,3 +111,8 @@ label { display: inline-block; margin-bottom: 4px; }
   .question-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .question-fields p:last-child { grid-column: 1 / -1; }
 }
+
+.question-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.question-summary strong { flex: 1 1 16rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-summary span { font-size: 14px; color: #52615e; }
+.question-summary button { padding: 8px 16px; border: 1px solid #21604d; border-radius: 8px; color: #21604d; background: white; cursor: pointer; }
