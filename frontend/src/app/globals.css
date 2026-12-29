@@ -51,3 +51,42 @@ label { display: inline-block; margin-bottom: 4px; }
   .source-picker .source-file-row { align-items: stretch; }
   .source-picker .source-file-actions { width: 100%; }
 }
+.ocr-panel .ocr-chunk { margin: 20px 0; padding: 16px 0 4px; border-top: 1px solid #d4dfd9; }
+.ocr-panel .ocr-chunk h5 { margin: 0 0 12px; font-size: 16px; line-height: 1.5; }
+.ocr-panel .ocr-original { margin: 0 0 12px; }
+.ocr-panel .ocr-original summary { cursor: pointer; line-height: 44px; }
+.ocr-panel .ocr-original pre,
+.ocr-panel .ocr-readonly-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  margin: 8px 0 0;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.75;
+}
+.ocr-panel .ocr-readonly-text { margin: 0; }
+.ocr-panel .ocr-chunk-field { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.ocr-panel .ocr-chunk-field label { display: block; margin-bottom: 0; }
+.ocr-panel .ocr-chunk-field textarea {
+  display: block;
+  width: 100%;
+  min-height: calc(10 * 1.75em + 24px);
+  padding: 12px 14px;
+  line-height: 1.75;
+  font-size: 16px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  border: 1px solid #d4dfd9;
+  border-radius: 8px;
+  background: #fff;
+}
+.ocr-panel .ocr-chunk-actions { margin: 0; }
+.ocr-panel .ocr-chunk-actions button { padding: 8px 14px; border-radius: 8px; border: 1px solid #21604d; background: white; color: #21604d; cursor: pointer; }
+.ocr-panel .ocr-chunk-actions button:first-child { background: #21604d; color: white; }
+@media (max-width: 600px) {
+  .ocr-panel .ocr-chunk { margin: 16px 0; padding-top: 12px; }
+  .ocr-panel .ocr-chunk-field textarea { padding: 10px 12px; }
+  .ocr-panel .ocr-chunk-actions { flex-direction: column; align-items: stretch; }
+}

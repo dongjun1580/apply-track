@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- fix/ocr-editor-integration (#32 후속). 사용자 문항 저장 확인. 캡처 읽기 편집칸 10줄, 원문 접기, 선택/전체 추가 버튼 구분. 저장 동작 동일. 프론트 234개·lint·typecheck 통과, 실제 화면 재확인과 직접 작성 초안 중간 저장이 다음 단계.
+
 - 현재 브랜치 `feat/source-picker-ux-integration`, [초안 PR #32](https://github.com/dongjun1580/apply-track/pull/32), base=`fix/extraction-readability-integration` (#31). UI/검증 커밋 `3a2bc2d` push 완료. 아래 #31 현재 브랜치 설명은 이전 상태다.
 
 - 지원 서류 선택 UX 개선: 사용자가 반복되는 버전 설명/넓은 간격을 불편하다고 보고해 파일명 중심 요약·저장 전/저장됨, 최신 파일 '이 파일 선택' 원클릭·이전 파일 보조 메뉴, 없는 분류 등록 링크, 좁은 화면 줄바꿈을 적용했다. 등록본 번호는 보조로 남기고 기존 exact-version 선택/저장/hidden/read-only 계약을 유지한다. 자동 최신 선택/자동 저장/API·DB 변경 없음. Cursor Grok 4.7 분리 worktree 초안을 검토·보완했다.
