@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { splitDrafts } from "../src/lib/split-drafts.ts";
 import { emptyQuestionDraft } from "../src/lib/preparation-request.ts";
@@ -12,7 +12,11 @@ test("combined stored question splits in place and resets confirmation without c
   const next = splitDrafts([other,source,other],1,parts,()=>String(++n));
   assert.deepEqual(next.map(q=>q.id), ["other","original","1","2","other"]);
   assert.equal(next[1].limitText,"500");
-  assert.equal(next[2].limitText,"");
+  assert.equal(next[2].limitText,"700");
+  assert.equal(next[2].prompt,"＊ 직무 관련 경험");
+  assert.equal(next[2].limitUnit,"CHARACTERS");
+  assert.equal(next[3].limitValue,500);
+  assert.equal(next[1].limitUnit,"UNKNOWN");
   assert.ok(next.every(q=>!q.confirmed));
   assert.ok(source.confirmed);
   assert.equal(next[4],other);

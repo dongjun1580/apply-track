@@ -1,4 +1,5 @@
-﻿import { emptyQuestionDraft, normalizePrompt, type QuestionDraft } from "./preparation-request.ts";
+import { separateLimit } from "./prompt-limit.ts";
+import { emptyQuestionDraft, normalizePrompt, type QuestionDraft } from "./preparation-request.ts";
 import { MAX_QUESTIONS } from "./preparation-response.ts";
 
 export function splitDrafts(drafts: QuestionDraft[], index: number, parts: string[], createId: () => string) {
@@ -8,7 +9,7 @@ export function splitDrafts(drafts: QuestionDraft[], index: number, parts: strin
     || parts.some(part => !normalizePrompt(part))) return null;
   const next = parts.map((prompt, i) => {
     const base = i === 0 && replaced ? replaced : emptyQuestionDraft(createId());
-    return { ...base, prompt: prompt.trim(), confirmed: false };
+    return separateLimit({ ...base, prompt: prompt.trim(), confirmed: false });
   });
   return [...drafts.slice(0, index), ...next, ...drafts.slice(index + 1)];
 }

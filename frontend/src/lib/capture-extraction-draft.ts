@@ -1,3 +1,4 @@
+import { separateLimit } from "./prompt-limit.ts";
 import { isUuid } from "./application-response.ts";
 import {
   captureExtractionCreatePayload, type CaptureExtractionCreateRequest,
@@ -109,6 +110,6 @@ export function addOcrPromptToDrafts(
   const questionId = createId();
   const next = emptyQuestionDraft(questionId);
   next.prompt = prompt;
-  return { ok: true, drafts: [...drafts, next], questionId };
+  return { ok: true, drafts: [...drafts, separateLimit(next)], questionId };
 }
 

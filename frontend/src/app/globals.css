@@ -98,3 +98,16 @@ label { display: inline-block; margin-bottom: 4px; }
 .question-split ol { padding-left: 24px; }
 .question-split li { padding: 5px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .question-split button { padding: 8px 16px; border: none; border-radius: 8px; color: white; background: #21604d; cursor: pointer; }
+
+.question-fields { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 6rem 7rem; gap: 12px; }
+.question-fields p { min-width: 0; margin: 8px 0; }
+.question-fields label { display: block; margin-bottom: 8px; font-weight: 600; }
+.question-fields input, .question-fields select { width: 100%; padding: 6px; }
+@media (max-width: 800px) {
+  .question-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .question-fields p:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .question-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .question-fields p:last-child { grid-column: 1 / -1; }
+}
