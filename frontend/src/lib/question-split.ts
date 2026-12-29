@@ -1,7 +1,7 @@
 const DIGIT = "[0-9０-９]";
 const MARKER_LINE = new RegExp(
   "^\\s*(?:"
-  + "[*＊•●▪★※-](?![*＊])"
+  + "[*＊•●▪★※∗✱-](?![*＊])"
   + `|(?:[QqＱｑ]\\s*)?${DIGIT}{1,2}\\s*[.．。)）](?!${DIGIT})`
   + `|[(\\（]\\s*${DIGIT}{1,2}\\s*[)）]`
   + ")",
@@ -79,4 +79,18 @@ function splitByLimitEndings(lines: string[]): string[] {
 
 function endsWithLimit(line: string): boolean {
   return LIMIT_END.test(line.trimEnd());
+}
+
+export function ocrPrompts(raw: string): string[] {
+  // Some OCR engines flatten the list into one line after a character limit.
+  const text = raw.trim().replace(/([)）])[^\S\n]+(?=[*＊•●▪★※∗✱])/gu, "$1\n");
+  const normalized = text.replace(/^([^\n*＊•●▪★※∗✱]+?) +(?=[*＊•●▪★※∗✱])/, "$1\n");
+  const parts = splitQuestions(normalized);
+  if (parts.length < 2) return [raw];
+  const lines = parts[0].split("\n");
+  const first = lines.findIndex(line => MARKER_LINE.test(line));
+  if (first > 0 && !lines.slice(0, first).some(endsWithLimit) && parts.every(part => LIMIT_END.test(part))) {
+    parts[0] = lines.slice(first).join("\n");
+  }
+  return parts;
 }

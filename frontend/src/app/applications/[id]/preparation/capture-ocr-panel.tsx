@@ -1,5 +1,6 @@
 "use client";
 
+import { ocrPrompts } from "@/lib/question-split";
 import QuestionSplit from "./question-split";
 import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
@@ -59,7 +60,6 @@ export default function CaptureOcrPanel({
   signedIn,
   canEditQuestions,
   questionCount,
-  onSplit,
   onAddQuestion,
 }: {
   historyOnly?: boolean;
@@ -70,7 +70,6 @@ export default function CaptureOcrPanel({
   signedIn: boolean;
   canEditQuestions: boolean;
   questionCount: number;
-  onSplit?: (parts: string[]) => void;
   onAddQuestion: (prompt: string) => { ok: true } | { ok: false; message: string };
 }) {
   const [items, setItems] = useState<CaptureExtractionView[]>([]);
@@ -425,7 +424,7 @@ export default function CaptureOcrPanel({
       return;
     }
     setFailed(false);
-    setMessage("읽은 글을 문항 초안에 넣었습니다. 저장하기 전에는 서버에 반영되지 않습니다.");
+    setMessage("읽은 글을 문항별로 추가했습니다. 저장하기 전에는 서버에 반영되지 않습니다.");
   }
 
   const sourceHidden = items.some(item => item.sourceHidden) || job?.sourceHidden === true;
@@ -507,14 +506,15 @@ export default function CaptureOcrPanel({
               />
             </div>}
             {canEditOcrDraft && <QuestionSplit text={chunkDrafts[key] ?? item.text}
-              count={questionCount} onApply={onSplit} />}
+              count={questionCount} onApply={() => applyChunk(item.position, false, null)} />}
             {canEditOcrDraft && <p className="actions ocr-chunk-actions">
               <button type="button" onClick={event => {
                 const field = event.currentTarget.form?.querySelector(`#ocr-chunk-${CSS.escape(key)}`) as HTMLTextAreaElement | null
                   ?? document.getElementById(`ocr-chunk-${key}`) as HTMLTextAreaElement | null;
                 applyChunk(item.position, true, field);
               }}>선택한 부분만 추가</button>
-              <button type="button" onClick={() => applyChunk(item.position, false, null)}>전체를 한 문항으로 추가</button>
+              {ocrPrompts(chunkDrafts[key] ?? item.text).length === 1 &&
+                <button type="button" onClick={() => applyChunk(item.position, false, null)}>문항 추가</button>}
             </p>}
           </article>;
         })}
