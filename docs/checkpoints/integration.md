@@ -1,5 +1,9 @@
 # Checkpoint: integration
 
+## 2026-12-30 가독성 사용자 확인·기본 문서 연결로 진행
+
+- 사용자 '제대로 보여' 응답으로 실제 화면 표시 개선을 확인했다. 코드 변경/테스트 재실행 없음. 다음은 테스트 공고의 기본 문서 선택 화면에서 등록된 특정 버전을 연결·저장·재조회하는 사용자 검증이며 아직 완료로 기록하지 않는다.
+
 ## 2026-12-30 추출 미리보기 가독성 개선 완료
 
 - 통합 브랜치 `fix/extraction-readability-integration`, 검증 커밋 `66763f8` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/31 (base feature/paste-first-posting-integration).
