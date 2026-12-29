@@ -1,5 +1,13 @@
 # Checkpoint: integration
 
+## 2026-12-30 추출 미리보기 가독성 개선 완료
+
+- 사용자 실제 PDF 추출 화면의 불규칙한 공백/줄 간격을 보고했다. 개인 문서/원문은 Cursor에 전달하지 않고 분리 worktree `H:/apply-track-extraction-readability`/`fix/extraction-readability`에서 화면 코드1파일만 배정했다.
+- 기본 읽기 편한 보기는 CSS pre-line으로 연속 공백을 접고 줄바꿈은 유지, 추출 원문은 기존 pre-wrap으로 전환한다. item.text/서버 추출/검토/AI 입력/저장은 바꾸지 않는 표시 개선이다. 통합 담당은 합성 글로 실제 DOM textContent 보존/모드 스타일·변경 API0건과 프론트 검증을 확인한다.
+- Cursor 실제 모델 Grok 4.7 256K High 초안을 통합 검토했다. 글꼴 shorthand가 줄 높이를 초기화할 수 있어 fontFamily만 상속하도록 보완했다. 기본 pre-line/lineHeight1.65, 원문 pre-wrap, aria-pressed 모드 전환이며 동일 item.text를 사용한다.
+- 프론트 전체234개(실패/취소/스킵0) 통과 후 스타일 상속 보완에 대해 최종 lint/typecheck/build PASS. 임시 합성 브라우저 검사에서 기본 pre-line/실제 줄 높이1.65·두 모드 textContent 정확 일치·선택 접근성/복귀·변경 API0건/오류0건 PASS/종료0. 기존 백엔드378개는 변경이 없어 재실행하지 않았다. 임시 검사는 ignored `.local/check-readability.mjs`이며 개인 파일을 읽거나 전송하지 않았다.
+- backend/db를 유지한 채 빌드 동안 프론트만 중단·재시작했고 최종3서비스healthy다. 사용자 화면 확인을 위해 서비스를 켜 두었다. 테스트 Chrome/프로필은 정리했다. 로그 `.local/extraction-readability-{frontend,frontend-final,browser}.log`. 추출된 글의 누락된 띄어쓰기나 읽기 순서를 복원하는 변경은 아니며 원본 대조 안내는 유지한다.
+
 ## 2026-12-30 실제 Google 로그인·지원 저장·재로그인 보존 확인 완료
 
 - 사용자 브라우저에서 테스트 공고 준비 중 저장 후 상세의 회사·제목·마감·본문·자격 요건을 확인했다. 사용자가 로그아웃→같은 계정 재로그인 후 목록의 같은 공고 표시를 보고했고 첨부 목록으로 확인했다. 합성 API 검사와 구분되는 실제 계정 첫 저장/재조회 증거다.

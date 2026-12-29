@@ -76,6 +76,7 @@ export default function ExtractionDetailScreen({
   const [previewMessage, setPreviewMessage] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewReload, setPreviewReload] = useState(0);
+  const [previewView, setPreviewView] = useState<"readable" | "original">("readable");
   const [checked, setChecked] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [retryBusy, setRetryBusy] = useState(false);
@@ -474,11 +475,19 @@ export default function ExtractionDetailScreen({
 
       {job.status === "SUCCEEDED" && <section className="status-card" aria-labelledby="preview-heading">
         <h2 id="preview-heading">읽은 내용</h2>
+        <p>
+          <button type="button" aria-pressed={previewView === "readable"} onClick={() => setPreviewView("readable")}>읽기 편하게</button>
+          {" "}
+          <button type="button" aria-pressed={previewView === "original"} onClick={() => setPreviewView("original")}>추출 원문</button>
+        </p>
+        <p className="note">표시 간격만 바꿉니다. 원본 파일과 대조해 주세요.</p>
         <p role={previewFailed ? "alert" : "status"}>{previewMessage}</p>
         {previewFailed && <button type="button" onClick={() => setPreviewReload(value => value + 1)}>내용 다시 불러오기</button>}
         {preview && preview.items.map(item => <article key={item.position}>
           <h3>{item.position}번째 부분</h3>
-          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, fontFamily: "inherit" }}>{item.text}</pre>
+          <pre style={previewView === "readable"
+            ? { whiteSpace: "pre-line", lineHeight: 1.65, overflowWrap: "anywhere", margin: 0, fontFamily: "inherit" }
+            : { whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, fontFamily: "inherit" }}>{item.text}</pre>
         </article>)}
         <nav aria-label="미리보기 페이지">
           {previewPage > 0
