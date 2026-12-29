@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `feature/paste-first-posting-integration`, [초안 PR #30](https://github.com/dongjun1580/apply-track/pull/30), base=`test/progress-planning-browser-integration` (#29). 구현/검증 커밋 `9ef7b88` push 완료. 아래12월28일 브랜치 설명은 이전 상태다.
+
 - 사용자는 사람인 공고 API 사용이 어려울 가능성을 확인했고 API 없이 진행할 흐름을 요청했다. 등록 기본 경로를 본문 붙여넣기→후보 확인/직접 보완→로그인 후 준비 중 저장으로 바꿨다. 주소는 참고용 선택 입력, 자동 가져오기는 기본으로 접힌 선택 기능이다. 주소만으로 항상 등록 정보가 채워짐을 완료 조건으로 두지 않는다. 기존 조회를 제거하거나 크롤링으로 우회하지 않는다.
 - Cursor Grok 4.7 256K High의 분리 worktree 초안을 통합 검토했다. 화면2파일 변경, 기존 API/DB/파서/저장 인증·요청 키 계약 유지. 전체 프론트234개/lint/typecheck/build PASS, 붙여넣기 Chrome14조건 PASS/FAIL0. 합성 인증/조회503 응답으로 자동 조회 실패 뒤 본문/편집 필드/참고 주소 보존과 복귀를 확인했다. 실제 Google/사람인/Gemini·지원 저장은 검증하지 않았다. 백엔드 변경이 없어 기존378개는 재실행하지 않았다.
 - Docker 엔진을 기존 Desktop으로 시작해 검증했고 종료 시 프로젝트 프론트·전용 Chrome/프로필을 정리했다. 볼륨/worktree 보존. 실제 계정/DB 전체 시연·Gmail은 여전히 미완료다. 다음은 사람인 승인과 독립적으로 Google 실제 로그인/저장 연결이 준비됐는지 확인해 전체 흐름을 검증하는 단계다. 무료 Gemini 프로젝트 확인 대기는 유지한다.

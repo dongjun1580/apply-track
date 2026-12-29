@@ -2,6 +2,8 @@
 
 ## 2026-12-30 사람인 미승인 독립 공고 등록 흐름 완료
 
+- 통합 브랜치 `feature/paste-first-posting-integration`, 검증 커밋 `9ef7b88` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/30 (base test/progress-planning-browser-integration). 다음은 이 브랜치와 최신 인수인계에서 재개한다.
+
 - 사용자 확인: 사람인 API 사용이 불가능할 가능성을 고려하고 붙여넣기/직접 입력 중심으로 다음 작업 진행을 요청했다. 승인 대기를 발급 중단으로 단정하지 않으며 기존 자동 조회는 선택 기능으로 남긴다.
 - Cursor 분리 worktree `H:/apply-track-paste-first`/`feature/paste-first-posting`에서 화면 두 파일 초안을 회수했다. 실제 모델 Grok 4.7 256K High 확인. 통합 담당은 붙여넣기 브라우저 검사에 기본 순서/주소 선택/자동 조회 실패 뒤 입력·참고 URL 유지/붙여넣기 복귀를 추가한다.
 - API/DB/파서/요청 키/로그인 계약은 유지했다. 프론트 전체234개(실패/취소/스킵0), lint/typecheck/build PASS. Chrome 기존11+추가3=14조건 PASS/FAIL0/종료0. 기본 붙여넣기 순서·선택 URL·접힌 자동 가져오기, 주소 없는 후보 확인·반영, 합성503 실패 뒤 필드/본문 보존·붙여넣기 복귀/참고 주소 보존을 확인했다. 저장은 계속 로그인 필요하며 실제 Google/사람인/Gemini 호출·지원 쓰기는 없다.
