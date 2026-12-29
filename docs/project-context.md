@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `feat/source-picker-ux-integration`, [초안 PR #32](https://github.com/dongjun1580/apply-track/pull/32), base=`fix/extraction-readability-integration` (#31). UI/검증 커밋 `3a2bc2d` push 완료. 아래 #31 현재 브랜치 설명은 이전 상태다.
+
 - 지원 서류 선택 UX 개선: 사용자가 반복되는 버전 설명/넓은 간격을 불편하다고 보고해 파일명 중심 요약·저장 전/저장됨, 최신 파일 '이 파일 선택' 원클릭·이전 파일 보조 메뉴, 없는 분류 등록 링크, 좁은 화면 줄바꿈을 적용했다. 등록본 번호는 보조로 남기고 기존 exact-version 선택/저장/hidden/read-only 계약을 유지한다. 자동 최신 선택/자동 저장/API·DB 변경 없음. Cursor Grok 4.7 분리 worktree 초안을 검토·보완했다.
 - 전체 프론트234개/lint/typecheck/build PASS. 임시 합성 Chrome에서 최신/이전 선택·400 뒤 유지/정확 재시도·새로고침·숨김/읽기 전용·375px 넘침 없음·예상 밖 API0 확인 PASS. 사용자 파일/원문/실제 선택을 외부에 보내거나 바꾸지 않았다. 최종3서비스healthy로 UI 확인용 유지, 테스트 Chrome/프로필 정리. 다음은 사용자 새로고침 후 파일 중심 선택 화면 확인과 기본 자기소개서 분류 등록/지원 준비 문항 연결이다.
 

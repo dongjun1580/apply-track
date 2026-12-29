@@ -2,6 +2,8 @@
 
 ## 2026-12-30 지원 서류 선택 UX 개선 완료
 
+- 통합 브랜치 `feat/source-picker-ux-integration`, 검증 커밋 `3a2bc2d` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/32 (base fix/extraction-readability-integration).
+
 - 사용자가 기본 문서 선택 화면의 버전 용어/반복 표시가 불편하다고 보고했다. 선택된 파일 화면은 사용자 첨부로 확인했으나 저장/새로고침 완료까지 추가 확정하지 않는다.
 - Cursor 분리 worktree `H:/apply-track-source-picker-ux`/`feat/source-picker-ux`에 화면·페이지·범위 한정 CSS만 배정했다. 개인 파일명/본문/스크린샷·비밀 설정은 전달하지 않았다. 통합 담당은 기존 exact-version 선택/저장 실패 재시도/숨김·읽기 전용 계약을 검사한다.
 - Cursor 실제 모델 Grok 4.7 256K High 초안을 통합 검토했다. 파일명 중심 요약·저장 전/저장됨 구분, 최신 파일 명시적 원클릭 선택, 이전 파일 보조 메뉴·가벼운 행/간격/모바일 줄바꿈을 구현했다. 등록본 번호는 보조 정보로 표시하고 반복 안내를 줄였다. 없는 분류에는 등록 링크를 제공한다. 기존 exact documentVersionId/helper를 재사용하고 자동 선택/저장·API/DB 변경은 없다.
