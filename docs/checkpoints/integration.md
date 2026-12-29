@@ -2,6 +2,8 @@
 
 ## 2026-12-30 추출 미리보기 가독성 개선 완료
 
+- 통합 브랜치 `fix/extraction-readability-integration`, 검증 커밋 `66763f8` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/31 (base feature/paste-first-posting-integration).
+
 - 사용자 실제 PDF 추출 화면의 불규칙한 공백/줄 간격을 보고했다. 개인 문서/원문은 Cursor에 전달하지 않고 분리 worktree `H:/apply-track-extraction-readability`/`fix/extraction-readability`에서 화면 코드1파일만 배정했다.
 - 기본 읽기 편한 보기는 CSS pre-line으로 연속 공백을 접고 줄바꿈은 유지, 추출 원문은 기존 pre-wrap으로 전환한다. item.text/서버 추출/검토/AI 입력/저장은 바꾸지 않는 표시 개선이다. 통합 담당은 합성 글로 실제 DOM textContent 보존/모드 스타일·변경 API0건과 프론트 검증을 확인한다.
 - Cursor 실제 모델 Grok 4.7 256K High 초안을 통합 검토했다. 글꼴 shorthand가 줄 높이를 초기화할 수 있어 fontFamily만 상속하도록 보완했다. 기본 pre-line/lineHeight1.65, 원문 pre-wrap, aria-pressed 모드 전환이며 동일 item.text를 사용한다.

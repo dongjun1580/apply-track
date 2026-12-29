@@ -4,6 +4,8 @@
 
 ## 2026-12-30 최신 상태 — 여기서 재개
 
+- 현재 브랜치 `fix/extraction-readability-integration`, [초안 PR #31](https://github.com/dongjun1580/apply-track/pull/31), base=`feature/paste-first-posting-integration` (#30). 가독성 변경/검증 커밋 `66763f8` push 완료. 아래 #30 현재 브랜치 설명은 이전 상태다.
+
 - 실제 기본 서류 등록/추출 화면을 사용자 첨부로 확인했다. PDF 버전1 메타데이터와 추출 본문 표시까지 확인했으며 원본 대비 추출 완전성/정확성을 검증한 것은 아니다. 문서명/본문은 기록이나 외부 도구에 복사하지 않았다. 사용자 피드백인 불규칙 간격을 표시 개선으로 처리했다.
 - 추출 상세 기본 '읽기 편하게'는 CSS pre-line/lineHeight1.65로 연속 공백을 접고 줄바꿈을 유지하며, '추출 원문'은 기존 pre-wrap으로 돌아간다. 모드 전환은 같은 item.text를 표시하고 원문/검토/AI 입력/DB를 바꾸지 않는다. Cursor Grok 4.7 화면1파일 초안을 검토했고 글꼴 상속을 보완했다. 프론트234개 통과, 최종 lint/typecheck/build PASS, 합성 브라우저에서 원문 textContent 보존/스타일·전환·쓰기0건 PASS. 개인 파일을 외부에 보내지 않았다.
 - 최종 backend/frontend/db healthy, 사용자 확인을 위해 켜 둔다. 테스트 브라우저/프로필 정리, 볼륨/worktree 보존. 다음은 사용자 화면 새로고침 후 가독성 확인과 기본 자기소개서 분류/지원 문서 선택 연결이다. 실제 PDF의 누락된 띄어쓰기·읽기 순서는 원본 대조가 필요하며 표시 변경이 교정 완료를 뜻하지 않는다.
