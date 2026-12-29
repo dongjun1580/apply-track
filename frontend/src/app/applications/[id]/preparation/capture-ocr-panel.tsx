@@ -429,8 +429,9 @@ export default function CaptureOcrPanel({
   const showRequest = !historyOnly && preparing && !sourceHidden && (requestAllowed || createPending);
   const showRetry = !historyOnly && Boolean(job && job.status === "FAILED" && preparing && !job.sourceHidden
     && (captureRetryAllowed(job, { preparing, available }) || retryPending));
+  const canEditOcrDraft = !historyOnly && canEditQuestions;
 
-  return <section className="status-card" aria-labelledby={`ocr-${capture.id}`}>
+  return <section className="status-card ocr-panel" aria-labelledby={`ocr-${capture.id}`}>
     <h3 id={`ocr-${capture.id}`}>캡처 읽기</h3>
     {!historyOnly && !available && <p className="note">지금은 캡처 읽기를 사용할 수 없습니다. 문항을 직접 입력해 주세요. 이전 읽기 기록은 볼 수 있습니다.</p>}
     {!historyOnly && available && preparing && <p className="note">읽은 글은 바로 문항이 되지 않습니다. 내용을 고친 뒤 초안에 넣고, 문항 저장으로 반영합니다.</p>}
@@ -477,34 +478,42 @@ export default function CaptureOcrPanel({
 
       {job.status === "SUCCEEDED" && <section aria-labelledby={`preview-${job.id}`}>
         <h4 id={`preview-${job.id}`}>읽은 내용</h4>
-        <p className="note">문항을 자동으로 나누지 않습니다. 필요한 글을 고른 뒤 초안에 넣어 주세요.</p>
+        {canEditOcrDraft
+          ? <p className="note" id={`ocr-question-guide-${job.id}`}>문항이 여러 개라면 한 문항씩 드래그해 추가하세요. 전체를 추가하면 한 문항으로 묶입니다.</p>
+          : <p className="note">문항을 자동으로 나누지 않습니다. 읽은 원문만 확인할 수 있습니다.</p>}
         <p role={previewFailed ? "alert" : "status"}>{previewMessage}</p>
         {previewFailed && <button type="button" onClick={() => setPreviewReload(value => value + 1)}>내용 다시 불러오기</button>}
         {preview && preview.items.map(item => {
           const key = captureChunkCandidateId(job.id, item.position);
-          return <article key={key}>
+          return <article key={key} className="ocr-chunk">
             <h5>{item.position}번째 부분</h5>
-            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, fontFamily: "inherit" }}>{item.text}</pre>
-            {!historyOnly && canEditQuestions && <p>
+            {canEditOcrDraft
+              ? <details className="ocr-original">
+                <summary>읽은 원문 보기</summary>
+                <pre>{item.text}</pre>
+              </details>
+              : <pre className="ocr-readonly-text">{item.text}</pre>}
+            {canEditOcrDraft && <div className="ocr-chunk-field">
               <label htmlFor={`ocr-chunk-${key}`}>초안에 넣을 글</label>
               <textarea
                 id={`ocr-chunk-${key}`}
                 value={chunkDrafts[key] ?? item.text}
-                rows={4}
-                style={{ width: "100%" }}
+                rows={10}
+                aria-describedby={`ocr-question-guide-${job.id}`}
                 onChange={event => setChunkDrafts(current => ({ ...current, [key]: event.target.value }))}
               />
-            </p>}
-            {!historyOnly && canEditQuestions && <p className="actions">
+            </div>}
+            {canEditOcrDraft && <p className="actions ocr-chunk-actions">
               <button type="button" onClick={event => {
                 const field = event.currentTarget.form?.querySelector(`#ocr-chunk-${CSS.escape(key)}`) as HTMLTextAreaElement | null
                   ?? document.getElementById(`ocr-chunk-${key}`) as HTMLTextAreaElement | null;
                 applyChunk(item.position, true, field);
-              }}>선택한 글 초안에 넣기</button>
-              <button type="button" onClick={() => applyChunk(item.position, false, null)}>이 내용 초안에 넣기</button>
+              }}>선택한 부분만 추가</button>
+              <button type="button" onClick={() => applyChunk(item.position, false, null)}>전체를 한 문항으로 추가</button>
             </p>}
           </article>;
         })}
+        {canEditOcrDraft && <p className="note">현재 {questionCount}/30문항 · 문항당 최대 5,000자</p>}
         <nav aria-label="읽은 내용 페이지">
           {previewPage > 0
             ? <button type="button" onClick={() => setPreviewPage(page => page - 1)}>이전</button>
@@ -514,7 +523,6 @@ export default function CaptureOcrPanel({
             ? <button type="button" onClick={() => setPreviewPage(page => page + 1)}>다음</button>
             : <span>다음</span>}
         </nav>
-        {!historyOnly && canEditQuestions && <p className="note">문항은 최대 30개까지입니다. 지금 {questionCount}개입니다. 5000자를 넘으면 먼저 글을 줄여 주세요.</p>}
       </section>}
 
       {job.status === "FAILED" && showRetry && <p>
