@@ -149,3 +149,7 @@ API 단독 실행기 추가: scripts/check-gemini-api.py. 기본은 네트워크
 Grok 초안 통합, 안내 축약 및 버튼 구분. 검증 중.
 lint에서 누락 확인한 문항 수 표시 복구, 재검증.
 fix/ocr-editor-integration 프론트 234개·lint·typecheck 통과. 브라우저·빌드 미실행.
+문항 분리 시작. Cursor 파서/테스트, 통합 담당 화면·검증. 저장 전만 변경.
+화면/초안 처리 연결. Cursor 지연으로 자체 파서 작성, 테스트 시작.
+첫 검증 236 통과. Grok 파서·테스트 검토 통합 후 재검증.
+최종 244개·lint·typecheck 통과, 준비 페이지 HTTP 200. 실계정 저장·브라우저 검증 미실행.

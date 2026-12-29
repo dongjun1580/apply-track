@@ -19,6 +19,8 @@ import {
   CAPTURE_ACCEPT, nextCaptureUploadAttempt, uploadBrowserCapture, validateSelectedCapture,
   type PreparationUploadAttempt,
 } from "@/lib/preparation-upload";
+import QuestionSplit from "./question-split";
+import { splitDrafts } from "@/lib/split-drafts";
 import { addOcrPromptToDrafts } from "@/lib/capture-extraction-draft";
 import CaptureOcrPanel from "./capture-ocr-panel";
 
@@ -334,6 +336,17 @@ export default function PreparationScreen({
     }
   }
 
+  function applySplit(parts: string[], index = drafts.length) {
+    if (readonly || busy) return;
+    const next = splitDrafts(drafts, index, parts, () => crypto.randomUUID());
+    if (!next) return;
+    setDrafts(next);
+    saveAttempt.current = null;
+    setFailed(false);
+    setMessage("문항을 나눴습니다. 각 문항을 확인한 뒤 문항 저장을 눌러 주세요.");
+    document.getElementById("question-heading")?.scrollIntoView();
+  }
+
   function addQuestionFromOcr(raw: string): { ok: true } | { ok: false; message: string } {
     if (readonly) {
       return { ok: false, message: "지원 완료된 지원의 문항은 읽기만 할 수 있습니다." };
@@ -457,6 +470,7 @@ export default function PreparationScreen({
               canEditQuestions={!readonly}
               questionCount={drafts.length}
               onAddQuestion={addQuestionFromOcr}
+              onSplit={busy ? undefined : applySplit}
             />
             {!readonly && <p>
               <button type="button" disabled={captureLocked} onClick={() => { void removeCapture(capture); }}>
@@ -486,7 +500,7 @@ export default function PreparationScreen({
       </section>
 
       <section aria-labelledby="question-heading" className="status-card">
-        <h2 id="question-heading">문항 확인</h2>
+        <h2 id="question-heading">문항 확인 · {drafts.length}개</h2>
         <p>문항 문구와 제한, 공백 계산 기준을 직접 입력합니다. 모르는 제한과 공백 기준은 미확인으로 둡니다. 글자 수·바이트 계산과 답변 작성은 이후 단계에서 다룹니다.</p>
         {readonly ? <>
           {view.questions.length === 0 && <p>저장한 문항이 없습니다.</p>}
@@ -499,7 +513,7 @@ export default function PreparationScreen({
           </article>)}
         </> : <form onSubmit={saveQuestions}>
           {drafts.length === 0 && <p>아직 문항이 없습니다. 문항을 추가하거나 빈 목록으로 중간 저장할 수 있습니다.</p>}
-          {drafts.map((draft, index) => <fieldset key={draft.id} className="status-card">
+          {drafts.map((draft, index) => <fieldset key={draft.id} className="status-card question-card">
             <legend>{index + 1}번 문항</legend>
             <p>
               <label htmlFor={`prompt-${draft.id}`}>문항 문구</label>
@@ -507,6 +521,8 @@ export default function PreparationScreen({
                 rows={4} style={{ width: "100%" }}
                 onChange={event => updateDraft(index, { prompt: event.target.value })} />
             </p>
+            <QuestionSplit text={draft.prompt} count={drafts.length - 1} existing
+              onApply={busy ? undefined : parts => applySplit(parts, index)} />
             <p>
               <label htmlFor={`limit-${draft.id}`}>제한 값</label>
               <input id={`limit-${draft.id}`} inputMode="numeric" value={draft.limitText} disabled={busy}
