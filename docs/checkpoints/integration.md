@@ -1,5 +1,13 @@
 # Checkpoint: integration
 
+## 2026-12-30 사람인 미승인 독립 공고 등록 흐름 완료
+
+- 사용자 확인: 사람인 API 사용이 불가능할 가능성을 고려하고 붙여넣기/직접 입력 중심으로 다음 작업 진행을 요청했다. 승인 대기를 발급 중단으로 단정하지 않으며 기존 자동 조회는 선택 기능으로 남긴다.
+- Cursor 분리 worktree `H:/apply-track-paste-first`/`feature/paste-first-posting`에서 화면 두 파일 초안을 회수했다. 실제 모델 Grok 4.7 256K High 확인. 통합 담당은 붙여넣기 브라우저 검사에 기본 순서/주소 선택/자동 조회 실패 뒤 입력·참고 URL 유지/붙여넣기 복귀를 추가한다.
+- API/DB/파서/요청 키/로그인 계약은 유지했다. 프론트 전체234개(실패/취소/스킵0), lint/typecheck/build PASS. Chrome 기존11+추가3=14조건 PASS/FAIL0/종료0. 기본 붙여넣기 순서·선택 URL·접힌 자동 가져오기, 주소 없는 후보 확인·반영, 합성503 실패 뒤 필드/본문 보존·붙여넣기 복귀/참고 주소 보존을 확인했다. 저장은 계속 로그인 필요하며 실제 Google/사람인/Gemini 호출·지원 쓰기는 없다.
+- 최초 검증은 Docker 엔진 중단으로 실행하지 못했다. 기존 Docker Desktop을 시작한 후 같은 컨테이너 환경에서 검증했다. 새 설치/버전 변경 없음. 테스트 후 프로젝트 프론트 컨테이너 중단, 전용 Chrome/프로필 없음, 볼륨/worktree 보존. 백엔드 변경이 없어 기존378개는 재실행하지 않았다.
+- 로그 `.local/paste-first-frontend.log`, `.local/paste-first-browser.log`. 서비스 흐름·붙여넣기 계약·검증·시연 문서·인수인계 갱신. 실제 계정/DB를 잇는 전체 시연과 Gmail은 남아 있으며 무료 Gemini 프로젝트 확인 대기는 유지한다.
+
 ## 2026-12-28 전형·일정/할 일 브라우저 검증 완료 (F05 일부)
 
 - 통합 브랜치 `test/progress-planning-browser-integration`, 검증 커밋 `97279b6` push 완료. 초안 PR https://github.com/dongjun1580/apply-track/pull/29 (base test/submission-browser-integration). 다음 재개 시 이 브랜치와 시연 범위를 먼저 확인한다.

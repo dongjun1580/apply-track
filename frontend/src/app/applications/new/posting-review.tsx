@@ -100,6 +100,10 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
   }
   async function extract(event: FormEvent) {
     event.preventDefault();
+    if (!sourceUrl.trim()) {
+      setMessage("공고 주소를 입력한 뒤 가져오기를 눌러 주세요. 본문 붙여넣기나 직접 입력으로 계속할 수 있습니다.");
+      return;
+    }
     if ((Object.values(fields).some(Boolean) || kind !== "UNKNOWN" || date) && !window.confirm("가져온 정보로 현재 작성 내용을 바꿀까요?")) return;
     invalidate();
     const current = generation.current;
@@ -169,11 +173,10 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
         else allowNavigation.current = true;
       }} href={loginUrl}>Google 계정으로 로그인</a>}
     </section>
-    <fieldset disabled={saving}><form onSubmit={extract}>
-      <label htmlFor="sourceUrl">사람인 공고 주소</label><input id="sourceUrl" type="url" required maxLength={4096} value={sourceUrl} onChange={e => { invalidate(); setSourceUrl(e.target.value); setMessage(""); }} style={{ width: "100%" }} />
-      <button type="submit" disabled={busy}>공고 정보 가져오기</button>
-      <button type="button" onClick={() => { invalidate(); setMessage("아래에 공고 정보를 직접 입력해 주세요."); requestAnimationFrame(() => document.getElementById("companyName")?.focus()); }}>직접 입력하기</button>
-    </form></fieldset>
+    <fieldset disabled={saving}>
+      <label htmlFor="sourceUrl">공고 주소 (선택)</label>
+      <input id="sourceUrl" form="posting-url-extraction" type="url" maxLength={4096} value={sourceUrl} onChange={e => { invalidate(); setSourceUrl(e.target.value); setMessage(""); }} style={{ width: "100%" }} />
+    </fieldset>
     <PastedPostingPanel
       disabled={saving}
       raw={pastedRaw}
@@ -182,6 +185,17 @@ export default function PostingReview({ loginUrl }: { loginUrl: string }) {
       onActivity={invalidate}
       onApply={applyPastedCandidate}
     />
+    <fieldset disabled={saving}>
+      <button type="button" onClick={() => { invalidate(); setMessage("아래에 공고 정보를 직접 입력해 주세요."); requestAnimationFrame(() => document.getElementById("companyName")?.focus()); }}>직접 입력하기</button>
+      <details id="posting-url-options">
+        <summary>사람인 주소로 자동 가져오기 (선택)</summary>
+        <p>사람인 주소로 자동 가져오기는 동작하지 않을 수 있습니다. 본문 붙여넣기나 직접 입력으로 계속할 수 있습니다.</p>
+        <form id="posting-url-extraction" onSubmit={extract}>
+          <button type="submit" disabled={busy || !sourceUrl.trim()}>공고 정보 가져오기</button>
+          <button id="continue-with-paste" type="button" onClick={() => { invalidate(); requestAnimationFrame(() => document.getElementById("pasted-posting-body")?.focus()); }}>본문 붙여넣기로 계속</button>
+        </form>
+      </details>
+    </fieldset>
     <div role="status" aria-live="polite"><p>{message}</p>{warnings.length > 0 && <><p>마지막 추출 공고의 확인 사항</p><ul>{warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></>}</div>
     {resultSource && <p>현재 입력란 주소와 별개로, 아래 내용은 마지막으로 가져온 공고 정보입니다: {resultSource}</p>}
     <fieldset disabled={busy || saving}><legend>공고 정보 확인·수정</legend>
