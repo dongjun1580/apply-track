@@ -185,6 +185,13 @@ class GmailInboxServiceTests {
         assertEquals(target, linked.messages().getFirst().applicationId());
         assertEquals(linked, inbox.link(owner, "m", target));
         assertThrows(Conflict.class, () -> inbox.ignore(owner, "m"));
+        assertThrows(Missing.class, () -> inbox.unlink(owner, "missing", target));
+        var unlinked = inbox.unlink(owner, "m", target);
+        assertEquals(unlinked, inbox.unlink(owner, "m", target));
+        assertEquals(linked, inbox.link(owner, "m", target));
+        inbox.unlink(owner, "m", target);
+        inbox.ignore(owner, "m");
+        assertThrows(Conflict.class, () -> inbox.unlink(owner, "m", target));
         grant = null;
         assertThrows(Conflict.class, () -> inbox.get(owner));
         grant = () -> now.plusSeconds(3600);

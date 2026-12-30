@@ -15,6 +15,7 @@ public interface GmailInbox {
     View get(UUID owner);
     View sync(UUID owner);
     View link(UUID owner, String id, UUID applicationId);
+    View unlink(UUID owner, String id, UUID applicationId);
     View ignore(UUID owner, String id);
 
     interface Grants {

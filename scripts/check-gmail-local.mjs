@@ -17,6 +17,8 @@ const checks = [
   ["GET", "sync", 404],
   ["POST", "sync", 403],
   ["POST", "messages/mock/ignore", 403],
+  ["POST", "messages/mock/unlink/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 403],
+  ["POST", "messages/mock/unlink/invalid", 404],
   ["POST", "messages/mock/link/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 403],
   ["POST", "messages/mock/link/invalid", 404],
   ["GET", "status?extra=1", 404],

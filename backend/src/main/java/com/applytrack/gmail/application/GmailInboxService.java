@@ -285,6 +285,23 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
         return decide(owner, box, id, applicationId);
     }
 
+    @Override
+    public View unlink(UUID owner, String id, UUID applicationId) {
+        Box box = box(owner);
+        submittedCompany(owner, applicationId);
+        synchronized (box) {
+            check(owner, box);
+            var prior = box.items.get(id);
+            if (prior == null) throw new Missing();
+            // A delayed retry must never undo a later link to another application.
+            if (prior.ignored() || (prior.applicationId() != null && !prior.applicationId().equals(applicationId))) {
+                throw new Conflict();
+            }
+            box.items.put(id, new Message(id, prior.subject(), prior.result(), null, false));
+            return box.view();
+        }
+    }
+
     private String submittedCompany(UUID owner, UUID applicationId) {
         try {
             var application = applications.detail(owner, applicationId);
