@@ -187,3 +187,7 @@ AI 제출 및 기존 수동 제출 각 16조건 재실행 통과. 실제 DB·계
 자동 진행 보완 시작. 서류 선택 브라우저 검사와 일괄 검증 통합.
 Cursor Grok 서류 선택 모의 검사 통합. check-demo 실행 중.
 check-demo 최종 통과. 249 단위·lint·typecheck·Chrome 211. 서류 선택 검사 별도 10 통과.
+메일 문구 검토 시작. Cursor 합성 판별 규칙·테스트, 통합 화면·브라우저. Gmail 접근 없음.
+화면 연결 및 판별 규칙 간소화, 긴 입력 차단. check-demo 검증 시작.
+단위 254개, lint, typecheck 통과. Chrome 검증 진행 중.
+check-demo 통과. Chrome 10개 묶음 215조건(전형 18), 단위 254, lint, typecheck. 실제 Gmail 접근 없음.

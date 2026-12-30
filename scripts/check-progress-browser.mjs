@@ -343,13 +343,37 @@ async function exercise(cdp, pageUrl) {
     pass("create-interview-201-listed");
   } else fail("create-interview-201-listed", JSON.stringify(postCreate));
 
-  await setValue(cdp, `stage-result-${STAGE_ID}`, "PASSED", "HTMLSelectElement");
-  await waitIdle(cdp, (ui) => ui.stageResult === "PASSED", 5000, "stage result drafted");
+  const beforeMail = mock.writes;
+  await evaluate(cdp, 'document.querySelector(".mail-preview summary").click()');
+  async function preview(text, expected) {
+    await setValue(cdp, "mail-text", text, "HTMLTextAreaElement");
+    await clickButton(cdp, "결과 확인");
+    await waitIdle(cdp, ui => ui.body.includes(expected), 5000, expected);
+  }
+  await preview("전형 결과를 홈페이지에서 확인해 주세요.", "결과 조회 안내입니다");
+  if (await evaluate(cdp, 'document.getElementById("mail-target") === null')) pass("lookup-no-result-target");
+  else throw new Error("Lookup should not offer a result");
+  await preview("면접 전형에 불합격하셨습니다.", "예상 결과 · 불합격");
+  if ((await readUi(cdp)).stageResult === "UNKNOWN") pass("negative-preview-does-not-apply");
+  else throw new Error("Automatic stage change");
+  await preview("결과는 추후 안내합니다.", "결과를 판단하기 어렵습니다");
+  if (await evaluate(cdp, 'document.getElementById("mail-target") === null')) pass("uncertain-clears-previous-candidate");
+  else throw new Error("Stale mail candidate");
+  await preview("면접 전형에 합격하셨습니다.", "예상 결과 · 합격");
+  await setValue(cdp, "mail-target", STAGE_ID, "HTMLSelectElement");
+  await clickButton(cdp, "전형 결과란에 입력");
+  const previewed = await waitIdle(cdp, ui => ui.stageResult === "PASSED", 5000, "stage result drafted");
+  if (mock.writes === beforeMail && previewed.overall === "IN_PROGRESS"
+    && await evaluate(cdp, 'document.getElementById("mail-text").value === ""')) pass("review-only-until-save");
+  else throw new Error("Unexpected mail persistence");
   await clickButton(cdp, "전형 저장");
   const passed = await waitIdle(cdp, (ui) => ui.body.includes("면접 · 합격 · 순서 1 · 저장 번호 1")
     && ui.body.includes("전형 결과를 저장했습니다. 개별 전형 합격이 전체 최종 합격은 아닙니다.")
     && ui.body.includes("현재 전체 상태: 진행 중 · 저장 번호 0") && ui.overall === "IN_PROGRESS", 15000, "stage passed");
   const putPassed = lastMutation("PUT", `/api/applications/${APP_ID}/stages/${STAGE_ID}`);
+  if (Object.keys(putPassed?.body ?? {}).sort().join(",") !== "kind,result,revision,title") {
+    throw new Error("Unexpected fields in stage save");
+  }
   if (putPassed?.body?.revision === 0 && putPassed.body.kind === "INTERVIEW" && putPassed.body.title === TITLE
     && putPassed.body.result === "PASSED" && mock.stage?.revision === 1 && mock.overallStatus === "IN_PROGRESS"
     && mock.overallRevision === 0 && passed.body.includes("진행 중")) pass("stage-passed-overall-unchanged");
