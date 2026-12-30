@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-public final class GmailInboxService implements GmailInbox {
+public final class GmailInboxService implements GmailInbox, GmailAuto {
     private static final int LIMIT = 100;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private final ConcurrentHashMap<UUID, Box> boxes = new ConcurrentHashMap<>();
@@ -39,12 +39,77 @@ public final class GmailInboxService implements GmailInbox {
         int pageOffset;
         boolean failed;
         boolean fetching;
+        AutoPlan plan;
 
         Box(Access access) { grant = new WeakReference<>(access); }
 
         View view() {
             return new View(success, failed, cursor != null, List.copyOf(items.values()));
         }
+    }
+
+    // A new plan is created on every off -> on transition, invalidating previous in-flight reads.
+    private static final class AutoPlan {
+        Instant next;
+        int failures;
+
+        AutoPlan(Instant now) { next = now; }
+
+        AutoStatus status() { return new AutoStatus(true, next == null, next, failures); }
+
+        void completed(Instant now, boolean more) {
+            failures = 0;
+            next = now.plusSeconds(more ? 5 : 600);
+        }
+
+        void failed(Instant now) {
+            if (failures < Integer.MAX_VALUE) failures++;
+            next = now.plusSeconds(Math.min(600, 60L << Math.min(4, failures - 1)));
+        }
+    }
+
+    @Override
+    public AutoStatus autoStatus(UUID owner) {
+        Box box = boxes.get(owner);
+        if (box == null) return AutoStatus.OFF;
+        synchronized (box) {
+            Access active = grants.apply(owner);
+            return active != null && active == box.grant.get() && box.plan != null
+                    ? box.plan.status() : AutoStatus.OFF;
+        }
+    }
+
+    @Override
+    public AutoStatus enable(UUID owner) {
+        Box box = box(owner);
+        synchronized (box) {
+            check(owner, box);
+            if (box.plan == null) box.plan = new AutoPlan(clock.instant());
+            return box.plan.status();
+        }
+    }
+
+    @Override
+    public AutoStatus disable(UUID owner) {
+        Box box = boxes.get(owner);
+        if (box != null) synchronized (box) { box.plan = null; }
+        return AutoStatus.OFF;
+    }
+
+    @Override
+    public void pollDue() {
+        boxes.forEach((owner, box) -> {
+            AutoPlan plan;
+            synchronized (box) {
+                plan = box.plan;
+                if (plan == null || plan.next == null || plan.next.isAfter(clock.instant()) || box.fetching) return;
+            }
+            try {
+                syncPage(owner, box, plan);
+            } catch (Conflict staleOrBusy) {
+                // A manual fetch, grant change or opt-out won the race before this tick.
+            }
+        });
     }
 
     public void purge() {
@@ -81,28 +146,44 @@ public final class GmailInboxService implements GmailInbox {
 
     @Override
     public View sync(UUID owner) {
-        Box box = box(owner);
+        return syncPage(owner, box(owner), null);
+    }
+
+    private View syncPage(UUID owner, Box box, AutoPlan scheduled) {
         Access access;
         Instant lower;
+        Instant upper;
         synchronized (box) {
             access = check(owner, box);
             if (box.fetching) throw new Conflict();
-            if (box.upper == null) box.upper = clock.instant();
-            lower = box.success == null ? box.upper.minus(30, ChronoUnit.DAYS) : box.success;
+            if (scheduled != null) {
+                if (scheduled != box.plan || scheduled.next == null || scheduled.next.isAfter(clock.instant())) {
+                    throw new Conflict();
+                }
+                scheduled.next = null;
+            }
+            upper = box.upper == null ? clock.instant() : box.upper;
+            lower = box.success == null ? upper.minus(30, ChronoUnit.DAYS) : box.success;
             box.fetching = true;
         }
         try {
             // The HTTP fetch never holds the mailbox lock. Decisions made during I/O are preserved.
-            Page page = source.fetch(access, box.cursor, lower, box.upper);
+            Page page = source.fetch(access, box.cursor, lower, upper);
             synchronized (box) {
                 check(owner, box);
+                if (scheduled != null && scheduled != box.plan) throw new Conflict();
+                box.upper = upper;
                 merge(box, page);
+                if (box.plan != null) box.plan.completed(clock.instant(), box.cursor != null);
                 box.failed = false;
                 return box.view();
             }
         } catch (RuntimeException failure) {
             synchronized (box) {
                 check(owner, box);
+                if (scheduled != null && scheduled != box.plan) throw new Conflict();
+                box.upper = lower.isBefore(upper) ? upper : null;
+                if (scheduled != null) scheduled.failed(clock.instant());
                 box.failed = true;
                 return box.view();
             }
