@@ -1,6 +1,7 @@
 import { isCanonicalCaptureHistoryPath } from "./capture-history-query.ts";
 import { isCaptureHistoryPage } from "./capture-history-response.ts";
 import "server-only";
+import { parseGmailStatus, parseGmailUrl } from "./gmail-response.ts";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
 import { isCanonicalStageListPath } from "./application-progress-query.ts";
 import {
@@ -147,6 +148,8 @@ function planningPathAllowed(path: string, method: string): boolean {
 }
 
 export async function proxyBackend(request: Request, path: string) {
+  const gmailPath = path === "/api/gmail/status" ? request.method === "GET"
+    : ["/api/gmail/connect", "/api/gmail/disconnect"].includes(path) && request.method === "POST";
   const mailPath = (path === "/api/mail-demo" && request.method === "GET")
     || (request.method === "POST" && /^\/api\/mail-demo\/(?:connect|disconnect|sync|fail|messages\/[A-Za-z0-9_-]{1,64}\/(?:review|ignore))$/.test(path));
   const applicationPath = applicationPathAllowed(path, request.method);
@@ -163,7 +166,7 @@ export async function proxyBackend(request: Request, path: string) {
   const captureExtractionPath = captureExtractionPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
-  if (!mailPath && !paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
+  if (!gmailPath && !mailPath && !paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
     && !preparationPath && !sourcePath && !letterPath && !letterGenerationPath && !progressPath && !planningPath
     && !extractionPath && !captureExtractionPath) {
     return new Response(null, { status: 404 });
@@ -203,7 +206,7 @@ export async function proxyBackend(request: Request, path: string) {
         }
         body += decoder.decode();
       } finally { await reader.cancel(); }
-      if (mailPath && body) return new Response(null, { status: 400 });
+      if ((mailPath || gmailPath) && body) return new Response(null, { status: 400 });
       if (extractionPath) {
         const parsedBody = parseExtractionJsonBody(body ?? "");
         const validBody = isExtractionReviewPath(path)
@@ -235,6 +238,13 @@ export async function proxyBackend(request: Request, path: string) {
     });
     if (upstream.status >= 300 && upstream.status < 400) throw new Error("redirect");
     if (isCanonicalCaptureHistoryPath(path) && upstream.ok && upstream.status !== 200) throw new Error("invalid history status");
+    if (gmailPath && !upstream.ok) {
+      await upstream.body?.cancel();
+      return Response.json({ code: "GMAIL_UNAVAILABLE" }, {
+        status: upstream.status, headers: { "Cache-Control": "no-store" },
+      });
+    }
+    if (gmailPath && upstream.status !== 200) throw new Error("invalid gmail status");
     if (upstream.status === 204) {
       if (letterGenerationPath) throw new Error("generation empty success");
       const headers = new Headers({ "Cache-Control": "no-store" });
@@ -267,6 +277,9 @@ export async function proxyBackend(request: Request, path: string) {
     for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
     const parsed: unknown = JSON.parse(new TextDecoder().decode(output));
     if (parsed === null || typeof parsed !== "object") throw new Error("invalid response");
+    if (gmailPath && !(path === "/api/gmail/connect" ? parseGmailUrl(parsed) : parseGmailStatus(parsed))) {
+      throw new Error("invalid gmail response");
+    }
     if (isCanonicalCaptureHistoryPath(path) && upstream.ok) {
       const query = new URL(path, "http://local").searchParams;
       if (!isCaptureHistoryPage(parsed, {page: Number(query.get("page")), size: Number(query.get("size"))})) throw new Error("invalid history");

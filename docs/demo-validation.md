@@ -4,7 +4,7 @@
 
 ## 합성 브라우저 검사
 
-프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 10개 묶음을 한 번에 돌린다. 최근 결과는 **219조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 259개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
+프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **226조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 264개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
 
 | 사용자 흐름 | 재실행 스크립트 | 최근 결과와 범위 |
 |---|---|---|
@@ -16,6 +16,7 @@
 | 생성 전송문 검토·가림·편집·동의·재요청·AI 초안 확정 | `scripts/check-generation-consent-browser.mjs` | 72조건. 합성 답변 수정·확정 후에도 지원은 준비 중. 실제 모델 품질 검증이 아님 |
 | 제출 확인→제출본 연결·면접 준비 (수동 확정본) | `scripts/check-submission-browser.mjs` | 18조건. 제출 당시 공고·옛 이력서·확정 자기소개서, 면접 준비 요약, 읽기 전용 재조회. 다운로드는 href만 확인 |
 | 제출 확인→제출본 연결·면접 준비 (AI 확정본) | `scripts/check-submission-browser.mjs --ai` | 18조건. 위와 같은 흐름을 합성 AI 확정본으로 검사 |
+| Gmail 임시 동의 | `scripts/check-gmail-browser.mjs` | 7조건. 비활성·취소·실패·신뢰할 수 없는 주소·연결 상태 재확인·해제. 외부 요청 차단 |
 | 개별 전형·전체 결과 기록 | `scripts/check-progress-browser.mjs` | 22조건. 모의 메일 연결·실패·재시도·검토 상태 유지·해제, 메일 문구 판별·저장 전 검토·저장 필드 확인, 제출 상태와 개별·전체 결과 분리, 실패·재시도, 미저장 입력 보존·제거 취소 |
 | 일정·할 일 등록/완료·숨김 | `scripts/check-planning-browser.mjs` | 14조건. 준비 중 할 일 허용/일정 차단, 한국 시각, 독립 revision·미저장 입력 보존·제거 취소 |
 
@@ -52,3 +53,7 @@ AI 생성 검사와 `--ai` 제출 검사는 `scripts/ai-letter-fixture.mjs`의 �
 ## 모의 메일 로컬 검사
 
 전체 컨테이너가 정상일 때 `node scripts/check-mail-demo-local.mjs`로 비로그인 7조건을 검사한다. 세션 쿠키 없이 로컬 프론트와 백엔드에서 인증, 허용 경로, Origin, CSRF, 요청 본문 제한을 확인한다. 실제 Gmail에는 접근하지 않는다.
+
+## Gmail 동의 경로 검사
+
+전체 컨테이너 실행 후 `node scripts/check-gmail-local.mjs`로 로그인하지 않은 상태에서 경로·요청 제한과 잘못된 콜백의 고정 복귀 주소 등 7조건을 확인한다. 임시 자격 증명 교환은 백엔드에서 합성 응답으로만 검증한다. 실제 동의 설정과 제한은 [인증 문서](authentication.md)를 참고한다.
