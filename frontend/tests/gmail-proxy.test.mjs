@@ -44,6 +44,20 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
     assert.equal((await request(action, "GET")).status, 404);
     assert.equal((await request(action, "POST", "unexpected")).status, 400);
   }
+  const company = "company/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  assert.equal((await request(company, "GET")).status, 404);
+  assert.equal((await request(company, "POST", "test")).status, 400);
+  const message = { id:"m", subject:"test", result:"UNKNOWN", applicationId:null, ignored:false };
+  const inbox = { ...data, messages:[message] };
+  data = { inbox, more:false, ids:["m"] };
+  assert.deepEqual(await (await request(company)).json(), data);
+  for (const extra of [{ ids:["m","m"] }, { ids:["absent"] }, { raw:"test" }, { more:1 },
+    { inbox:{ ...inbox, messages:[{ ...message, ignored:true }] } },
+    { inbox:{ ...inbox, messages:[{ ...message, applicationId:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] } }]) {
+    data = { inbox, more:false, ids:["m"], ...extra };
+    assert.equal((await request(company)).status, 502);
+  }
+  data = { ...inbox, messages:[] };
   assert.equal((await request("messages/a/link/invalid")).status, 404);
   data.snippet = "private";
   assert.equal((await request("inbox", "GET")).status, 502);

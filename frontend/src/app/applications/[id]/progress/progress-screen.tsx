@@ -618,7 +618,7 @@ export default function ProgressScreen({
         준비 중인 지원은 전형·결과를 조회만 할 수 있습니다. 지원 상세에서 지원 완료를 기록한 뒤 직접 기록해 주세요.
       </p>}
       {writable && signedIn && !loadFailed && <div key={applicationId}>
-        <GmailInboxPanel progress={{ ...mailProps, applicationId, guardNavigation }} />
+        <GmailInboxPanel key={applicationId} progress={{ ...mailProps, applicationId, guardNavigation }} />
         <MailPreview {...mailProps} />
         <MailDemo {...mailProps} />
       </div>}

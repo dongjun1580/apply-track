@@ -1,7 +1,7 @@
 import { isCanonicalCaptureHistoryPath } from "./capture-history-query.ts";
 import { isCaptureHistoryPage } from "./capture-history-response.ts";
 import "server-only";
-import { parseGmailAuto, parseGmailInbox } from "./gmail-inbox-response.ts";
+import { parseCompanyView, parseGmailAuto, parseGmailInbox } from "./gmail-inbox-response.ts";
 import { parseGmailStatus, parseGmailUrl } from "./gmail-response.ts";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
 import { isCanonicalStageListPath } from "./application-progress-query.ts";
@@ -154,7 +154,8 @@ export async function proxyBackend(request: Request, path: string) {
       || new RegExp(`^/api/gmail/messages/[A-Za-z0-9_-]{1,128}/(?:ignore|link/${uuid})$`).test(path)));
   const autoPath = (request.method === "GET" && path === "/api/gmail/auto")
     || (request.method === "POST" && ["/api/gmail/auto/enable", "/api/gmail/auto/disable"].includes(path));
-  const gmailPath = autoPath || inboxPath || (path === "/api/gmail/status" ? request.method === "GET"
+  const companyPath = request.method === "POST" && new RegExp("^/api/gmail/company/(" + uuid + ")$").exec(path);
+  const gmailPath = !!companyPath || autoPath || inboxPath || (path === "/api/gmail/status" ? request.method === "GET"
     : ["/api/gmail/connect", "/api/gmail/disconnect"].includes(path) && request.method === "POST");
   const mailPath = (path === "/api/mail-demo" && request.method === "GET")
     || (request.method === "POST" && /^\/api\/mail-demo\/(?:connect|disconnect|sync|fail|messages\/[A-Za-z0-9_-]{1,64}\/(?:review|ignore))$/.test(path));
@@ -283,7 +284,8 @@ export async function proxyBackend(request: Request, path: string) {
     for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
     const parsed: unknown = JSON.parse(new TextDecoder().decode(output));
     if (parsed === null || typeof parsed !== "object") throw new Error("invalid response");
-    if (gmailPath && !(autoPath ? parseGmailAuto(parsed) : inboxPath ? parseGmailInbox(parsed)
+    if (gmailPath && !(companyPath ? parseCompanyView(parsed, companyPath[1])
+      : autoPath ? parseGmailAuto(parsed) : inboxPath ? parseGmailInbox(parsed)
       : path === "/api/gmail/connect" ? parseGmailUrl(parsed) : parseGmailStatus(parsed))) {
       throw new Error("invalid gmail response");
     }

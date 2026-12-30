@@ -44,13 +44,22 @@ final class GoogleInboxSource implements GmailInbox.Source, AutoCloseable {
 
     @Override
     public Page fetch(GmailConsent.Access access, String pageToken, Instant after, Instant before) {
+        return search(access, pageToken, after, before,
+                "-in:sent -in:drafts {채용 서류전형 면접 합격 불합격 전형결과 코딩테스트}");
+    }
+
+    @Override
+    public Page fetchCompany(GmailConsent.Access access, String company, Instant after, Instant before) {
+        return search(access, null, after, before, "-in:sent -in:drafts \"" + safeCompany(company) + "\"");
+    }
+
+    private Page search(GmailConsent.Access access, String pageToken, Instant after, Instant before, String terms) {
         long deadline = System.nanoTime() + Duration.ofSeconds(11).toNanos();
         try {
             if (!after.isBefore(before)) throw unavailable();
             String token = ((GoogleAccess) access).token().getTokenValue();
             // Gmail filters in seconds. Overlap the lower edge for id-based deduplication.
-            String query = "-in:sent -in:drafts {채용 서류전형 면접 합격 불합격 전형결과 코딩테스트}"
-                    + " after:" + (after.getEpochSecond() - 1) + " before:" + before.getEpochSecond();
+            String query = terms + " after:" + (after.getEpochSecond() - 1) + " before:" + before.getEpochSecond();
             String path = "?maxResults=" + PAGE_SIZE + "&fields=messages(id),nextPageToken,resultSizeEstimate&q=" + encode(query)
                     + (pageToken == null ? "" : "&pageToken=" + encode(validToken(pageToken)));
             JsonNode list = get(path, token, deadline);
@@ -121,6 +130,23 @@ final class GoogleInboxSource implements GmailInbox.Source, AutoCloseable {
     private static String validToken(String token) {
         if (token == null || token.isBlank() || token.length() > 2048) throw unavailable();
         return token;
+    }
+
+    private static String safeCompany(String company) {
+        if (company == null || company.isEmpty() || company.length() > 100) throw new GmailInbox.InvalidCompany();
+        boolean letterOrDigit = false;
+        for (int i = 0; i < company.length(); ) {
+            int cp = company.codePointAt(i);
+            i += Character.charCount(cp);
+            if (Character.isLetter(cp) || Character.isDigit(cp)) {
+                letterOrDigit = true;
+                continue;
+            }
+            if (cp == '㈜' || cp == ' ' || cp == '(' || cp == ')' || cp == '.' || cp == '&' || cp == '-' || cp == ',') continue;
+            throw new GmailInbox.InvalidCompany();
+        }
+        if (!letterOrDigit) throw new GmailInbox.InvalidCompany();
+        return company;
     }
 
     private static String encode(String text) {

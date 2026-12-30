@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 const origin = "http://localhost:3000";
 const api = origin + "/api/gmail/";
 const checks = [
+  ["POST", "company/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 403],
+  ["POST", "company/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?q=test", 404],
+  ["POST", "company/invalid", 404],
   ["GET", "auto", 401],
   ["GET", "auto?extra=1", 404],
   ["POST", "auto/enable", 403],

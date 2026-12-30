@@ -22,11 +22,116 @@ class GmailInboxServiceTests {
     private final UUID owner = UUID.randomUUID();
     private GmailConsent.Access grant = () -> now.plusSeconds(3600);
 
+    private final Grants grants = mock(Grants.class);
+
     private GmailInboxService service(Source source) {
         when(clock.instant()).thenReturn(now);
-        var grants = mock(Grants.class);
         when(grants.activeAccess(owner)).thenAnswer(call -> grant);
         return new GmailInboxService(grants, source, applications, clock);
+    }
+
+    private UUID submitted() {
+        UUID target = UUID.randomUUID();
+        var view = mock(ApplicationView.class);
+        when(view.companyName()).thenReturn("지원회사");
+        when(view.submissionStatus()).thenReturn("SUBMITTED");
+        when(applications.detail(owner, target)).thenReturn(view);
+        return target;
+    }
+
+    @Test
+    void companySearchPreservesDecisionsAndRegularWindowDuringRetry() {
+        UUID target = submitted(), other = submitted();
+        var source = mock(Source.class);
+        var inbox = service(source);
+        var samples = IntStream.range(0, 6).mapToObj(i -> new Sample("m" + i, "서류", "")).toList();
+        Instant lower = now.minusSeconds(30L * 86400);
+        when(source.fetch(grant, null, lower, now)).thenReturn(new Page(samples.subList(0, 3), "next"));
+        when(source.fetch(grant, "next", lower, now)).thenThrow(new IllegalStateException())
+                .thenReturn(new Page(List.of(new Sample("last", "메일", "")), null));
+        inbox.sync(owner);
+        inbox.link(owner, "m0", target);
+        inbox.link(owner, "m1", other);
+        inbox.sync(owner);
+        var plan = inbox.enable(owner);
+        when(clock.instant()).thenReturn(now.plusSeconds(10));
+        when(source.fetchCompany(grant, "지원회사", lower.plusSeconds(10), now.plusSeconds(10))).thenAnswer(call -> {
+            assertThrows(Conflict.class, () -> inbox.sync(owner));
+            inbox.pollDue();
+            inbox.ignore(owner, "m2");
+            return new Page(samples, "company-token");
+        });
+        var found = inbox.company(owner, target);
+        assertEquals(List.of("m0", "m3", "m4"), found.ids());
+        assertTrue(found.more());
+        assertTrue(found.inbox().failed());
+        assertTrue(found.inbox().hasMore());
+        assertNull(found.inbox().lastSuccessAt());
+        assertEquals(plan, inbox.autoStatus(owner));
+        assertNull(found.inbox().messages().getLast().applicationId());
+        var done = inbox.sync(owner);
+        assertEquals(now, done.lastSuccessAt());
+        assertEquals(List.of("m0", "m1", "m2", "last", "m3", "m4"),
+                done.messages().stream().map(Message::id).toList());
+    }
+
+    @Test
+    void companyRequiresSubmittedApplicationAndActiveGrant() {
+        var source = mock(Source.class);
+        var inbox = service(source);
+        UUID target = UUID.randomUUID();
+        var view = mock(ApplicationView.class);
+        when(view.submissionStatus()).thenReturn("PREPARING");
+        when(applications.detail(owner, target)).thenThrow(new ApplicationFailure.Missing()).thenReturn(view);
+        assertThrows(Missing.class, () -> inbox.company(owner, target));
+        assertThrows(Conflict.class, () -> inbox.company(owner, target));
+        grant = null;
+        assertThrows(Conflict.class, () -> inbox.company(owner, target));
+        verifyNoInteractions(source);
+    }
+
+    @Test
+    void companyFailuresLeaveInboxUntouchedAndRejectExpiredGrant() {
+        var target = submitted();
+        var source = mock(Source.class);
+        var inbox = service(source);
+        var before = inbox.get(owner);
+        when(source.fetchCompany(eq(grant), eq("지원회사"), any(), any()))
+                .thenThrow(new InvalidCompany(), new IllegalStateException(), new GrantRejected());
+        assertThrows(InvalidCompany.class, () -> inbox.company(owner, target));
+        assertThrows(ProviderFailure.class, () -> inbox.company(owner, target));
+        assertEquals(before, inbox.get(owner));
+        assertThrows(Conflict.class, () -> inbox.company(owner, target));
+        verify(grants).reject(owner, grant);
+    }
+
+    @Test
+    void companyDiscardsResultsAfterReconnect() {
+        var target = submitted();
+        var source = mock(Source.class);
+        var inbox = service(source);
+        when(source.fetchCompany(eq(grant), eq("지원회사"), any(), any())).thenAnswer(call -> {
+            grant = () -> now.plusSeconds(100);
+            return new Page(List.of(new Sample("stale", "메일", "")), null);
+        });
+        assertThrows(Conflict.class, () -> inbox.company(owner, target));
+        assertTrue(inbox.get(owner).messages().isEmpty());
+    }
+
+    @Test
+    void companyOnlyReturnsIdsRetainedUnderInboxLimit() {
+        var target = submitted();
+        var source = mock(Source.class);
+        var inbox = service(source);
+        var samples = IntStream.range(0, 100).mapToObj(i -> new Sample("m" + i, "메일", "")).toList();
+        when(source.fetch(eq(grant), isNull(), any(), any())).thenReturn(new Page(samples, "next"));
+        inbox.sync(owner);
+        when(source.fetchCompany(eq(grant), eq("지원회사"), any(), any()))
+                .thenReturn(new Page(List.of(samples.getFirst(), new Sample("extra", "메일", "")), null));
+        var found = inbox.company(owner, target);
+        assertEquals(List.of("m0"), found.ids());
+        assertEquals(100, found.inbox().messages().size());
+        assertFalse(found.more());
     }
 
     @Test

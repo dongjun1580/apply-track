@@ -143,6 +143,7 @@ async function demoApi(cdp, params, path, method) {
   return fulfill(cdp, requestId, json(200, demo));
 }
 
+let companyCalls = 0;
 const gmail = {lastSuccessAt:STAMP,failed:false,hasMore:false,messages:[
   {id:"m1",subject:"지원 연결 테스트",result:"PASSED",applicationId:null,ignored:false},
 ]};
@@ -150,6 +151,12 @@ async function handleApi(cdp, params, parsed) {
   const method = String(params.request?.method || "GET").toUpperCase();
   const pathname = parsed.pathname;
   const requestId = params.requestId;
+  if (pathname === "/api/gmail/company/" + APP_ID && method === "POST" && csrfOk(params)
+      && !params.request.postData && !parsed.search) {
+    companyCalls++;
+    if (companyCalls === 1) return fulfill(cdp,requestId,json(422,{}));
+    return fulfill(cdp,requestId,json(200,{inbox:gmail,ids:companyCalls === 2 ? [] : ["m1"],more:companyCalls > 2}));
+  }
   if (pathname === "/api/gmail/inbox" && method === "GET") return fulfill(cdp, requestId, json(200,gmail));
   if (pathname === `/api/gmail/messages/m1/link/${APP_ID}` && method === "POST" && csrfOk(params) && !params.request.postData) {
     gmail.messages[0].applicationId = APP_ID;
@@ -414,8 +421,18 @@ async function exercise(cdp, pageUrl) {
   gmail.messages[0].applicationId = null;
   await evaluate(cdp,'[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText==="목록 새로고침").click()');
   await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결"),8000,"gmail candidate");
-  await clickButton(cdp,"이 지원에 연결");
   const gmailClick = text => evaluate(cdp, `[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText.trim()===${JSON.stringify(text)} && !b.disabled)?.click()`);
+  if (companyCalls) throw new Error("unexpected company search");
+  for (const text of ["저장된 회사명의 길이", "회사명 검색 결과가 없습니다.", "추가 결과는 Gmail에서 확인하세요."]) {
+    await gmailClick("회사명으로 추가 검색");
+    await waitIdle(cdp,ui => ui.body.includes(text) && ui.body.includes("이 지원에 연결"),5000,"company feedback");
+  }
+  if (companyCalls !== 3 || gmail.messages[0].applicationId || mock.writes !== originalWrites
+    || !await evaluate(cdp,'document.querySelector("[data-company-match=true]")?.dataset.gmailId === "m1"')) {
+    throw new Error("unexpected company selection");
+  }
+  pass("gmail-company-retry-empty-match");
+  await clickButton(cdp,"이 지원에 연결");
   await waitFor(() => evaluate(cdp,'document.querySelector("#gmail-inbox").innerText.includes("결과 입력")'),5000,"gmail link");
   if (gmail.messages[0].applicationId !== APP_ID || mock.writes !== originalWrites) throw new Error("unexpected link");
   pass("gmail-link-only");
