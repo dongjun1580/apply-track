@@ -207,7 +207,7 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
                 int end = Character.isHighSurrogate(subject.charAt(199)) ? 199 : 200;
                 subject = subject.substring(0, end);
             }
-            additions.putIfAbsent(sample.id(), new Message(sample.id(), subject, classify(sample), null, false));
+            additions.putIfAbsent(sample.id(), new Message(sample.id(), subject, GmailResultClassifier.classify(sample), null, false));
         }
         var merged = new LinkedHashMap<String, Message>();
         int index = 0;
@@ -224,23 +224,6 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
             box.success = box.upper;
             box.upper = null;
         }
-    }
-
-    private static final Pattern PASS = Pattern.compile("(?:^| )합격하셨습니다(?=[.!。]| |$)");
-    private static final Pattern FAIL = Pattern.compile("(?:^| )불합격하셨습니다(?=[.!。]| |$)");
-    private static final Pattern AMBIGUOUS = Pattern.compile("정정|오발송|취소|예시|경우|여부|아닙|아니|않|미 ?합격|불 합격|[?＞>“”‘’「」『』'\"]");
-    private static final Pattern LOOKUP = Pattern.compile("결과.{0,40}(?:사이트|홈페이지|페이지).{0,32}확인");
-
-    private static Result classify(Sample sample) {
-        String text = (sample.subject() + ". " + (sample.snippet() == null ? "" : sample.snippet())).strip()
-                .replaceAll("\\s+", " ");
-        boolean lookup = LOOKUP.matcher(text).find();
-        boolean pass = PASS.matcher(text).find();
-        boolean fail = FAIL.matcher(text).find();
-        if (AMBIGUOUS.matcher(text).find() || pass && fail || lookup && (pass || fail)) return Result.UNKNOWN;
-        if (lookup) return Result.LOOKUP;
-        if (pass) return text.contains("불합격") ? Result.UNKNOWN : Result.PASSED;
-        return fail ? Result.FAILED : Result.UNKNOWN;
     }
 
     @Override
