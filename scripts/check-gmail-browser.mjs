@@ -8,7 +8,7 @@ const prefix = "gmail-browser-";
 const profile = createOwnedProfile(prefix);
 const base = "http://localhost:3000";
 let child, cdp, failure, count = 0;
-let state = { enabled: false, connected: false };
+let state = { enabled: false, connected: false, expiresAt: null };
 const auto = {enabled:false, running:false, failures:0, nextCheckAt:null};
 let connects = 0, syncs = 0;
 const inbox = { failed: false, hasMore: false, lastSuccessAt: null, messages: [] };
@@ -35,6 +35,9 @@ async function intercept({requestId, request}) {
       auto.failures = 0;
       data = auto;
     } else if (url.pathname === "/api/gmail/sync") {
+      if (!state.connected) {
+        return cdp.send("Fetch.fulfillRequest",{requestId,responseCode:409,body:Buffer.from("{}").toString("base64")});
+      }
       syncs++;
       inbox.failed = syncs === 2;
       inbox.hasMore = syncs < 3;
@@ -52,7 +55,7 @@ async function intercept({requestId, request}) {
       data = {authorizationUrl:"https://example.invalid/untrusted"};
     } else {
       assert.equal(url.pathname, "/api/gmail/disconnect");
-      data = state = {enabled:true,connected:false};
+      data = state = {enabled:true,connected:false,expiresAt:null};
     }
   } else assert.equal(url.pathname, "/api/gmail/status");
   await cdp.send("Fetch.fulfillRequest", {requestId, responseCode:200,
@@ -100,8 +103,11 @@ try {
   assert.equal(await evaluate(cdp,"location.origin"),base);
   count++;
   state.connected = true;
+  state.expiresAt = new Date(Date.now()+300000).toISOString();
   await click("상태 다시 확인");
   await see("연결 해제");
+  await see("곧 연결이 만료됩니다");
+  assert.equal(await evaluate(cdp,'document.querySelector("#gmail-expiry time").dateTime'), state.expiresAt);
   await see("자동 확인 켜기");
   assert.equal(auto.enabled,false);
   await click("자동 확인 켜기");
@@ -130,18 +136,41 @@ try {
   await click("연결 해제");
   await see("연결을 해제했습니다");
   assert.equal(state.connected,false);
+  assert.equal(await evaluate(cdp,'document.querySelector("#gmail-reconnect") === null'),true);
   state.connected = true;
+  state.expiresAt = new Date(Date.now()+300000).toISOString();
   await click("상태 다시 확인");
   await see("자동 확인 켜기");
   await click("자동 확인 켜기");
   await see("자동 확인 끄기");
   state.connected = false;
+  state.expiresAt = null;
   auto.enabled = false;
   auto.nextCheckAt = null;
   await click("자동 확인 상태 새로고침");
   await see("연결 안 됨");
   assert.equal(await evaluate(cdp, 'document.querySelector("#gmail-auto") === null'), true);
   if (failure) throw failure;
+  await see("Gmail 다시 연결");
+  await see("자동 확인을 다시 켜 주세요");
+  // A new consent must not restore the previous automatic check setting.
+  state = {enabled:true,connected:true,expiresAt:new Date(Date.now()+3600000).toISOString()};
+  await click("상태 다시 확인");
+  await see("자동 확인 켜기");
+  assert.equal(await evaluate(cdp,'document.querySelector("#gmail-reconnect") === null'),true);
+  await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
+  await see("채용 메일 확인");
+  state = {enabled:true,connected:false,expiresAt:null};
+  await click("채용 메일 확인");
+  await see("Gmail 다시 연결");
+  assert.equal(await evaluate(cdp,'document.querySelector("#gmail-inbox") === null'), true);
+  // Server reports expiry during idle use, with automatic checks off.
+  state = {enabled:true,connected:true,expiresAt:new Date(Date.now()+3000).toISOString()};
+  await click("상태 다시 확인");
+  await see("곧 연결이 만료됩니다");
+  state = {enabled:true,connected:false,expiresAt:null};
+  await see("Gmail 다시 연결");
+  assert.equal(connects,1);
   await waitFor(() => interrupted.every(id => cancelled.has(id)), 2000, "confirmed cancelled reads");
   if (failure) throw failure;
   console.log("PASS",count);

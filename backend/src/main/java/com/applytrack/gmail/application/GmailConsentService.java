@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class GmailConsentService implements GmailConsent {
+public final class GmailConsentService implements GmailConsent, GmailInbox.Grants {
     private static final class Attempt {
         final String session;
         final Instant deadline;
@@ -33,13 +33,21 @@ public final class GmailConsentService implements GmailConsent {
         tokens.values().removeIf(t -> !t.expiresAt().isAfter(now));
     }
 
+    @Override
     public Access activeAccess(UUID owner) {
         var token = tokens.get(owner);
         return provider.enabled() && token != null && token.expiresAt().isAfter(clock.instant()) ? token : null;
     }
 
+    @Override
+    public void reject(UUID owner, Access rejected) {
+        // An older request can finish after the user has connected again.
+        tokens.computeIfPresent(owner, (key, current) -> current == rejected ? null : current);
+    }
+
     public Status status(UUID owner) {
-        return new Status(provider.enabled(), activeAccess(owner) != null);
+        Access current = activeAccess(owner);
+        return new Status(provider.enabled(), current != null, current == null ? null : current.expiresAt());
     }
 
     public synchronized Start start(UUID owner, String session) {

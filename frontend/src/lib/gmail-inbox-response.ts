@@ -40,7 +40,7 @@ function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
-function isIsoInstantZ(value: unknown): value is string {
+export function isIsoInstantZ(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = INSTANT.exec(value);
   if (!match) return false;

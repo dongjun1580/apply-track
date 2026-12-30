@@ -2,6 +2,8 @@ import { readCsrf, readJson } from "./browser-api";
 import { parseGmailInbox, type GmailInbox } from "./gmail-inbox-response";
 export type { GmailInbox };
 
+export class GmailInboxConflict extends Error {}
+
 export async function gmailInbox(action?: "sync" | "ignore" | "link", id?: string,
   applicationId?: string): Promise<GmailInbox> {
   let path = "/api/gmail/inbox";
@@ -18,6 +20,7 @@ export async function gmailInbox(action?: "sync" | "ignore" | "link", id?: strin
     method: csrf ? "POST" : "GET", cache: "no-store", redirect: "error",
     headers: csrf ? { [csrf.headerName]: csrf.token } : {},
   });
+  if (response.status === 409) throw new GmailInboxConflict();
   const inbox = response.ok && parseGmailInbox(await readJson(response));
   if (!inbox) throw new Error("Gmail 연결과 메일 상태를 다시 확인하세요.");
   return inbox;

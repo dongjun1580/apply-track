@@ -96,6 +96,6 @@ export default function GmailMailbox({ recheck }: { recheck: () => void }) {
         <button type="button" disabled={saving} onClick={() => void refresh()}>자동 확인 상태 새로고침</button>
       </div>
     </section>
-    <GmailInboxPanel auto={auto} />
+    <GmailInboxPanel auto={auto} recheck={recheck} />
   </>;
 }

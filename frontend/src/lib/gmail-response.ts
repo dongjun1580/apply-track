@@ -1,9 +1,12 @@
+import { isIsoInstantZ } from "./gmail-inbox-response.ts";
+
 export type GmailStatus = {
   enabled: boolean;
   connected: boolean;
+  expiresAt: string | null;
 };
 
-const STATUS_KEYS = ["enabled", "connected"] as const;
+const STATUS_KEYS = ["enabled", "connected", "expiresAt"] as const;
 const URL_KEYS = ["authorizationUrl"] as const;
 const AUTH_PREFIX = "https://accounts.google.com/o/oauth2/v2/auth?";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -55,7 +58,17 @@ function isSafeGmailAuthorizationUrl(value: string): boolean {
 export function parseGmailStatus(value: unknown): GmailStatus | null {
   if (!isRecord(value) || !exact(value, STATUS_KEYS)) return null;
   if (typeof value.enabled !== "boolean" || typeof value.connected !== "boolean") return null;
-  return { enabled: value.enabled, connected: value.connected };
+  if (value.connected && !value.enabled) return null;
+  if (value.connected) {
+    if (!isIsoInstantZ(value.expiresAt)) return null;
+  } else if (value.expiresAt !== null) {
+    return null;
+  }
+  return {
+    enabled: value.enabled,
+    connected: value.connected,
+    expiresAt: value.expiresAt as string | null,
+  };
 }
 
 export function parseGmailUrl(value: unknown): string | null {

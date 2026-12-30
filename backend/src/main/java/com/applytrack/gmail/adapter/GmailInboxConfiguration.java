@@ -13,7 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 class GmailInboxConfiguration {
     @Bean
     GmailInboxService gmailInbox(GmailConsentService consent, GmailInbox.Source source, ApplicationStore store, Clock clock) {
-        return new GmailInboxService(consent::activeAccess, source, store, clock);
+        return new GmailInboxService(consent, source, store, clock);
     }
 
     @Bean
