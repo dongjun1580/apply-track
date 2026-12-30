@@ -39,3 +39,15 @@
 실제 Google 로그인에는 OAuth 웹 클라이언트와 정확한 redirect URI 등록이 필요하다. Client ID·Client Secret은 로컬 비밀 설정에 공급하고 비밀번호·원문 토큰·비밀값을 채팅이나 Git에 넣지 않는다. 이 문서 작성으로 Google Cloud 프로젝트·클라이언트·과금 자원을 생성하지 않았다.
 
 미인증·CSRF·로그아웃·동일 계정 재연결·동시 계정 생성·다른 이용자의 지원 접근을 테스트했다. 테스트용 신뢰된 principal 주입은 실제 Google 브라우저 로그인 성공과 다르다. Google 설정 후 실제 인증 성공/취소/실패와 세션 연결을 추가 검증한다.
+
+## Gmail 임시 연결 동의
+
+기존 Google 로그인은 변경하지 않는다. 지원 목록의 Gmail 연결 화면(`/gmail`)은 별도 동의를 받는다. 기본값은 비활성이다. 연결을 시험할 때만 기존 웹 클라이언트에 `http://localhost:8080/api/gmail/callback`을 승인된 리디렉션 URI로 추가하고 기존 로그인 URI는 유지한다. Google 프로젝트에서 Gmail API와 동의 화면, 테스트 사용자, [읽기 전용 범위](https://developers.google.com/workspace/gmail/api/auth/scopes)를 확인한다. [Google 웹 서버 OAuth 안내](https://developers.google.com/identity/protocols/oauth2/web-server)에 따라 등록 주소와 실제 콜백을 일치시킨다.
+
+기존 로그인 자격 증명을 사용한다. 로컬 .env에서 GMAIL_CONSENT_ENABLED=true를 설정하고 필요하면 GMAIL_REDIRECT_URI를 변경한 뒤 `docker compose up -d --no-deps --wait --wait-timeout 600 backend`로 적용한다. 실계정 연동 없이도 모의 메일함은 독립적으로 사용할 수 있다.
+
+- 로그인 후 GET /api/gmail/status에서 설정 가능 여부와 연결 상태를 확인한다. 주소창 결과만으로 성공을 표시하지 않는다.
+- Origin과 CSRF를 확인한 POST /api/gmail/connect에서 Google 동의 URL을 발급한다. 5분 유효한 일회성 state, 서비스 사용자, 세션, PKCE를 묶는다. 다시 시도하면 이전 요청은 무효다.
+- 직접 백엔드로 돌아오는 GET /api/gmail/callback은 고정된 화면으로만 복귀한다. 취소·실패 시 재시도할 수 있다. 서버는 읽기 전용 액세스 토큰을 메모리에만 임시 보관하고 만료 시 정리한다.
+- POST /api/gmail/disconnect로 이 서비스의 임시 연결과 진행 중인 동의를 제거한다. Google 계정에서 승인 자체를 철회하는 기능은 별도다. 서버 재시작 시 임시 연결은 사라진다.
+- 자동 갱신, 실제 메일 조회·분석, 장기 저장은 구현 범위에 포함되지 않는다. 실제 동의는 읽기 권한이 전체 메일에 적용된다는 점을 확인하고 진행한다.
