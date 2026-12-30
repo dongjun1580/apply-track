@@ -1,5 +1,6 @@
 "use client";
 
+import GmailInboxPanel from "@/app/gmail/gmail-inbox-panel";
 import MailDemo from "./mail-demo";
 import MailPreview from "./mail-preview";
 import Link from "next/link";
@@ -577,6 +578,23 @@ export default function ProgressScreen({
     }
   }
 
+  const mailProps = {
+    stages: items,
+    disabled: busy || reloading || conflict || createRetry,
+    planningLink: <Link href={`/applications/${applicationId}/planning`} onClick={guardNavigation}>결과 조회 할 일 등록 화면으로</Link>,
+    onApply(id: string, result: "PASSED" | "FAILED") {
+      const item = items.find(stage => stage.id === id);
+      if (!item && id !== "new") return false;
+      const draft = item ? stageDrafts[item.id] ?? draftFromStage(item) : createDraft;
+      if (draft.result !== "UNKNOWN" && draft.result !== result &&
+        !window.confirm("이미 선택한 전형 결과를 바꿀까요? 저장 전까지는 반영되지 않습니다.")) return false;
+      if (item) changeStageDraft(item.id, { ...draft, result });
+      else changeCreateDraft({ ...draft, result });
+      document.getElementById(item ? `stage-result-${item.id}` : "create-title")?.focus();
+      return true;
+    },
+  };
+
   return <>
     <section aria-label="로그인 상태">
       <p id="login-status" role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
@@ -599,20 +617,11 @@ export default function ProgressScreen({
       {progress.submissionStatus === "PREPARING" && <p className="note">
         준비 중인 지원은 전형·결과를 조회만 할 수 있습니다. 지원 상세에서 지원 완료를 기록한 뒤 직접 기록해 주세요.
       </p>}
-      {writable && signedIn && !loadFailed && [MailPreview, MailDemo].map((Panel, index) => <Panel key={applicationId + "-" + index} stages={items}
-        disabled={busy || reloading || conflict || createRetry}
-        planningLink={<Link href={`/applications/${applicationId}/planning`} onClick={guardNavigation}>결과 조회 할 일 등록 화면으로</Link>}
-        onApply={(id, result) => {
-          const item = items.find(stage => stage.id === id);
-          if (!item && id !== "new") return false;
-          const draft = item ? stageDrafts[item.id] ?? draftFromStage(item) : createDraft;
-          if (draft.result !== "UNKNOWN" && draft.result !== result &&
-            !window.confirm("이미 선택한 전형 결과를 바꿀까요? 저장 전까지는 반영되지 않습니다.")) return false;
-          if (item) changeStageDraft(item.id, { ...draft, result });
-          else changeCreateDraft({ ...draft, result });
-          document.getElementById(item ? `stage-result-${item.id}` : "create-title")?.focus();
-          return true;
-        }} />)}
+      {writable && signedIn && !loadFailed && <div key={applicationId}>
+        <GmailInboxPanel progress={{ ...mailProps, applicationId, guardNavigation }} />
+        <MailPreview {...mailProps} />
+        <MailDemo {...mailProps} />
+      </div>}
       <section className="status-card" aria-label="전체 결과">
         <h2>전체 최종 결과</h2>
         <p>현재 전체 상태: {OVERALL_LABELS[progress.overallStatus]} · 저장 번호 {progress.revision}</p>
