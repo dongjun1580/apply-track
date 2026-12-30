@@ -64,6 +64,9 @@
 @media (max-width: 520px) {
   .panel, .list li { padding: 12px; }
   .actions button, .actions select { width: 100%; }
+  .linkTarget { padding: 10px 12px; }
+  .linkTarget dl > div { grid-template-columns: 1fr; gap: 0; }
+  .linkRow { flex-basis: 100%; }
 }
 
 .scope { border-block: 1px solid #cadfd5; font-size: .92rem; }
@@ -75,6 +78,71 @@
 .empty p { margin: 6px 0 0; color: #425b51; }
 .empty strong { display: block; margin-top: 10px; color: #185842; font-size: .9rem; }
 .list:empty { display: none; }
+.linkTarget {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid #c5ddd0;
+  border-radius: 12px;
+  background: #eef6f1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.linkTarget h3 {
+  margin: 0 0 6px;
+  font-size: .95rem;
+  color: #155640;
+}
+.linkTarget dl {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.linkTarget dl > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.linkTarget dt {
+  color: #425b51;
+  font-size: .85rem;
+}
+.linkTarget dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.linkTargetBeside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  flex: 1 1 12rem;
+  color: #425b51;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.linkTargetKicker {
+  font-weight: 700;
+  color: #155640;
+}
+.linkTargetPair {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.linkTargetPair > span {
+  color: #5a7268;
+}
 .company {
   margin-top: 14px;
   border-radius: 12px;
