@@ -108,7 +108,7 @@ public class LetterController {
                 user.requireUserId(),
                 applicationId,
                 letterId,
-                new ConfirmLetterInput(body.revision(), answers, body.reviewed(), body.siteLimitsReviewed())
+                new ConfirmLetterInput(body.revision(), answers, body.reviewed())
         );
     }
 

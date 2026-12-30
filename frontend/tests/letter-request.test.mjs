@@ -61,18 +61,16 @@ const snapshot = [{
   text: "",
 }];
 
-test("builds confirmation only with both reviews, non-blank answers, and known character limits", () => {
+test("builds confirmation only with answer review, non-blank answers, and known character limits", () => {
   assert.deepEqual(letterForkPayload(requestId), { requestId });
   assert.equal(letterForkPayload("not-a-uuid"), null);
-  assert.equal(letterConfirmationPayload(1, [{ questionId, text: "답변" }], snapshot, false, true), null);
-  assert.equal(letterConfirmationPayload(1, [{ questionId, text: "답변" }], snapshot, true, false), null);
-  assert.equal(letterConfirmationPayload(1, [{ questionId, text: " \n\t" }], snapshot, true, true), null);
-  assert.equal(letterConfirmationPayload(1, [{ questionId, text: "가나다라" }], snapshot, true, true), null);
-  assert.deepEqual(letterConfirmationPayload(1, [{ questionId, text: "답\r\n변" }], snapshot, true, true), {
+  assert.equal(letterConfirmationPayload(1, [{ questionId, text: "답변" }], snapshot, false), null);
+  assert.equal(letterConfirmationPayload(1, [{ questionId, text: " \n\t" }], snapshot, true), null);
+  assert.equal(letterConfirmationPayload(1, [{ questionId, text: "가나다라" }], snapshot, true), null);
+  assert.deepEqual(letterConfirmationPayload(1, [{ questionId, text: "답\r\n변" }], snapshot, true), {
     revision: 1,
     answers: [{ questionId, text: "답\n변" }],
     reviewed: true,
-    siteLimitsReviewed: true,
   });
   assert.match(confirmationAnswersIssue([{ questionId, text: "가나다라" }], snapshot) ?? "", /제한/);
   assert.equal(confirmationAnswersIssue([{ questionId, text: "가나" }], [{

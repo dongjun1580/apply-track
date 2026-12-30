@@ -185,7 +185,7 @@ class LetterHttpTests {
                         .with(user)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":0,"answers":[{"questionId":"%s","text":"확정"}],"reviewed":true,"siteLimitsReviewed":true}
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정"}],"reviewed":true}
                                 """.formatted(questionId)))
                 .andExpect(status().isForbidden());
 
@@ -193,7 +193,7 @@ class LetterHttpTests {
                         .with(user).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":0,"answers":[{"questionId":"%s","text":"   "}],"reviewed":true,"siteLimitsReviewed":true}
+                                {"revision":0,"answers":[{"questionId":"%s","text":"   "}],"reviewed":true}
                                 """.formatted(questionId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
@@ -202,7 +202,7 @@ class LetterHttpTests {
                         .with(user).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":true,"siteLimitsReviewed":false}
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":false}
                                 """.formatted(questionId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_LETTER"));
@@ -220,7 +220,7 @@ class LetterHttpTests {
                         .with(user).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":true,"siteLimitsReviewed":true}
+                                {"revision":0,"answers":[{"questionId":"%s","text":"확정 답"}],"reviewed":true}
                                 """.formatted(questionId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
@@ -290,7 +290,7 @@ class LetterHttpTests {
                         .with(user).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":0,"answers":[{"questionId":"%s","text":"가가가"}],"reviewed":true,"siteLimitsReviewed":true}
+                                {"revision":0,"answers":[{"questionId":"%s","text":"가가가"}],"reviewed":true}
                                 """.formatted(limitedQuestion)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ANSWER_LIMIT_EXCEEDED"));

@@ -62,18 +62,23 @@ function AnswerCounts({ text, answer }: { text: string; answer: LetterAnswerView
     return <p className="note">제어 문자가 있거나 20000자를 넘어 글자 수를 계산하지 않습니다.</p>;
   }
   const counts = answerCountView(normalized, answer.limitValue, answer.limitUnit, answer.spacePolicy);
-  return <>
-    <p>코드 포인트: 공백 포함 {counts.includedCodePoints} · 공백 제외 {counts.excludedCodePoints}</p>
-    <p>UTF-8 참고 바이트: {counts.utf8Bytes}</p>
-    {counts.characterLimit !== null && counts.appliedCodePoints !== null && <p>
-      적용 글자 수: {counts.appliedCodePoints} / {counts.characterLimit}
-      {counts.characterLimitExceeded ? " · 제한 초과" : ""}
-    </p>}
-    {answer.limitUnit === "BYTES" && <p>
-      사이트 바이트 제한: {answer.limitValue ?? "없음"} · UTF-8 참고 값이며 사이트 통과 여부는 판정하지 않습니다.
-    </p>}
-    {counts.warnings.map(warning => <p key={warning} className="note">{warning}</p>)}
-  </>;
+  const bytes = answer.limitUnit === "BYTES";
+  const used = bytes ? counts.utf8Bytes : counts.appliedCodePoints ?? counts.includedCodePoints;
+  const limit = answer.limitValue;
+  const delta = limit === null ? null : limit - used;
+  const unit = bytes ? "바이트" : "자";
+  const reference = bytes || answer.spacePolicy === "UNKNOWN";
+  return <div id={`count-${answer.questionId}`} className={`answer-meter${delta !== null && delta < 0 ? " over" : ""}`}>
+    <div className="meter-row">
+      <strong>{used}{limit !== null && ` / ${limit}`}{unit}</strong>
+      <span>{bytes ? "UTF-8 참고" : answer.spacePolicy === "UNKNOWN" ? "공백 포함 기준 · 참고" : spacePolicyLabel(answer.spacePolicy)}</span>
+      {delta !== null && <b>{Math.abs(delta)}{unit} {delta < 0 ? "제한 초과" : "남음"}</b>}
+    </div>
+    {limit !== null && <progress aria-label={`${answer.position}번 답변 작성량`} max={limit} value={Math.min(used, limit)} />}
+    <small>공백 포함 {counts.includedCodePoints}자 · 공백 제외 {counts.excludedCodePoints}자
+      {reference && (bytes ? " · 사이트 인코딩에 따라 달라질 수 있습니다." : " · 공백 기준 미확인")}
+    </small>
+  </div>;
 }
 
 async function writeClipboard(text: string): Promise<boolean> {
@@ -111,7 +116,6 @@ export default function LetterScreen({
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
   const [reviewed, setReviewed] = useState(false);
-  const [siteLimitsReviewed, setSiteLimitsReviewed] = useState(false);
   const [confirmRetry, setConfirmRetry] = useState(false);
   const [forkRetry, setForkRetry] = useState(false);
   const [copyMessage, setCopyMessage] = useState("");
@@ -171,7 +175,6 @@ export default function LetterScreen({
       setConfirmRetry(false);
       setForkRetry(false);
       setReviewed(false);
-      setSiteLimitsReviewed(false);
       setCopyMessage("");
       setCopyFailed(false);
       setCopyFallback("");
@@ -232,7 +235,6 @@ export default function LetterScreen({
         setLoadFailed(false);
         setConflict(false);
         setReviewed(false);
-        setSiteLimitsReviewed(false);
       } catch (error) {
         if (!abort.signal.aborted && current === loadGeneration.current) {
           explicitReload.current = false;
@@ -278,7 +280,6 @@ export default function LetterScreen({
     confirmAttempt.current = null;
     setConfirmRetry(false);
     setReviewed(false);
-    setSiteLimitsReviewed(false);
     setFailed(false);
     setMessage("");
     setConflict(false);
@@ -375,9 +376,9 @@ export default function LetterScreen({
       setFailed(true); setMessage(issue);
       return;
     }
-    const payload = letterConfirmationPayload(view.revision, drafts, view.answers, reviewed, siteLimitsReviewed);
+    const payload = letterConfirmationPayload(view.revision, drafts, view.answers, reviewed);
     if (!payload) {
-      setFailed(true); setMessage("답변 검토와 실제 사이트 제한 확인을 모두 체크해 주세요. 작성 중인 답변은 유지됩니다.");
+      setFailed(true); setMessage("모든 문항의 답변을 검토해 주세요. 작성 중인 답변은 유지됩니다.");
       return;
     }
     const body = JSON.stringify(payload);
@@ -420,7 +421,6 @@ export default function LetterScreen({
       setView(applied.view);
       setDrafts(applied.drafts);
       setReviewed(false);
-      setSiteLimitsReviewed(false);
       setConflict(false);
       setMessage("자기소개서를 확정했습니다. 지원 상태는 바꾸지 않았습니다.");
     } catch (error) {
@@ -539,21 +539,16 @@ export default function LetterScreen({
       {view.status === "CONFIRMED" && <p className="note">확정 시각 {view.confirmedAt}. 확정본은 수정할 수 없습니다. 고치려면 새 초안을 만드세요.</p>}
       {readonly && view.status === "DRAFT" && <p className="note">지원 완료된 지원의 초안은 읽기만 할 수 있습니다. 초안 상태가 작성 중이어도 지원 완료이면 수정하지 않습니다.</p>}
       {readonly && view.status === "CONFIRMED" && parentStatus === "SUBMITTED" && <p className="note">지원 완료된 지원의 확정본은 읽기와 복사만 할 수 있습니다.</p>}
-      <p className="note">{view.origin === "AI" ? "생성 수정안을 가져와 만든 초안입니다." : "직접 작성 초안입니다."} 중간 저장은 공고별 글자 수·바이트 제한을 검사하지 않습니다. 확정 전에 이 앱의 글자 수 기준과 실제 사이트 제한을 확인합니다.</p>
-      <p className="note">{countBasisNote()}</p>
-
-      <section className="status-card" aria-labelledby="posting-heading">
-        <h2 id="posting-heading">고정된 공고</h2>
-        <p>{view.posting.companyName} · {view.posting.postingTitle}</p>
+      <details className="letter-context">
+        <summary>{view.posting.companyName} · {view.posting.postingTitle}</summary>
         <p>{snapshotText(view.posting.sourceUrl)}</p>
         <h3>상세 업무</h3>
         <p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(view.posting.jobDescription)}</p>
         <h3>자격 요건</h3>
         <p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(view.posting.qualifications)}</p>
-      </section>
-
-      <section className="status-card" aria-labelledby="input-heading">
-        <h2 id="input-heading">고정된 선택 문서</h2>
+      </details>
+      <details className="letter-context">
+        <summary>참고 서류 · {view.inputs.length}개</summary>
         {view.inputs.length === 0 && <p>이 초안을 만들 때 선택한 기본 문서가 없습니다.</p>}
         {view.inputs.map(input => {
           const href = letterDownloadPath(input.file.id);
@@ -565,11 +560,11 @@ export default function LetterScreen({
             <p><ExtractionEntryLink versionId={input.documentVersionId} /></p>
           </article>;
         })}
-      </section>
-
-      <section className="status-card" aria-labelledby="answer-heading">
-        <h2 id="answer-heading">문항과 답변</h2>
-        {readonly ? [...view.answers].sort((left, right) => left.position - right.position).map(answer => <article key={answer.questionId}>
+      </details>
+      <section className="letter-answers" aria-labelledby="answer-heading">
+        <h2 id="answer-heading">문항과 답변 · {view.answers.length}개</h2>
+        <details className="letter-basis"><summary>글자 수 계산 기준</summary><p>{countBasisNote()}</p></details>
+        {readonly ? [...view.answers].sort((left, right) => left.position - right.position).map(answer => <article className="answer-card" key={answer.questionId}>
           <h3>{answer.position}번 문항</h3>
           <p style={{ whiteSpace: "pre-wrap" }}>{answer.prompt}</p>
           <p>제한: {answer.limitValue === null ? "없음" : `${answer.limitValue} · ${limitUnitLabel(answer.limitUnit)}`}</p>
@@ -584,15 +579,13 @@ export default function LetterScreen({
         </article>) : <form onSubmit={saveAnswers}>
           {[...view.answers].sort((left, right) => left.position - right.position).map(answer => {
             const draft = drafts.find(item => item.questionId === answer.questionId);
-            return <fieldset key={answer.questionId} className="status-card">
+            return <fieldset key={answer.questionId} className="answer-card">
               <legend>{answer.position}번 문항</legend>
-              <p style={{ whiteSpace: "pre-wrap" }}>{answer.prompt}</p>
-              <p>제한: {answer.limitValue === null ? "없음" : `${answer.limitValue} · ${limitUnitLabel(answer.limitUnit)}`}</p>
-              <p>공백: {spacePolicyLabel(answer.spacePolicy)}</p>
+              <h3>{answer.prompt}</h3>
               <p>
-                <label htmlFor={`answer-${answer.questionId}`}>답변</label>
+                <label className="answer-label" htmlFor={`answer-${answer.questionId}`}>답변</label>
                 <textarea id={`answer-${answer.questionId}`} value={draft?.text ?? ""} maxLength={MAX_ANSWER_LENGTH}
-                  disabled={busy || reloading} rows={8} style={{ width: "100%" }}
+                  disabled={busy || reloading} rows={9} placeholder="이 문항에 대한 답변을 작성하세요." aria-describedby={`count-${answer.questionId}`}
                   onChange={event => changeAnswer(answer.questionId, event.target.value)} />
               </p>
               <AnswerCounts text={draft?.text ?? ""} answer={answer} />
@@ -605,9 +598,9 @@ export default function LetterScreen({
         </form>}
       </section>
 
-      {view.status === "DRAFT" && canConfirmLetter(parentStatus, view.status, confirmRetry) && <form className="status-card" onSubmit={confirmLetter}>
-        <h2>확정</h2>
-        <p className="note">확정은 현재 작성 중인 답변을 함께 저장합니다. 실패하면 입력은 유지됩니다. 실제 채용 사이트로 전송하지 않습니다.</p>
+      {view.status === "DRAFT" && canConfirmLetter(parentStatus, view.status, confirmRetry) && <form className="letter-confirm" onSubmit={confirmLetter}>
+        <h2>최종 검토</h2>
+        <p className="note">확정하면 답변이 저장되고 복사할 수 있습니다. 채용 사이트에 제출되지는 않습니다.</p>
         {confirmIssue && <p className="note">{confirmIssue}</p>}
         {confirmRetry && <p className="note">이전 확정 요청이 끝나지 않았습니다. 같은 내용으로 다시 시도해 주세요.</p>}
         <p>
@@ -618,14 +611,7 @@ export default function LetterScreen({
           </label>
         </p>
         <p>
-          <label htmlFor="letter-site-limits">
-            <input id="letter-site-limits" type="checkbox" checked={siteLimitsReviewed} disabled={busy || reloading}
-              onChange={event => { setSiteLimitsReviewed(event.target.checked); setFailed(false); setMessage(""); }} />
-            {" "}실제 채용 사이트의 제한·계산 기준과 답변을 확인했습니다.
-          </label>
-        </p>
-        <p>
-          <button type="submit" disabled={busy || reloading || !signedIn || Boolean(confirmIssue) || !reviewed || !siteLimitsReviewed}>
+          <button type="submit" disabled={busy || reloading || !signedIn || Boolean(confirmIssue) || !reviewed}>
             {busy ? "확정 중" : confirmRetry ? "같은 내용으로 다시 확정" : "자기소개서 확정"}
           </button>
         </p>

@@ -173,9 +173,9 @@ ID는 클라이언트가 해석하지 않는 문자열로 다룬다. 지원·내
 | `POST /api/applications/{applicationId}/letters/{letterId}/fork` | 201, 원본 고정 입력을 복사한 새 DRAFT | 409 `LETTER_NOT_CONFIRMED`/`REQUEST_CONFLICT`/`PREPARATION_CLOSED` |
 | `POST /api/applications/{id}/submitted-documents`에 `letterVersionId` | 201, 파일 버전 또는 확정 자기소개서 중 하나 | 400, 404 `LETTER_NOT_FOUND`, 409 `LETTER_NOT_CONFIRMED`/`SUBMITTED_DOCUMENT_EXISTS`/`APPLICATION_NOT_SUBMITTED` |
 
-확정 본문은 `{revision,answers:[{questionId,text}],reviewed:true,siteLimitsReviewed:true}`다. 답변 정규화·전체 문항 ID·길이/제어문자 검사는 중간 저장과 같다. 모든 답변은 공백만으로 비어 있으면 안 되고, 두 확인 값은 true여야 한다. 지원 PREPARING·초안 DRAFT·정확한 revision에서 답변 전체 저장, CONFIRMED, `confirmedAt`, 초안 revision 1회 증가를 한 트랜잭션으로 처리한다. 이미 CONFIRMED이고 정규화 답변이 같으면 오래된 revision이나 SUBMITTED에서도 기존 결과를 반환한다. 다른 답변이면 409 `LETTER_CONFIRMED`다. 확정본의 답변 PUT은 같은 답변 재시도만 허용한다. 확정 실패는 답변까지 전부 롤백한다. 잠금 순서는 지원→초안이다.
+확정 본문은 `{revision,answers:[{questionId,text}],reviewed:true}`다. 답변 정규화·전체 문항 ID·길이/제어문자 검사는 중간 저장과 같다. 모든 답변은 공백만으로 비어 있으면 안 되고, 답변 검토 값은 true여야 한다. 지원 PREPARING·초안 DRAFT·정확한 revision에서 답변 전체 저장, CONFIRMED, `confirmedAt`, 초안 revision 1회 증가를 한 트랜잭션으로 처리한다. 이미 CONFIRMED이고 정규화 답변이 같으면 오래된 revision이나 SUBMITTED에서도 기존 결과를 반환한다. 다른 답변이면 409 `LETTER_CONFIRMED`다. 확정본의 답변 PUT은 같은 답변 재시도만 허용한다. 확정 실패는 답변까지 전부 롤백한다. 잠금 순서는 지원→초안이다.
 
-이 앱의 문자 수는 Unicode code point 개수다. 공백 제외는 Unicode White_Space 집합을 제거한다. CHARACTERS이며 공백 기준 INCLUDED/EXCLUDED가 알려진 문항은 이 정의로 제한 초과를 검사한다. 중간 저장은 초과를 허용하고 확정은 초과를 거부한다. BYTES의 사이트 인코딩은 아직 확인되지 않아 화면은 UTF-8 참고 바이트 수만 표시한다. 제한/공백 기준 UNKNOWN은 사용자가 실제 사이트에서 확인한다. 모든 확정은 사용자가 실제 사이트의 제한·계산 기준과 답변을 확인했다는 `siteLimitsReviewed`를 요구한다.
+이 앱의 문자 수는 Unicode code point 개수다. 공백 제외는 Unicode White_Space 집합을 제거한다. CHARACTERS이며 공백 기준 INCLUDED/EXCLUDED가 알려진 문항은 이 정의로 제한 초과를 검사한다. 중간 저장은 초과를 허용하고 확정은 초과를 거부한다. BYTES의 사이트 인코딩은 아직 확인되지 않아 화면은 UTF-8 참고 바이트 수만 표시한다. 제한/공백 기준 UNKNOWN은 사용자가 실제 사이트에서 확인한다. 별도의 사이트 기준 확인은 요구하지 않는다.
 
 fork 본문은 `{requestId}`다. 같은 지원의 CONFIRMED 원본에서 고정 공고·입력·문항·답변을 복사한 DRAFT(revision 0, `confirmedAt` null, `parentLetterId`=원본)를 만든다. 현재 준비/문항으로 바꾸지 않는다. 새 생성은 PREPARING만 허용한다. `(application_id, request_id)` 기존 유일키를 재사용하고, 같은 키/같은 부모 재시도는 현재 파생본을 반환한다. 다른 부모나 일반 생성과 키가 충돌하면 409 `REQUEST_CONFLICT`다. 원본이 DRAFT면 409 `LETTER_NOT_CONFIRMED`다.
 

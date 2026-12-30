@@ -8,13 +8,11 @@ import java.util.UUID;
 public record ConfirmLetterInput(
         Long revision,
         List<AnswerInput> answers,
-        Boolean reviewed,
-        Boolean siteLimitsReviewed
+        Boolean reviewed
 ) {
     public ConfirmLetterInput {
         if (revision == null || revision < 0 || answers == null
-                || !Boolean.TRUE.equals(reviewed)
-                || !Boolean.TRUE.equals(siteLimitsReviewed)) {
+                || !Boolean.TRUE.equals(reviewed)) {
             throw new LetterFailure.Invalid();
         }
         Set<UUID> seen = new HashSet<>();

@@ -233,7 +233,7 @@ async function handleApi(cdp, params, parsed) {
   }
   if (method === "POST" && pathname === `/api/applications/${APP_ID}/letters/${LETTER_ID}/confirmation`) {
     if (!mock.letter || mock.letter.status !== "DRAFT" || body?.revision !== mock.letter.revision
-      || body.reviewed !== true || body.siteLimitsReviewed !== true || !sameAnswers(body.answers, FINAL_ANSWER)) {
+      || body.reviewed !== true || "siteLimitsReviewed" in body || !sameAnswers(body.answers, FINAL_ANSWER)) {
       return rejectApi(cdp, requestId, 400, { code: "INVALID_LETTER" });
     }
     mock.mutations.push({ method, pathname, body });
@@ -310,7 +310,7 @@ async function readUi(cdp) {
       prompt: document.getElementById(${JSON.stringify(`prompt-${QUESTION_ID}`)})?.value ?? null,
       answer: document.getElementById(${JSON.stringify(`answer-${QUESTION_ID}`)})?.value ?? null,
       reviewed: Boolean(document.getElementById("letter-reviewed")?.checked),
-      siteLimits: Boolean(document.getElementById("letter-site-limits")?.checked),
+      siteLimits: Boolean(document.getElementById("letter-site-limits")),
       confirmDisabled: confirmBtn ? confirmBtn.disabled : null,
       createDisabled: createBtn ? createBtn.disabled : null,
       fallback: document.getElementById("copy-fallback")?.value ?? null,
@@ -427,6 +427,13 @@ async function exercise(cdp, pageUrl) {
 
   await setTextarea(cdp, `answer-${QUESTION_ID}`, DRAFT_ANSWER);
   await waitIdle(cdp, (ui) => ui.answer === DRAFT_ANSWER, 5000, "draft answer typed");
+  await waitIdle(cdp, ui => ui.body.includes(`${[...DRAFT_ANSWER].length} / 500자`)
+    && ui.body.includes(`${500 - [...DRAFT_ANSWER].length}자 남음`), 5000, "live answer count");
+  pass("live-count-before-save");
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+  if (!await evaluate(cdp, "document.documentElement.scrollWidth <= innerWidth + 1")) throw new Error("Editor overflow");
+  pass("mobile-editor-width");
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
   await clickButton(cdp, "답변 중간 저장");
   await waitIdle(cdp, (ui) => ui.status.includes("답변을 중간 저장했습니다") && ui.answer === DRAFT_ANSWER
     && ui.body.includes("저장 번호 1"), 15000, "answer saved");
@@ -451,9 +458,8 @@ async function exercise(cdp, pageUrl) {
   else fail("confirm-disabled-without-checks", JSON.stringify(afterSave));
 
   await ensureChecked(cdp, "letter-reviewed");
-  if ((await readUi(cdp)).confirmDisabled !== true) throw new Error("Single review check enabled confirmation");
-  pass("single-review-check-does-not-enable-confirmation");
-  await ensureChecked(cdp, "letter-site-limits");
+  if ((await readUi(cdp)).confirmDisabled !== false || afterSave.siteLimits) throw new Error("Expected one answer review");
+  pass("single-answer-review-enables-confirmation");
   await setTextarea(cdp, `answer-${QUESTION_ID}`, `${DRAFT_ANSWER} 수정`);
   const reset = await waitIdle(cdp, (ui) => ui.reviewed === false && ui.siteLimits === false && ui.confirmDisabled === true, 5000, "checks reset");
   if (!reset.reviewed && !reset.siteLimits) pass("edit-resets-confirm-checks");
@@ -461,28 +467,25 @@ async function exercise(cdp, pageUrl) {
 
   await setTextarea(cdp, `answer-${QUESTION_ID}`, OVER_LIMIT);
   await ensureChecked(cdp, "letter-reviewed");
-  await ensureChecked(cdp, "letter-site-limits");
   const over = await waitIdle(cdp, (ui) => ui.confirmDisabled === true && ui.body.includes("제한 초과"), 5000, "overlimit blocks");
   if (over.confirmDisabled === true) pass("overlimit-blocks-confirm");
   else fail("overlimit-blocks-confirm", JSON.stringify(over));
 
   await setTextarea(cdp, `answer-${QUESTION_ID}`, "   ");
   await ensureChecked(cdp, "letter-reviewed");
-  await ensureChecked(cdp, "letter-site-limits");
   const blank = await waitIdle(cdp, (ui) => ui.confirmDisabled === true, 5000, "blank blocks");
   if (blank.confirmDisabled === true) pass("blank-blocks-confirm");
   else fail("blank-blocks-confirm", JSON.stringify(blank));
 
   await setTextarea(cdp, `answer-${QUESTION_ID}`, FINAL_ANSWER);
   await ensureChecked(cdp, "letter-reviewed");
-  await ensureChecked(cdp, "letter-site-limits");
   await waitIdle(cdp, (ui) => ui.confirmDisabled === false && ui.answer === FINAL_ANSWER, 5000, "confirm enabled");
   await clickButton(cdp, "자기소개서 확정");
   const confirmed = await waitIdle(cdp, (ui) => ui.status.includes("자기소개서를 확정했습니다") && ui.body.includes("확정본")
     && ui.body.includes("저장 번호 2") && ui.body.includes(FINAL_ANSWER) && ui.body.includes("준비 중")
     && ui.answer === null, 15000, "confirmed readonly");
   const postConfirm = lastMutation(`/api/applications/${APP_ID}/letters/${LETTER_ID}/confirmation`);
-  if (postConfirm?.body?.revision === 1 && postConfirm.body.reviewed === true && postConfirm.body.siteLimitsReviewed === true
+  if (postConfirm?.body?.revision === 1 && postConfirm.body.reviewed === true && !("siteLimitsReviewed" in postConfirm.body)
     && sameAnswers(postConfirm.body.answers, FINAL_ANSWER) && mock.letter?.status === "CONFIRMED"
     && mock.letter.revision === 2 && mock.letter.confirmedAt === CONFIRMED_AT && confirmed.body.includes("준비 중")) {
     pass("confirmation-readonly-parent-preparing");
