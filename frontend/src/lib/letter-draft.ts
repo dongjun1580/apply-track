@@ -122,9 +122,8 @@ export function confirmationReady(
   view: LetterView,
   drafts: LetterAnswerDraft[],
   reviewed: boolean,
-  siteLimitsReviewed: boolean,
 ): boolean {
-  return letterConfirmationPayload(view.revision, drafts, view.answers, reviewed, siteLimitsReviewed) !== null;
+  return letterConfirmationPayload(view.revision, drafts, view.answers, reviewed) !== null;
 }
 
 export function applySavedLetter(view: LetterView): { view: LetterView; drafts: LetterAnswerDraft[] } {

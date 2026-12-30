@@ -163,3 +163,10 @@ feat/prompt-limits Chrome 합성 제한 분리·375px·중복 방지 확인. 249
 문항 수정하기 및 저장 시 일괄 확인 시작. 브라우저 검증 스크립트 분리.
 수정하기 UI 연결, 저장 시 확인 처리. 검증 전.
 feat/question-edit 합성 Chrome 21개·249개/lint/typecheck 통과. 사용자 데이터 저장 없음.
+답변 편집 개선 시작. Cursor 백엔드 확정 입력 계약, 통합 프론트·검증. reviewed만 유지.
+Grok 수정 7개 파일 검토 통합. 서버 전체 테스트와 bootJar 시작.
+프론트 249·lint·typecheck, 합성 Chrome 23개와 375px 캡처 확인. 서버 테스트 실행 중.
+0446ea6 push. 백엔드 실행 중, 프론트 독립 production build 확인 후 dev 복원.
+백엔드 전체 테스트·bootJar 성공, 프론트 build 성공. 백엔드 재시작.
+브라우저 재실행 중 새로고침 이전 화면을 읽은 뒤 입력 실패. 초안 재조회 대기 조건 보완.
+서버 378·bootJar 프론트 249·lint·typecheck·build 합성 Chrome 23개 최종 통과. 세 서비스 healthy.

@@ -24,7 +24,6 @@ export type LetterConfirmationRequest = {
   revision: number;
   answers: LetterAnswerInput[];
   reviewed: true;
-  siteLimitsReviewed: true;
 };
 
 export type LetterForkRequest = {
@@ -100,13 +99,12 @@ export function letterConfirmationPayload(
   drafts: LetterAnswerDraft[],
   snapshot: LetterAnswerView[],
   reviewed: boolean,
-  siteLimitsReviewed: boolean,
 ): LetterConfirmationRequest | null {
-  if (reviewed !== true || siteLimitsReviewed !== true) return null;
+  if (reviewed !== true) return null;
   const saved = letterAnswersSavePayload(revision, drafts, snapshot.map(answer => answer.questionId));
   if (!saved) return null;
   if (confirmationAnswersIssue(saved.answers, snapshot)) return null;
-  return { revision: saved.revision, answers: saved.answers, reviewed: true, siteLimitsReviewed: true };
+  return { revision: saved.revision, answers: saved.answers, reviewed: true };
 }
 
 export function sameNormalizedAnswers(left: LetterAnswerInput[], right: LetterAnswerView[] | LetterAnswerInput[]): boolean {

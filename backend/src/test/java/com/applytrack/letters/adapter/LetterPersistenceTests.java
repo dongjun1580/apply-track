@@ -399,7 +399,6 @@ class LetterPersistenceTests {
         assertThatThrownBy(() -> letters.confirm(owner, application, created.id(), new ConfirmLetterInput(
                 1L,
                 List.of(new AnswerInput(first, "가"), new AnswerInput(second, "유지")),
-                true,
                 false
         ))).isInstanceOf(LetterFailure.Invalid.class);
 
@@ -616,7 +615,7 @@ class LetterPersistenceTests {
     }
 
     private ConfirmLetterInput confirmation(long revision, UUID questionId, String text) {
-        return new ConfirmLetterInput(revision, List.of(new AnswerInput(questionId, text)), true, true);
+        return new ConfirmLetterInput(revision, List.of(new AnswerInput(questionId, text)), true);
     }
 
     private ConfirmLetterInput confirmation(
@@ -629,7 +628,7 @@ class LetterPersistenceTests {
         return new ConfirmLetterInput(revision, List.of(
                 new AnswerInput(first, firstText),
                 new AnswerInput(second, secondText)
-        ), true, true);
+        ), true);
     }
 
     private UUID owner() {

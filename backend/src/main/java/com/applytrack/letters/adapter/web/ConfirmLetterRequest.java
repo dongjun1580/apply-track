@@ -5,7 +5,6 @@ import java.util.List;
 public record ConfirmLetterRequest(
         Long revision,
         List<AnswerRequest> answers,
-        Boolean reviewed,
-        Boolean siteLimitsReviewed
+        Boolean reviewed
 ) {
 }

@@ -969,7 +969,7 @@ class LetterGenerationHttpTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"revision":0,"answers":[{"questionId":"%s","text":"생성 답 1"}],
-                                 "reviewed":true,"siteLimitsReviewed":true}
+                                 "reviewed":true}
                                 """.formatted(ready.questionId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));

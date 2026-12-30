@@ -207,7 +207,7 @@ class SourceLetterWorkflowHttpTests {
 
     private String confirmation(long revision, UUID question, String text, boolean reviewed) {
         return json.writeValueAsString(Map.of("revision", revision, "answers", List.of(Map.of("questionId", question, "text", text)),
-                "reviewed", reviewed, "siteLimitsReviewed", reviewed));
+                "reviewed", reviewed));
     }
 
     @Test void editingAndReversibleTrashPreserveFilesConfirmedLettersAndSubmittedSnapshots() throws Exception {
