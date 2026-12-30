@@ -8,31 +8,34 @@ import {
 } from "./check-pasted-posting-browser.mjs";
 
 const PROFILE_PREFIX = "submission-browser-";
-const APP_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const options = parseArgs(process.argv.slice(2));
+const aiLetter = options.ai ? (await import("./ai-letter-fixture.mjs")).AI_LETTER : null;
+const APP_ID = aiLetter?.applicationId ?? "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const DOC_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const V1_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const V2_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const FILE_V1 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const FILE_V2 = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-const CONFIRMED_ID = "11111111-1111-4111-8111-111111111111";
+const CONFIRMED_ID = aiLetter?.id ?? "11111111-1111-4111-8111-111111111111";
 const DRAFT_ID = "22222222-2222-4222-8222-222222222222";
-const QUESTION_ID = "33333333-3333-4333-8333-333333333333";
+const QUESTION_ID = aiLetter?.answers[0].questionId ?? "33333333-3333-4333-8333-333333333333";
 const RESUME_SUB_ID = "44444444-4444-4444-8444-444444444444";
 const LETTER_SUB_ID = "55555555-5555-4555-8555-555555555555";
-const DEFAULT_URL = `http://localhost:3000/applications/${APP_ID}`;
 const FROZEN = "2026-12-28T03:00:00Z";
 const TODAY = "2026-12-28";
-const PAST = "2026-12-20";
+const PAST = aiLetter ? "2026-12-24" : "2026-12-20";
 const FUTURE = "2026-12-29";
 const STAMP = "2026-12-28T01:00:00Z";
 const CONFIRMED_AT = "2026-12-28T02:00:00Z";
-const PROMPT = "지원 동기를 작성해 주세요.";
-const ANSWER = "합성 확정 답변입니다.";
+const PROMPT = aiLetter?.answers[0].prompt ?? "지원 동기를 작성해 주세요.";
+const ANSWER = aiLetter?.answers[0].text ?? "합성 확정 답변입니다.";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POSTING = {
-  companyName: "제출합성회사", postingTitle: "제출합성모집명",
+  // The submission snapshot also contains the source link and qualifications.
+  companyName: aiLetter?.posting.companyName ?? "제출합성회사", postingTitle: aiLetter?.posting.postingTitle ?? "제출합성모집명",
   sourceUrl: "https://jobs.example.test/posting/submission-browser",
-  jobDescription: "제출합성업무본문", qualifications: "제출합성자격요건",
+  jobDescription: aiLetter?.posting.jobDescription ?? "제출합성업무본문", qualifications: "제출합성자격요건",
 };
 const CURRENT_POSTING = {
   companyName: "변경된현재회사", postingTitle: "변경된현재공고",
@@ -53,23 +56,25 @@ const DATE_FREEZE = `(() => {
 const counters = { pass: 0, fail: 0 };
 const mock = {
   pending: 0, unexpected: 0, writes: 0, mutations: [], cancelledReads: 0,
-  applicationGets: 0, submittedGets: 0, attachFailOnce: true,
+  letterGets: 0, applicationGets: 0, submittedGets: 0, attachFailOnce: true,
   status: "PREPARING", revision: 0, submittedOn: null, submitted: [],
 };
 
 function usage() {
   return [
-    "Usage: node scripts/check-submission-browser.mjs [--url URL] [--browser PATH]",
+    "Usage: node scripts/check-submission-browser.mjs [--url URL] [--browser PATH] [--ai]",
     "  --url       localhost application detail URL (default http://localhost:3000/applications/<id>)",
     "  --browser   Chrome executable path",
+    "  --ai        use AI_LETTER from ./ai-letter-fixture.mjs for the confirmed letter",
     "Synthetic in-memory API fixtures only. Not actual Google/API/DB/site submission.",
   ].join("\n");
 }
 function parseArgs(argv) {
-  const options = { url: DEFAULT_URL, browser: "" };
+  const options = { url: "", browser: "", ai: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") { options.help = true; continue; }
+    if (arg === "--ai") { options.ai = true; continue; }
     if (arg === "--url" || arg === "--browser") {
       const value = argv[i + 1];
       if (!value || value.startsWith("--")) throw new Error(`${arg} requires a value`);
@@ -78,6 +83,16 @@ function parseArgs(argv) {
     throw new Error(`Unknown argument: ${arg}`);
   }
   return options;
+}
+function summaryFromLetter(letter) {
+  const summary = {
+    id: letter.id, applicationId: letter.applicationId, origin: letter.origin, status: letter.status,
+    revision: letter.revision, preparationRevision: letter.preparationRevision, confirmedAt: letter.confirmedAt,
+    parentLetterId: letter.parentLetterId, questionCount: letter.answers.length, inputCount: letter.inputs.length,
+    createdAt: letter.createdAt, updatedAt: letter.updatedAt,
+  };
+  if (Object.prototype.hasOwnProperty.call(letter, "generationJobId")) summary.generationJobId = letter.generationJobId;
+  return summary;
 }
 function pass(name) { counters.pass += 1; console.log(`PASS ${name}`); }
 function fail(name, detail) { counters.fail += 1; console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`); }
@@ -118,6 +133,7 @@ function letterSummary(id, status, revision) {
   };
 }
 function confirmedLetter() {
+  if (aiLetter) return aiLetter;
   return {
     id: CONFIRMED_ID, applicationId: APP_ID, origin: "MANUAL", status: "CONFIRMED",
     revision: 2, preparationRevision: 1, confirmedAt: CONFIRMED_AT, parentLetterId: null,
@@ -192,10 +208,12 @@ async function handleApi(cdp, params, parsed) {
     }
     if (pathname === `/api/applications/${APP_ID}/letters`) {
       return fulfill(cdp, requestId, json(200, pageOf([
-        letterSummary(CONFIRMED_ID, "CONFIRMED", 2), letterSummary(DRAFT_ID, "DRAFT", 0),
+        aiLetter ? summaryFromLetter(aiLetter) : letterSummary(CONFIRMED_ID, "CONFIRMED", 2),
+        letterSummary(DRAFT_ID, "DRAFT", 0),
       ], page, size)));
     }
     if (pathname === `/api/applications/${APP_ID}/letters/${CONFIRMED_ID}`) {
+      mock.letterGets++;
       return fulfill(cdp, requestId, json(200, confirmedLetter()));
     }
     console.error(`UNEXPECTED_GET ${pathname}`);
@@ -471,7 +489,17 @@ async function exercise(cdp, pageUrl) {
   const letterUi = await waitIdle(cdp, (ui) => ui.href.includes(`/letters/${CONFIRMED_ID}`) && ui.body.includes(ANSWER)
     && ui.body.includes(PROMPT) && ui.body.includes("지원 완료") && ui.body.includes("확정본")
     && !ui.answerBox && !ui.forkBtn && !ui.confirmLetterBtn, 15000, "confirmed readonly");
-  if (letterUi.body.includes(ANSWER) && !letterUi.answerBox && !letterUi.forkBtn && !letterUi.confirmLetterBtn) {
+  if (aiLetter) {
+    const before = mock.letterGets;
+    await cdp.send("Page.reload", { ignoreCache: true });
+    const reloadedLetter = await waitIdle(cdp, (ui) => mock.letterGets > before && ui.href.includes(`/letters/${CONFIRMED_ID}`) && ui.body.includes(ANSWER)
+      && ui.body.includes(PROMPT) && ui.body.includes("AI 확정본") && ui.body.includes("지원 완료")
+      && !ui.answerBox && !ui.forkBtn && !ui.confirmLetterBtn, 15000, "ai confirmed readonly after reload");
+    if (reloadedLetter.body.includes("AI 확정본") && reloadedLetter.body.includes(ANSWER)
+      && !reloadedLetter.answerBox && !reloadedLetter.forkBtn && !reloadedLetter.confirmLetterBtn) {
+      pass("ai-confirmed-letter-readonly-after-reload");
+    } else fail("ai-confirmed-letter-readonly-after-reload", JSON.stringify(reloadedLetter));
+  } else if (letterUi.body.includes(ANSWER) && !letterUi.answerBox && !letterUi.forkBtn && !letterUi.confirmLetterBtn) {
     pass("confirmed-letter-readonly-submitted-parent");
   } else fail("confirmed-letter-readonly-submitted-parent", JSON.stringify(letterUi));
 
@@ -497,9 +525,9 @@ async function exercise(cdp, pageUrl) {
 }
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2));
   if (options.help) { console.log(usage()); return; }
   if (typeof WebSocket !== "function") throw new Error("This script requires the Node WebSocket builtin");
+  if (!options.url) options.url = `http://localhost:3000/applications/${APP_ID}`;
   console.log("SCOPE synthetic in-memory API fixtures only. Not actual Google login, API, DB, or site submission.");
   const pageUrl = assertLocalhostUrl(options.url);
   const browserPath = resolveBrowser(options.browser);
