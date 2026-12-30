@@ -145,6 +145,7 @@ async function demoApi(cdp, params, path, method) {
 
 const OTHER_APP_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 let companyCalls = 0;
+let unlinkCalls = 0;
 const gmail = {lastSuccessAt:STAMP,failed:false,hasMore:false,messages:[
   {id:"m1",subject:"지원 연결 테스트",result:"PASSED",applicationId:null,ignored:false},
 ]};
@@ -165,6 +166,13 @@ async function handleApi(cdp, params, parsed) {
   if (pathname === "/api/gmail/inbox" && method === "GET") return fulfill(cdp, requestId, json(200,gmail));
   if (pathname === `/api/gmail/messages/m1/link/${APP_ID}` && method === "POST" && csrfOk(params) && !params.request.postData) {
     gmail.messages[0].applicationId = APP_ID;
+    return fulfill(cdp,requestId,json(200,gmail));
+  }
+  if (pathname === `/api/gmail/messages/m1/unlink/${APP_ID}` && method === "POST" && csrfOk(params)
+      && !params.request.postData && noQuery(parsed)) {
+    unlinkCalls++;
+    if (gmail.messages[0].applicationId !== APP_ID) return fulfill(cdp,requestId,json(409,{}));
+    gmail.messages[0].applicationId = null;
     return fulfill(cdp,requestId,json(200,gmail));
   }
   if (pathname.startsWith("/api/mail-demo") && noQuery(parsed)) return demoApi(cdp, params, pathname, method);
@@ -456,6 +464,26 @@ async function exercise(cdp, pageUrl) {
   await waitIdle(cdp,ui => ui.stageResult === "PASSED",5000,"gmail draft");
   if (mock.writes !== originalWrites) throw new Error("unexpected save");
   pass("gmail-stage-draft");
+  const gmailButton = text => evaluate(cdp, `[...document.querySelectorAll("#gmail-inbox button")]
+    .some(button => button.innerText.trim() === ${JSON.stringify(text)} && !button.disabled)`);
+  await gmailClick("메일 연결 해제");
+  await waitFor(() => gmailButton("해제 확인"),5000,"gmail unlink prompt");
+  await gmailClick("취소");
+  await waitFor(async () => await gmailButton("메일 연결 해제") && !await gmailButton("해제 확인"),5000,"gmail unlink cancelled");
+  if (unlinkCalls || gmail.messages[0].applicationId !== APP_ID || mock.writes !== originalWrites
+      || (await readUi(cdp)).stageResult !== "PASSED") throw new Error("Cancel changed link or draft");
+  await assertOtherMailHidden();
+  pass("gmail-unlink-cancel");
+  await gmailClick("메일 연결 해제");
+  await waitFor(() => gmailButton("해제 확인"),5000,"gmail unlink confirmation");
+  await gmailClick("해제 확인");
+  await waitFor(() => gmailButton("이 지원에 연결"),5000,"gmail unlinked");
+  if (unlinkCalls !== 1 || gmail.messages[0].applicationId !== null || mock.writes !== originalWrites
+      || (await readUi(cdp)).stageResult !== "PASSED" || await gmailButton("결과 입력")) {
+    throw new Error("Unlink changed draft or left linked actions available");
+  }
+  await assertOtherMailHidden();
+  pass("gmail-unlink-preserves-draft");
   await clickButton(cdp, "전형 저장");
   const gmailSaved = await waitIdle(cdp, (ui) => ui.body.includes("면접 · 합격 · 순서 1 · 저장 번호 1")
     && ui.body.includes("전형 결과를 저장했습니다. 개별 전형 합격이 전체 최종 합격은 아닙니다.")
