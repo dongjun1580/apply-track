@@ -1,5 +1,6 @@
 "use client";
 
+import MailDemo from "./mail-demo";
 import MailPreview from "./mail-preview";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -598,7 +599,7 @@ export default function ProgressScreen({
       {progress.submissionStatus === "PREPARING" && <p className="note">
         준비 중인 지원은 전형·결과를 조회만 할 수 있습니다. 지원 상세에서 지원 완료를 기록한 뒤 직접 기록해 주세요.
       </p>}
-      {writable && signedIn && !loadFailed && <MailPreview key={applicationId} stages={items}
+      {writable && signedIn && !loadFailed && [MailPreview, MailDemo].map((Panel, index) => <Panel key={applicationId + "-" + index} stages={items}
         disabled={busy || reloading || conflict || createRetry}
         planningLink={<Link href={`/applications/${applicationId}/planning`} onClick={guardNavigation}>결과 조회 할 일 등록 화면으로</Link>}
         onApply={(id, result) => {
@@ -611,7 +612,7 @@ export default function ProgressScreen({
           else changeCreateDraft({ ...draft, result });
           document.getElementById(item ? `stage-result-${item.id}` : "create-title")?.focus();
           return true;
-        }} />}
+        }} />)}
       <section className="status-card" aria-label="전체 결과">
         <h2>전체 최종 결과</h2>
         <p>현재 전체 상태: {OVERALL_LABELS[progress.overallStatus]} · 저장 번호 {progress.revision}</p>

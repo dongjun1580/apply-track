@@ -118,9 +118,35 @@ function exactKeys(body, keys) {
 }
 function noQuery(parsed) { return [...parsed.searchParams.keys()].length === 0; }
 
+const demo = { connected: false, lastSuccessAt: null, failed: false, messages: [] };
+async function demoApi(cdp, params, path, method) {
+  const { requestId } = params;
+  if (path === "/api/mail-demo" && method === "GET") return fulfill(cdp, requestId, json(200, demo));
+  if (method !== "POST" || !csrfOk(params) || params.request.postData) {
+    return rejectApi(cdp, requestId, 400, { code: "DEMO_REQUEST" });
+  }
+  switch (path) {
+    case "/api/mail-demo/connect":
+      demo.connected = true;
+      demo.lastSuccessAt = STAMP;
+      demo.messages = ["PASSED", "FAILED", "LOOKUP", "UNKNOWN"].map((result, i) => ({
+        id: String(i+1), result, subject: "예시 " + (i+1), status: "PENDING",
+      }));
+      break;
+    case "/api/mail-demo/messages/1/review": demo.messages[0].status = "REVIEWED"; break;
+    case "/api/mail-demo/messages/2/ignore": demo.messages[1].status = "IGNORED"; break;
+    case "/api/mail-demo/fail": demo.failed = true; break;
+    case "/api/mail-demo/sync": demo.failed = false; demo.lastSuccessAt = UPDATED; break;
+    case "/api/mail-demo/disconnect": Object.assign(demo, { connected: false, lastSuccessAt: null, messages: [], failed: false }); break;
+    default: return rejectApi(cdp, requestId, 404, { code: "DEMO_ACTION" });
+  }
+  return fulfill(cdp, requestId, json(200, demo));
+}
+
 async function handleApi(cdp, params, parsed) {
   const method = String(params.request?.method || "GET").toUpperCase();
   const pathname = parsed.pathname;
+  if (pathname.startsWith("/api/mail-demo") && noQuery(parsed)) return demoApi(cdp, params, pathname, method);
   const requestId = params.requestId;
   if (method === "GET" || method === "HEAD") {
     if (pathname === "/api/auth/status" && noQuery(parsed)) return fulfill(cdp, requestId, json(200, { googleConfigured: true }));
@@ -343,6 +369,35 @@ async function exercise(cdp, pageUrl) {
     pass("create-interview-201-listed");
   } else fail("create-interview-201-listed", JSON.stringify(postCreate));
 
+  const originalWrites = mock.writes;
+  await evaluate(cdp, 'document.querySelector("#mail-demo summary").click()');
+  const demoWait = (text) => waitIdle(cdp, ui => ui.body.includes(text), 8000, text);
+  await demoWait("모의 계정 연결");
+  await clickButton(cdp, "모의 계정 연결");
+  await demoWait("예시 메일 4건");
+  if (await evaluate(cdp, 'document.querySelectorAll("#mail-demo [data-message-id]").length === 4')) pass("demo-connect");
+  else throw new Error("Missing demo messages");
+  await clickButton(cdp, "검토 완료");
+  await demoWait("검토 대기 3건");
+  await clickButton(cdp, "무시");
+  await demoWait("검토 대기 2건");
+  await clickButton(cdp, "실패 재현");
+  await demoWait("메일 확인 실패를 재현했습니다");
+  if (await evaluate(cdp, 'document.querySelector("#mail-demo time").dateTime') !== STAMP) throw new Error("Lost timestamp");
+  pass("demo-failure-retains-success");
+  await clickButton(cdp, "지금 확인");
+  await demoWait("메일을 다시 확인했습니다");
+  if (await evaluate(cdp, 'document.querySelector("#mail-demo [data-result=PASSED]").dataset.status === "REVIEWED" && document.querySelector("#mail-demo [data-result=FAILED]").dataset.status === "IGNORED"')) pass("demo-review-preserved");
+  else throw new Error("Missing review status");
+  await clickButton(cdp, "결과 입력");
+  await setValue(cdp, "demo-target", STAGE_ID, "HTMLSelectElement");
+  await clickButton(cdp, "선택한 전형에 입력");
+  await waitIdle(cdp, ui => ui.stageResult === "PASSED", 5000, "demo draft");
+  await setValue(cdp, `stage-result-${STAGE_ID}`, "UNKNOWN", "HTMLSelectElement");
+  await clickButton(cdp, "연결 해제");
+  await demoWait("예시 메일을 지웠습니다");
+  if (mock.writes === originalWrites && await evaluate(cdp, '!document.querySelector("#mail-demo [data-message-id]")')) pass("demo-draft-only-disconnect");
+  else throw new Error("Demo changed application or failed to clear");
   const beforeMail = mock.writes;
   await evaluate(cdp, 'document.querySelector(".mail-preview summary").click()');
   async function preview(text, expected) {

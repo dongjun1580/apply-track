@@ -1,0 +1,93 @@
+﻿.panel {
+  margin-top: 16px;
+  padding: 12px clamp(12px, 3vw, 20px);
+  border: 1px solid #ccdcd6;
+  border-radius: 16px;
+  background: #f0f7f4;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 700;
+  color: #155640;
+}
+
+.panel summary span, .badge {
+  display: inline-block;
+  padding: 3px 10px;
+  background: #e4edeb;
+  color: #324f48;
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+.panel summary span { margin-left: 4px; background: #d6ebe2; }
+.panel h2 { margin: 24px 0 0; }
+.panel h3 { margin: 10px 0; font-size: 16px; }
+.panel p { margin: 6px 0 12px; }
+.panel [role="status"]:not(:empty) { margin-bottom: 12px; color: #155640; }
+
+.bar, .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bar {
+  font-size: 14px;
+  color: #50635b;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel button, .panel select {
+  color: #155640;
+  background: white;
+  padding: 8px 12px;
+  border: 1px solid #a4beb4;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.panel .primary { color: white; background: #17634f; }
+.panel button:enabled:hover { box-shadow: 0 0 0 1px #17634f; }
+.panel :disabled { color: #556660; background: #e6ede9; cursor: default; }
+
+.list {
+  list-style: none;
+  display: grid;
+  padding: 0;
+  margin: 0 0 4px;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+}
+
+.list li {
+  min-width: 0;
+  border-radius: 12px;
+  background: white;
+  padding: 16px;
+  border: 1px solid #d4dfd9;
+}
+
+.list [data-result="PASSED"] .badge { background: #dff4e9; color: #14583f; }
+.list [data-result="FAILED"] .badge { background: #fae5df; color: #89311c; }
+.list [data-result="LOOKUP"] .badge { background: #e2ecfc; color: #1e4878; }
+.list [data-status="IGNORED"] { background: #f6f8f7; color: #59635f; }
+
+.draft {
+  margin-top: 12px;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff5df;
+  color: #713f10;
+}
+
+.draft strong, .draft label { display: block; font-size: 14px; margin-bottom: 8px; }
+.draft select { min-width: 0; flex: 1 1 180px; }

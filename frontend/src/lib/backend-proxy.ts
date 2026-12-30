@@ -147,6 +147,8 @@ function planningPathAllowed(path: string, method: string): boolean {
 }
 
 export async function proxyBackend(request: Request, path: string) {
+  const mailPath = (path === "/api/mail-demo" && request.method === "GET")
+    || (request.method === "POST" && /^\/api\/mail-demo\/(?:connect|disconnect|sync|fail|messages\/[A-Za-z0-9_-]{1,64}\/(?:review|ignore))$/.test(path));
   const applicationPath = applicationPathAllowed(path, request.method);
   const submissionPath = new RegExp(`^/api/applications/${uuid}/submission$`).test(path);
   const submittedDocumentsPath = new RegExp(`^/api/applications/${uuid}/submitted-documents$`).test(path);
@@ -161,7 +163,7 @@ export async function proxyBackend(request: Request, path: string) {
   const captureExtractionPath = captureExtractionPathAllowed(path, request.method);
   if (submissionPath && request.method !== "POST") return new Response(null, { status: 404 });
   if (submittedDocumentsPath && request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 404 });
-  if (!paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
+  if (!mailPath && !paths.has(path) && !applicationPath && !submissionPath && !submittedDocumentsPath && !documentPath
     && !preparationPath && !sourcePath && !letterPath && !letterGenerationPath && !progressPath && !planningPath
     && !extractionPath && !captureExtractionPath) {
     return new Response(null, { status: 404 });
@@ -201,6 +203,7 @@ export async function proxyBackend(request: Request, path: string) {
         }
         body += decoder.decode();
       } finally { await reader.cancel(); }
+      if (mailPath && body) return new Response(null, { status: 400 });
       if (extractionPath) {
         const parsedBody = parseExtractionJsonBody(body ?? "");
         const validBody = isExtractionReviewPath(path)
