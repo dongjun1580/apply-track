@@ -143,6 +143,7 @@ async function demoApi(cdp, params, path, method) {
   return fulfill(cdp, requestId, json(200, demo));
 }
 
+const OTHER_APP_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 let companyCalls = 0;
 const gmail = {lastSuccessAt:STAMP,failed:false,hasMore:false,messages:[
   {id:"m1",subject:"지원 연결 테스트",result:"PASSED",applicationId:null,ignored:false},
@@ -155,6 +156,10 @@ async function handleApi(cdp, params, parsed) {
       && !params.request.postData && !parsed.search) {
     companyCalls++;
     if (companyCalls === 1) return fulfill(cdp,requestId,json(422,{}));
+    if (companyCalls > 2 && !gmail.messages.some((item) => item.id === "m2")) {
+      gmail.messages.push({id:"m2",subject:"다른 지원 연결 메일",result:"PASSED",
+        applicationId:OTHER_APP_ID,ignored:false});
+    }
     return fulfill(cdp,requestId,json(200,{inbox:gmail,ids:companyCalls === 2 ? [] : ["m1"],more:companyCalls > 2}));
   }
   if (pathname === "/api/gmail/inbox" && method === "GET") return fulfill(cdp, requestId, json(200,gmail));
@@ -413,7 +418,7 @@ async function exercise(cdp, pageUrl) {
   await demoWait("예시 메일을 지웠습니다");
   if (mock.writes === originalWrites && await evaluate(cdp, '!document.querySelector("#mail-demo [data-message-id]")')) pass("demo-draft-only-disconnect");
   else throw new Error("Demo changed application or failed to clear");
-  gmail.messages[0].applicationId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  gmail.messages[0].applicationId = OTHER_APP_ID;
   await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
   await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결할 메일이 없습니다"),8000,"other application");
   if (await evaluate(cdp,'document.querySelector("#gmail-inbox [data-gmail-id]") !== null')) throw new Error("Other application subject visible");
@@ -432,9 +437,18 @@ async function exercise(cdp, pageUrl) {
     throw new Error("unexpected company selection");
   }
   pass("gmail-company-retry-empty-match");
+  async function assertOtherMailHidden() {
+    if (gmail.messages.find(item => item.id === "m2")?.applicationId !== OTHER_APP_ID
+      || await evaluate(cdp, 'document.querySelector("#gmail-inbox [data-gmail-id=m2]") !== null || document.querySelector("#gmail-inbox").textContent.includes("다른 지원 연결 메일")')) {
+      throw new Error("Other application mail exposed or reassigned");
+    }
+  }
+  await assertOtherMailHidden();
+  pass("gmail-company-hides-other-linked");
   await clickButton(cdp,"이 지원에 연결");
   await waitFor(() => evaluate(cdp,'document.querySelector("#gmail-inbox").innerText.includes("결과 입력")'),5000,"gmail link");
   if (gmail.messages[0].applicationId !== APP_ID || mock.writes !== originalWrites) throw new Error("unexpected link");
+  await assertOtherMailHidden();
   pass("gmail-link-only");
   await gmailClick("결과 입력");
   await setValue(cdp,"gmail-target",STAGE_ID,"HTMLSelectElement");
