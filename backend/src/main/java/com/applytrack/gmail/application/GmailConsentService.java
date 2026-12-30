@@ -33,9 +33,13 @@ public final class GmailConsentService implements GmailConsent {
         tokens.values().removeIf(t -> !t.expiresAt().isAfter(now));
     }
 
-    public Status status(UUID owner) {
+    public Access activeAccess(UUID owner) {
         var token = tokens.get(owner);
-        return new Status(provider.enabled(), token != null && token.expiresAt().isAfter(clock.instant()));
+        return provider.enabled() && token != null && token.expiresAt().isAfter(clock.instant()) ? token : null;
+    }
+
+    public Status status(UUID owner) {
+        return new Status(provider.enabled(), activeAccess(owner) != null);
     }
 
     public synchronized Start start(UUID owner, String session) {

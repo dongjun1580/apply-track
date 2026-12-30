@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import {
   CdpClient, connectWebSocket, createOwnedProfile, discoverPageSocket, evaluate, launchChrome,
   readDevToolsActivePort, removeOwnedProfile, resolveBrowser, stopChrome, waitFor,
@@ -9,7 +9,8 @@ const profile = createOwnedProfile(prefix);
 const base = "http://localhost:3000";
 let child, cdp, failure, count = 0;
 let state = { enabled: false, connected: false };
-let connects = 0;
+let connects = 0, syncs = 0;
+const inbox = { failed: false, hasMore: false, lastSuccessAt: null, messages: [] };
 async function intercept({requestId, request}) {
   const url = new URL(request.url);
   if (url.origin !== base) {
@@ -20,10 +21,25 @@ async function intercept({requestId, request}) {
   let data = state;
   if (request.method === "GET" && url.pathname === "/api/auth/csrf") {
     data = { headerName: "X-CSRF-TOKEN", token: "synthetic" };
+  } else if (request.method === "GET" && url.pathname === "/api/gmail/inbox") {
+    data = inbox;
   } else if (request.method === "POST") {
     assert.equal(request.headers["X-CSRF-TOKEN"] ?? request.headers["x-csrf-token"], "synthetic");
     assert.ok(!request.postData);
-    if (url.pathname === "/api/gmail/connect") {
+    if (url.pathname === "/api/gmail/sync") {
+      syncs++;
+      inbox.failed = syncs === 2;
+      inbox.hasMore = syncs < 3;
+      if (syncs === 1) inbox.messages.push({id:"m1",subject:"합성 서류 결과",result:"PASSED",ignored:false,applicationId:null});
+      if (syncs === 3) {
+        inbox.lastSuccessAt = "2026-12-29T02:00:00Z";
+        inbox.messages.push({id:"m2",subject:"합성 면접 결과",result:"LOOKUP",ignored:false,applicationId:null});
+      }
+      data = inbox;
+    } else if (url.pathname === "/api/gmail/messages/m1/ignore") {
+      inbox.messages[0].ignored = true;
+      data = inbox;
+    } else if (url.pathname === "/api/gmail/connect") {
       connects++;
       data = {authorizationUrl:"https://example.invalid/untrusted"};
     } else {
@@ -70,6 +86,19 @@ try {
   state.connected = true;
   await click("상태 다시 확인");
   await see("연결 해제");
+  await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
+  await see("채용 메일 확인");
+  assert.equal(syncs,0);
+  await click("채용 메일 확인");
+  await see("합성 서류 결과");
+  await click("다음 페이지 확인");
+  await see("메일 확인에 실패했습니다");
+  await click("다시 시도");
+  await see("합성 면접 결과");
+  assert.equal(await evaluate(cdp,'document.querySelectorAll("[data-gmail-id]").length'),2);
+  await click("무시");
+  await waitFor(() => inbox.messages[0].ignored,5000,"ignore");
+  count++;
   await click("연결 해제");
   await see("연결을 해제했습니다");
   assert.equal(state.connected,false);

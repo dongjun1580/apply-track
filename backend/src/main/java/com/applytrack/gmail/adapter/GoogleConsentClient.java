@@ -48,7 +48,7 @@ final class GoogleConsentClient implements Provider {
                 OAuth2AccessToken token = client.getTokenResponse(grant).getAccessToken();
                 if (!token.getScopes().equals(Set.of(SCOPE)) || token.getExpiresAt() == null
                         || !OAuth2AccessToken.TokenType.BEARER.equals(token.getTokenType())) return null;
-                return token::getExpiresAt;
+                return new GoogleAccess(token);
             }
         };
     }
