@@ -1,6 +1,7 @@
 ﻿import Link from "next/link";
 import type { GmailAuto } from "@/lib/gmail-auto";
 import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
+import { gmailEmpty, visibleGmailMessages } from "@/lib/gmail-empty";
 import { gmailInbox, GmailInboxConflict, type GmailInbox } from "@/lib/gmail-inbox";
 import type { StageView } from "@/lib/application-progress-response";
 import styles from "./gmail-inbox.module.css";
@@ -69,14 +70,30 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
     }
   }
 
-  const visible = inbox?.messages.filter(m => !m.ignored && (!progress || !m.applicationId || m.applicationId === progress.applicationId)) ?? [];
+  const visible = inbox ? visibleGmailMessages(inbox, progress?.applicationId) : [];
+  const empty = inbox && !busy ? gmailEmpty(inbox, progress?.applicationId, auto?.running) : null;
+  const guidance = {
+    ready: ["아직 메일을 확인하지 않았습니다", progress ? "Gmail 설정에서 채용 메일을 먼저 확인하세요." : "‘채용 메일 확인’을 누르면 최근 30일의 메일을 검색합니다."],
+    running: ["채용 메일을 확인하고 있습니다", "자동 확인이 끝나면 목록이 갱신됩니다."],
+    more: ["아직 확인할 메일이 남아 있습니다", progress ? "Gmail 설정에서 다음 페이지를 확인하세요." : "‘다음 페이지 확인’을 눌러 검색을 이어 가세요."],
+    other: ["이 지원에 연결할 메일이 없습니다", "표시할 수 있는 메일은 모두 다른 지원에 연결되어 있습니다."],
+    ignored: ["검토할 메일을 모두 제외했습니다", "Gmail 원본은 그대로 남아 있습니다."],
+    empty: ["검색 조건에 맞는 메일이 없습니다", "다른 표현을 쓴 메일은 빠질 수 있습니다. Gmail에서 회사명이나 발신자로도 찾아보세요."],
+  };
+  const hint = empty && empty !== "visible" && empty !== "failed" ? guidance[empty] : null;
   const disabled = busy || !!progress?.disabled;
   return <details ref={panel} className={styles.panel} id="gmail-inbox"
     onToggle={event => { if (event.currentTarget.open) void update(); }}>
     <summary>{progress ? "Gmail에서 확인한 메일 연결" : "채용 메일 검토"}</summary>
     {progress ? <p>이 지원에 해당하는 메일을 골라 연결하세요. 새 메일은 <Link href="/gmail" onClick={progress.guardNavigation}>Gmail 설정</Link>에서 확인할 수 있습니다.</p>
-      : <p>처음에는 최근 30일, 이후에는 마지막 확인 이후의 채용 관련 메일을 5건씩 읽습니다. 제목과 미리보기 문구로 결과를 추정하고, 제목·판별 결과·연결 내역은 무시한 메일을 포함해 최대 100건까지 서버 메모리에 보관합니다.</p>}
-    <p className="note">연결이 만료되거나 해제되면 메일 목록이 사라집니다. 저장한 전형 기록은 유지됩니다.</p>
+      : <p>메일 제목과 미리보기 문구로 결과를 추정합니다. 목록 새로고침은 이미 가져온 메일만 다시 표시합니다.</p>}
+    <details className={styles.scope}>
+      <summary>검색 범위와 보관 기준</summary>
+      <p>처음에는 최근 30일, 다음부터는 마지막 확인에 성공한 시점 이후의 메일을 5건씩 확인합니다. 보낸편지함과 임시보관함은 제외합니다.</p>
+      <p>다음 검색어 중 하나라도 포함된 메일을 찾습니다.</p>
+      <ul className={styles.keywords}>{["채용", "서류전형", "면접", "합격", "불합격", "전형결과", "코딩테스트"].map(word => <li key={word}>{word}</li>)}</ul>
+      <p>제목·판별 결과·연결 내역은 무시한 메일을 포함해 최대 100건까지 서버 메모리에 보관합니다. 연결 종료 시 임시 목록은 사라지고 저장한 전형 기록은 유지됩니다.</p>
+    </details>
     <div role="status">{busy ? "메일 목록을 확인하고 있습니다." : notice}</div>
     {error && <p role="alert">메일 목록을 불러올 수 없습니다. Gmail 연결 상태를 확인한 뒤 목록을 새로고침하세요.</p>}
     {inbox?.failed && <p role="alert">메일 확인에 실패했습니다. 기존 목록과 마지막 성공 시각은 유지됩니다.</p>}
@@ -89,10 +106,14 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
       </button>}
       <button type="button" disabled={busy} onClick={() => void update()}>목록 새로고침</button>
     </div>
-    {!progress && inbox && <p><Link href="/applications">지원 목록</Link>에서 지원 완료 건을 열고 전형·결과 관리에서 메일을 연결하세요.</p>}
+    {!progress && visible.some(m => !m.applicationId) && <p><Link href="/applications">지원 목록</Link>에서 지원 완료 건을 열고 전형·결과 관리에서 메일을 연결하세요.</p>}
     {inbox && <div aria-busy={busy}>
-      <h3>검토 목록 · {visible.length}건</h3>
-      {!visible.length && <p>표시할 메일이 없습니다.</p>}
+      {visible.length > 0 && <h3>검토 목록 · {visible.length}건</h3>}
+      {hint && <div className={styles.empty} role="status" data-empty={empty}>
+        <h3>{hint[0]}</h3>
+        <p>{hint[1]}</p>
+        {empty === "empty" && <strong>메일이 없어도 저장된 전형 결과는 바뀌지 않습니다.</strong>}
+      </div>}
       <ul className={styles.list}>
         {visible.map(({id, result, applicationId, subject}) => <li key={id} data-gmail-id={id}>
           <div className={styles.meta}>
