@@ -53,7 +53,7 @@
 .auto h3, .timing p { margin: 0; }
 .auto p { overflow-wrap: anywhere; }
 .auto [role="alert"] { color: #a23521; }
-.timing {
+.warning, .timing {
   border-left: 3px solid #38856a;
   border-radius: 4px;
   background: #f0f7f4;
@@ -61,3 +61,13 @@
   padding: 10px 14px;
   font-size: .9375rem;
 }
+.warning, .card > .timing {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.warning {
+  border-left-color: #b76b04;
+  background: #fff4dc;
+  color: #734304;
+}
+.warning p { margin: 6px 0 0; }

@@ -1,7 +1,7 @@
 ﻿import Link from "next/link";
 import type { GmailAuto } from "@/lib/gmail-auto";
 import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
-import { gmailInbox, type GmailInbox } from "@/lib/gmail-inbox";
+import { gmailInbox, GmailInboxConflict, type GmailInbox } from "@/lib/gmail-inbox";
 import type { StageView } from "@/lib/application-progress-response";
 import styles from "./gmail-inbox.module.css";
 
@@ -17,7 +17,7 @@ type Progress = {
 const labels = { PASSED: "합격 예상", FAILED: "불합격 예상", UNKNOWN: "결과 미확인", LOOKUP: "결과 조회 안내" };
 const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
-export default function GmailInboxPanel({ progress, auto }: { progress?: Progress; auto?: GmailAuto | null }) {
+export default function GmailInboxPanel({ progress, auto, recheck }: { progress?: Progress; auto?: GmailAuto | null; recheck?: () => void }) {
   const [inbox, setInbox] = useState<GmailInbox | null>(null);
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
@@ -31,11 +31,14 @@ export default function GmailInboxPanel({ progress, auto }: { progress?: Progres
       if (current !== version.current) return;
       setInbox(next);
       setError(false);
-    }).catch(() => {
-      if (current === version.current) setError(true);
+    }).catch(reason => {
+      if (current !== version.current) return;
+      setInbox(null);
+      setError(true);
+      if (reason instanceof GmailInboxConflict) recheck?.();
     });
     return () => { version.current++; };
-  }, [auto]);
+  }, [auto, recheck]);
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState("");
@@ -56,7 +59,8 @@ export default function GmailInboxPanel({ progress, auto }: { progress?: Progres
       if (args[0] === "link") setNotice("메일을 이 지원에 연결했습니다. 전형 결과는 바뀌지 않았습니다.");
       if (args[0] === "ignore") setNotice("메일을 검토 목록에서 제외했습니다. Gmail 원본은 그대로입니다.");
       if (args[0] === "sync" && !next.failed) setNotice(next.hasMore ? "확인할 메일이 더 있습니다." : "메일 확인을 마쳤습니다.");
-    } catch {
+    } catch (reason) {
+      if (reason instanceof GmailInboxConflict) recheck?.();
       setInbox(null);
       setError(true);
     } finally {
