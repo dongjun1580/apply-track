@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+import { deepStrictEqual } from "node:assert/strict";
+import {
+  AI_LETTER, APP_ID, SUCCEEDED_JOB_ID, IMPORTED_LETTER_ID, QUESTION_ID, RESUME_DOC_ID, COVER_DOC_ID,
+  RESUME_VER_ID, COVER_VER_ID, RESUME_FILE_ID, COVER_FILE_ID, RESUME_EXT_B, COVER_EXT_B, STAMP,
+  EDITED_AI_ANSWER, resumeFile, coverFile, JOB_INPUTS, POSTING, importedLetterView,
+} from "./ai-letter-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -8,24 +14,11 @@ import {
 } from "./check-pasted-posting-browser.mjs";
 
 const PROFILE_PREFIX = "generation-consent-browser-";
-const APP_ID = "12345678-1234-1234-1234-123456789012";
 const FAILED_JOB_ID = "22345678-1234-1234-1234-123456789012";
 const UNKNOWN_JOB_ID = "32345678-1234-1234-1234-123456789012";
-const SUCCEEDED_JOB_ID = "f2345678-1234-1234-1234-123456789012";
-const IMPORTED_LETTER_ID = "02345678-1234-1234-1234-123456789012";
-const QUESTION_ID = "42345678-1234-1234-1234-123456789012";
-const RESUME_DOC_ID = "52345678-1234-1234-1234-123456789012";
-const COVER_DOC_ID = "62345678-1234-1234-1234-123456789012";
-const RESUME_VER_ID = "72345678-1234-1234-1234-123456789012";
-const COVER_VER_ID = "82345678-1234-1234-1234-123456789012";
-const RESUME_FILE_ID = "92345678-1234-1234-1234-123456789012";
-const COVER_FILE_ID = "a2345678-1234-1234-1234-123456789012";
 const RESUME_EXT_A = "b2345678-1234-1234-1234-123456789012";
-const RESUME_EXT_B = "c2345678-1234-1234-1234-123456789012";
 const COVER_EXT_A = "d2345678-1234-1234-1234-123456789012";
-const COVER_EXT_B = "e2345678-1234-1234-1234-123456789012";
 const DEFAULT_ORIGIN = "http://localhost:3000";
-const STAMP = "2026-12-22T01:00:00Z";
 const CAP_A = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자A", modelName: "합성모델A" };
 const CAP_B = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자B", modelName: "합성모델B" };
 const CAP_C = { available: true, policyVersion: "letter-generation-v1", providerName: "합성제공자C", modelName: "합성모델C" };
@@ -184,7 +177,6 @@ const COVER_PREVIEW_CHUNKS = previewChunks("cover");
 const GEMINI_RESUME_TEXT = RESUME_PREVIEW_CHUNKS.join("");
 const GEMINI_COVER_TEXT = COVER_PREVIEW_CHUNKS.join("");
 
-const EDITED_AI_ANSWER = "검토 후 직접 수정한 합성 답변입니다.";
 const counters = { pass: 0, fail: 0 };
 const mock = {
   capability: CAP_A,
@@ -193,6 +185,7 @@ const mock = {
   imports: [],
   pending: 0, cancelledReads: 0,
   savedAnswer: null,
+  confirmations: 0,
   importedGets: 0,
   unexpectedWrites: [],
   geminiPreview: false,
@@ -238,9 +231,7 @@ function fail(name, detail) {
   console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`);
 }
 
-function fileInfo(id, name) {
-  return { id, originalName: name, mediaType: "application/pdf", size: 2048, createdAt: STAMP };
-}
+
 
 function extraction(id, documentId, documentVersionId, versionNo, file, revision) {
   return {
@@ -252,8 +243,6 @@ function extraction(id, documentId, documentVersionId, versionNo, file, revision
   };
 }
 
-const resumeFile = fileInfo(RESUME_FILE_ID, "resume.pdf");
-const coverFile = fileInfo(COVER_FILE_ID, "cover.pdf");
 const APPLICATION = {
   id: APP_ID, companyName: "테스트회사", postingTitle: "백엔드", deadline: { kind: "OPEN" },
   submissionStatus: "PREPARING", submittedOn: null, revision: 4, sourceUrl: null,
@@ -288,24 +277,10 @@ const COVER_EXTRACTIONS = [
   extraction(COVER_EXT_A, COVER_DOC_ID, COVER_VER_ID, 2, coverFile, 1),
   extraction(COVER_EXT_B, COVER_DOC_ID, COVER_VER_ID, 2, coverFile, 3),
 ];
-const JOB_INPUTS = [
-  {
-    kind: "RESUME", documentId: RESUME_DOC_ID, documentVersionId: RESUME_VER_ID, versionNo: 1,
-    documentTitle: "기본 이력서", file: resumeFile, extractionId: RESUME_EXT_B, reviewRevision: 2,
-  },
-  {
-    kind: "COVER_LETTER", documentId: COVER_DOC_ID, documentVersionId: COVER_VER_ID, versionNo: 2,
-    documentTitle: "기본 자기소개서", file: coverFile, extractionId: COVER_EXT_B, reviewRevision: 3,
-  },
-];
 const JOB_QUESTIONS = [{
   questionId: QUESTION_ID, position: 1, prompt: "지원 동기를 작성해 주세요.",
   limitValue: 500, limitUnit: "CHARACTERS", spacePolicy: "INCLUDED",
 }];
-const POSTING = {
-  companyName: "테스트회사", postingTitle: "백엔드", sourceUrl: null,
-  jobDescription: "서버 개발", qualifications: null,
-};
 
 function jobView(id, status, failureCode) {
   const view = {
@@ -336,23 +311,6 @@ function succeededJobView(id) {
     view.modelName = CAP_GEMINI.modelName;
   }
   return view;
-}
-
-function importedLetterView() {
-  return {
-    id: IMPORTED_LETTER_ID, applicationId: APP_ID, origin: "AI", status: "DRAFT", revision: 0,
-    preparationRevision: 7, confirmedAt: null, parentLetterId: null, generationJobId: SUCCEEDED_JOB_ID,
-    posting: POSTING,
-    inputs: JOB_INPUTS.map((input) => ({
-      kind: input.kind, documentId: input.documentId, documentVersionId: input.documentVersionId,
-      versionNo: input.versionNo, documentTitle: input.documentTitle, file: input.file,
-    })),
-    answers: [{
-      questionId: QUESTION_ID, position: 1, prompt: "지원 동기를 작성해 주세요.",
-      limitValue: 500, limitUnit: "CHARACTERS", spacePolicy: "INCLUDED", text: "합성 수정안 답변",
-    }],
-    createdAt: STAMP, updatedAt: STAMP,
-  };
 }
 
 function jsonResponse(status, body) {
@@ -539,6 +497,19 @@ async function handleApi(cdp, params, parsed) {
     mock.savedAnswer.answers[0].text = answer.text;
     mock.savedAnswer.revision = 1;
     return fulfill(cdp, params.requestId, jsonResponse(200, mock.savedAnswer));
+  }
+  if (method === "POST" && pathname === draftPath + "/confirmation") {
+    const payload = parsePost({ body: await readPostBody(cdp, params) });
+    deepStrictEqual(payload, {
+      revision: 1, reviewed: true, answers: [{ questionId: QUESTION_ID, text: EDITED_AI_ANSWER }],
+    });
+    deepStrictEqual(mock.savedAnswer?.status, "DRAFT");
+    const confirmed = { ...mock.savedAnswer, revision: payload.revision + 1, status: "CONFIRMED",
+      confirmedAt: AI_LETTER.confirmedAt, updatedAt: AI_LETTER.updatedAt };
+    deepStrictEqual(confirmed, AI_LETTER);
+    mock.confirmations++;
+    mock.savedAnswer = confirmed;
+    return fulfill(cdp, params.requestId, jsonResponse(200, confirmed));
   }
   if (method === "GET" && pathname === draftPath) {
     mock.importedGets++;
@@ -1591,6 +1562,7 @@ async function exercise(cdp, origin) {
   else fail("gemini-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
   await exerciseGeminiSucceededImport(cdp, origin);
   await exerciseImportedDraftSave(cdp);
+  await exerciseAiConfirmation(cdp);
 }
 
 async function exerciseImportedDraftSave(cdp) {
@@ -1606,6 +1578,29 @@ async function exerciseImportedDraftSave(cdp) {
     15000, "saved AI draft restored");
   if (mock.posts.length || mock.imports.length !== 1 || mock.unexpectedWrites.length) throw new Error("Unexpected AI draft writes");
   pass("gemini-edited-draft-count-save-reload-without-regeneration");
+}
+
+async function exerciseAiConfirmation(cdp) {
+  const button = "자기소개서 확정";
+  const initial = await buttonState(cdp, button);
+  if (!initial.present || !initial.disabled || mock.confirmations) throw new Error("Missing AI review gate");
+  await ensureChecked(cdp, "letter-reviewed");
+  await waitFor(async () => !(await buttonState(cdp, button)).disabled, 5000, "AI answer reviewed");
+  await clickButton(cdp, button);
+  await waitFor(async () => mock.confirmations === 1 && (await pageText(cdp)).includes("자기소개서를 확정했습니다"),
+    10000, "AI confirmation");
+  pass("ai-confirmation-exact-edited-answer-and-revision");
+  const reads = mock.importedGets;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitFor(async () => mock.importedGets > reads && (await pageText(cdp)).includes("AI 확정본"),
+    15000, "AI confirmed reload");
+  const text = await pageText(cdp);
+  if (!text.includes(EDITED_AI_ANSWER) || !text.includes("준비 중") || (await buttonState(cdp, button)).present
+    || (await readTextarea(cdp, `answer-${QUESTION_ID}`)) !== null || mock.confirmations !== 1
+    || mock.imports.length !== 1 || mock.posts.length || mock.unexpectedWrites.length) {
+    throw new Error("AI confirmation changed parent, answer, or write count");
+  }
+  pass("ai-confirmed-reload-readonly-parent-preparing");
 }
 
 async function main() {
