@@ -170,3 +170,6 @@ Grok 수정 7개 파일 검토 통합. 서버 전체 테스트와 bootJar 시작
 백엔드 전체 테스트·bootJar 성공, 프론트 build 성공. 백엔드 재시작.
 브라우저 재실행 중 새로고침 이전 화면을 읽은 뒤 입력 실패. 초안 재조회 대기 조건 보완.
 서버 378·bootJar 프론트 249·lint·typecheck·build 합성 Chrome 23개 최종 통과. 세 서비스 healthy.
+Gemini 모의 생성·가져오기 검증 시작. 생성 off, 무료 조건 미확인. 실제 호출 없음.
+기존 64조건, 단위 31 통과. 기존 handler 오류 집계 누락 보완, 합성 초안 편집·저장·복원 검증 중.
+test/gemini-import Chrome 70 통과·실패 0, 생성 단위 31 통과. 실제 Gemini 요청 및 사용자 자료 전송 없음.

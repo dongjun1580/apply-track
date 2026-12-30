@@ -184,12 +184,16 @@ const COVER_PREVIEW_CHUNKS = previewChunks("cover");
 const GEMINI_RESUME_TEXT = RESUME_PREVIEW_CHUNKS.join("");
 const GEMINI_COVER_TEXT = COVER_PREVIEW_CHUNKS.join("");
 
+const EDITED_AI_ANSWER = "검토 후 직접 수정한 합성 답변입니다.";
 const counters = { pass: 0, fail: 0 };
 const mock = {
   capability: CAP_A,
   postMode: "policy409",
   posts: [],
   imports: [],
+  pending: 0, cancelledReads: 0,
+  savedAnswer: null,
+  importedGets: 0,
   unexpectedWrites: [],
   geminiPreview: false,
   previewGets: [],
@@ -317,7 +321,7 @@ function jobView(id, status, failureCode) {
 }
 
 function succeededJobView(id) {
-  return {
+  const view = {
     ...jobView(id, "SUCCEEDED", null),
     candidate: {
       answers: [{
@@ -326,6 +330,12 @@ function succeededJobView(id) {
       warnings: ["사실 여부는 사용자가 확인해야 합니다."],
     },
   };
+  if (mock.capability?.policyVersion === CAP_GEMINI.policyVersion) {
+    view.policyVersion = CAP_GEMINI.policyVersion;
+    view.providerName = CAP_GEMINI.providerName;
+    view.modelName = CAP_GEMINI.modelName;
+  }
+  return view;
 }
 
 function importedLetterView() {
@@ -516,8 +526,23 @@ async function handleApi(cdp, params, parsed) {
     }
     return fulfill(cdp, params.requestId, jsonResponse(404, { code: "NOT_FOUND" }));
   }
-  if (method === "GET" && pathname === `/api/applications/${APP_ID}/letters/${IMPORTED_LETTER_ID}`) {
-    return fulfill(cdp, params.requestId, jsonResponse(200, importedLetterView()));
+  const draftPath = `/api/applications/${APP_ID}/letters/${IMPORTED_LETTER_ID}`;
+  if (method === "PUT" && pathname === draftPath + "/answers" && mock.capability === CAP_GEMINI) {
+    const payload = parsePost({ body: await readPostBody(cdp, params) });
+    const answer = payload?.answers?.[0];
+    if (mock.imports.length !== 1 || mock.savedAnswer || payload?.revision !== 0 || payload?.answers?.length !== 1
+      || answer?.questionId !== QUESTION_ID || answer?.text !== EDITED_AI_ANSWER) {
+      mock.unexpectedWrites.push("invalid AI draft save");
+      return fulfill(cdp, params.requestId, jsonResponse(400, { code: "INVALID_REQUEST" }));
+    }
+    mock.savedAnswer = importedLetterView();
+    mock.savedAnswer.answers[0].text = answer.text;
+    mock.savedAnswer.revision = 1;
+    return fulfill(cdp, params.requestId, jsonResponse(200, mock.savedAnswer));
+  }
+  if (method === "GET" && pathname === draftPath) {
+    mock.importedGets++;
+    return fulfill(cdp, params.requestId, jsonResponse(200, mock.savedAnswer ?? importedLetterView()));
   }
   if (method === "POST" && pathname === `/api/applications/${APP_ID}/letter-generations`) {
     const body = await readPostBody(cdp, params);
@@ -541,9 +566,16 @@ async function handleApi(cdp, params, parsed) {
 }
 
 async function enableMocks(cdp) {
+  const cancelledReads = new Set();
+  await cdp.send("Network.enable");
   cdp.on((message) => {
+    if (message.method === "Network.loadingFailed" && message.params.canceled) {
+      cancelledReads.add(message.params.requestId);
+      return;
+    }
     if (message.method !== "Fetch.requestPaused") return;
     const params = message.params;
+    mock.pending++;
     void (async () => {
       try {
         const parsed = localhostApi(params.request?.url || "");
@@ -553,12 +585,25 @@ async function enableMocks(cdp) {
         }
         await handleApi(cdp, params, parsed);
       } catch (error) {
+        // React cleanup or navigation can abort a paused GET. Require Chrome's
+        // matching cancellation event; mutation errors are never ignored.
+        if (["GET", "HEAD"].includes(params.request?.method) && params.networkId
+          && error instanceof Error && error.message.includes("Invalid InterceptionId")) {
+          try {
+            await waitFor(() => cancelledReads.has(params.networkId), 1000, "Chrome read cancellation");
+            mock.cancelledReads += 1;
+            cancelledReads.delete(params.networkId);
+            return;
+          } catch { /* Unproven cancellation remains a failure. */ }
+        }
         try {
           await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
         } catch {
           // The paused request may already have been handled.
         }
-        console.error(`MOCKED_API handler error: ${error instanceof Error ? error.message : String(error)}`);
+        fail("mock-handler", error instanceof Error ? error.message : String(error));
+      } finally {
+        mock.pending--;
       }
     })();
   });
@@ -1027,6 +1072,7 @@ async function exerciseUnavailableHistoryImport(cdp, origin) {
   mock.capability = CAP_UNAVAILABLE_PUBLIC;
   mock.postMode = "policy409";
   mock.imports = [];
+  mock.posts = [];
   const postsBefore = mock.posts.length;
   await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations`);
   await waitSignedIn(cdp);
@@ -1421,6 +1467,75 @@ async function exerciseGeminiLegacyRetry(cdp, origin) {
   } else fail("gemini-legacy-retry-absent-stored-text-never-sends-originals", JSON.stringify({ retry, posts: mock.posts.length }));
 }
 
+async function exerciseGeminiSucceededImport(cdp, origin) {
+  mock.capability = CAP_GEMINI;
+  mock.geminiPreview = true;
+  mock.jobReviewedTransmissionText = STORED_EDITED_TEXT;
+  mock.postMode = "policy409";
+  mock.imports = [];
+  mock.posts = [];
+  const postsBefore = mock.posts.length;
+  const writesBefore = mock.unexpectedWrites.length;
+  const answer = "합성 수정안 답변";
+  const included = [...answer].length;
+  const excluded = [...answer.replaceAll(" ", "")].length;
+  await navigate(cdp, `${origin}/applications/${APP_ID}/letter-generations/${SUCCEEDED_JOB_ID}`);
+  await waitSignedIn(cdp);
+  await waitFor(async () => (await pageText(cdp)).includes("수정안 생성 완료 · 가져오기 전"), 20000, "Gemini succeeded job");
+  await waitFor(
+    async () => (await pageText(cdp)).includes("무료 전송 정책")
+      && (await pageText(cdp)).includes(`이 작업의 제공자 ${CAP_GEMINI.providerName} · 모델 ${CAP_GEMINI.modelName}`),
+    10000,
+    "Gemini succeeded review",
+  );
+  await sleep(500);
+  const shown = await pageText(cdp);
+  const importButton = await buttonState(cdp, "이 수정안을 새 초안으로 가져오기");
+  const jobPath = await evaluate(cdp, "location.pathname");
+  if (shown.includes(answer) && shown.includes("이 후보는 아직 초안이 아닙니다")
+    && shown.includes("무료 전송 정책") && shown.includes(GEMINI_NOTICE)
+    && importButton.present && !importButton.disabled) {
+    pass("gemini-succeeded-job-shows-candidate-review");
+  } else fail("gemini-succeeded-job-shows-candidate-review", JSON.stringify({ importButton, snippet: shown.slice(0, 240) }));
+  if (mock.imports.length === 0 && jobPath === `/applications/${APP_ID}/letter-generations/${SUCCEEDED_JOB_ID}`) {
+    pass("gemini-succeeded-job-does-not-auto-import");
+  } else fail("gemini-succeeded-job-does-not-auto-import", JSON.stringify({ imports: mock.imports.length, jobPath }));
+
+  await clickButton(cdp, "이 수정안을 새 초안으로 가져오기");
+  await waitFor(() => mock.imports.length === 1, 10000, "Gemini import POST");
+  const payload = parsePost(mock.imports[0]);
+  const keys = payload && typeof payload === "object" ? Object.keys(payload) : [];
+  if (mock.imports[0].jobId === SUCCEEDED_JOB_ID && keys.length === 1 && keys[0] === "requestId"
+    && typeof payload.requestId === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.requestId)) {
+    pass("gemini-succeeded-import-posts-request-id-only");
+  } else fail("gemini-succeeded-import-posts-request-id-only", mock.imports[0]?.body || "missing body");
+
+  await waitFor(
+    async () => (await evaluate(cdp, "location.pathname")) === `/applications/${APP_ID}/letters/${IMPORTED_LETTER_ID}`,
+    15000,
+    "imported letter route",
+  );
+  await waitForSelector(cdp, `#answer-${QUESTION_ID}`, 20000);
+  await waitForSelector(cdp, ".answer-meter", 10000);
+  const draft = {
+    text: await pageText(cdp),
+    answer: await readTextarea(cdp, `answer-${QUESTION_ID}`),
+    meter: await evaluate(cdp, `document.querySelector(".answer-meter")?.innerText ?? ""`),
+  };
+  if (draft.text.includes("AI 수정안 초안") && draft.answer === answer
+    && draft.meter.includes(`${included} / 500자`) && draft.meter.includes(`${500 - included}자 남음`)
+    && draft.meter.includes(`공백 포함 ${included}자`) && draft.meter.includes(`공백 제외 ${excluded}자`)) {
+    pass("gemini-import-loads-ai-draft-with-exact-answer-and-live-meter");
+  } else fail("gemini-import-loads-ai-draft-with-exact-answer-and-live-meter", JSON.stringify(draft));
+  if (mock.posts.length === postsBefore && mock.imports.length === 1
+    && mock.unexpectedWrites.length === writesBefore) {
+    pass("gemini-import-no-other-writes");
+  } else fail("gemini-import-no-other-writes", JSON.stringify({
+    posts: mock.posts.length, postsBefore, imports: mock.imports.length, writes: mock.unexpectedWrites,
+  }));
+}
+
 async function exerciseCap7NullCompatibility(cdp, origin) {
   mock.capability = CAP_7_NULL;
   mock.geminiPreview = false;
@@ -1474,6 +1589,23 @@ async function exercise(cdp, origin) {
   await exerciseCap7NullCompatibility(cdp, origin);
   if (mock.unexpectedWrites.length === 0) pass("gemini-no-unexpected-api-writes");
   else fail("gemini-no-unexpected-api-writes", mock.unexpectedWrites.join(", "));
+  await exerciseGeminiSucceededImport(cdp, origin);
+  await exerciseImportedDraftSave(cdp);
+}
+
+async function exerciseImportedDraftSave(cdp) {
+  const field = `answer-${QUESTION_ID}`;
+  await setTextarea(cdp, field, EDITED_AI_ANSWER);
+  await waitFor(async () => (await pageText(cdp)).includes(`${[...EDITED_AI_ANSWER].length} / 500자`), 5000, "edited AI answer count");
+  if (mock.savedAnswer) throw new Error("AI draft saved before explicit action");
+  await clickButton(cdp, "답변 중간 저장");
+  await waitFor(async () => mock.savedAnswer && (await pageText(cdp)).includes("답변을 중간 저장했습니다"), 10000, "AI draft saved");
+  const reads = mock.importedGets;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitFor(async () => mock.importedGets > reads && (await readTextarea(cdp, field)) === EDITED_AI_ANSWER,
+    15000, "saved AI draft restored");
+  if (mock.posts.length || mock.imports.length !== 1 || mock.unexpectedWrites.length) throw new Error("Unexpected AI draft writes");
+  pass("gemini-edited-draft-count-save-reload-without-regeneration");
 }
 
 async function main() {
@@ -1492,6 +1624,7 @@ async function main() {
   console.log("This harness does not validate an actual generation provider.");
   console.log("Legacy 4-field consent cases run first; independent 6-field policy/budget cases follow.");
   console.log("Independent 7-field Gemini reviewed-transmission cases run last; 7-field null policy stays compatible.");
+  console.log("Synthetic Gemini successful job review and import run last.");
 
   let child;
   let cdp;
@@ -1505,6 +1638,8 @@ async function main() {
     const socket = await connectWebSocket(pageSocket);
     cdp = new CdpClient(socket);
     await exercise(cdp, origin);
+    await waitFor(() => mock.pending === 0, 5000, "pending browser requests");
+    console.log(`CANCELLED_READS ${mock.cancelledReads}`);
   } finally {
     await stopChrome(child, cdp);
     await removeOwnedProfile(profileDir, PROFILE_PREFIX);
