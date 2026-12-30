@@ -440,8 +440,9 @@ async function exercise(cdp, pageUrl) {
   const putAnswers = lastMutation(`/api/applications/${APP_ID}/letters/${LETTER_ID}/answers`);
   if (putAnswers?.body?.revision === 0 && sameAnswers(putAnswers.body.answers, DRAFT_ANSWER)) pass("answer-save-put-revision0");
   else fail("answer-save-put-revision0", JSON.stringify(putAnswers));
+  const draftGetsBeforeReload = mock.letterGets;
   await cdp.send("Page.reload", { ignoreCache: true });
-  await waitIdle(cdp, ui => ui.answer === DRAFT_ANSWER && ui.body.includes("저장 번호 1")
+  await waitIdle(cdp, ui => mock.letterGets > draftGetsBeforeReload && ui.answer === DRAFT_ANSWER && ui.body.includes("저장 번호 1")
     && ui.body.includes("합성사용자"), 15000, "saved draft reload");
   pass("intermediate-answer-survives-reload");
 
