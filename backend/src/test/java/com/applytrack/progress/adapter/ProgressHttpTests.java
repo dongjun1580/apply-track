@@ -2,6 +2,10 @@ package com.applytrack.progress.adapter;
 
 import com.applytrack.auth.adapter.web.LinkedOidcUser;
 import com.applytrack.auth.application.port.in.LinkExternalIdentity;
+import com.applytrack.gmail.application.GmailConsent;
+import com.applytrack.gmail.application.GmailConsentService;
+import com.applytrack.gmail.application.GmailInbox;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +33,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -222,6 +228,69 @@ class ProgressHttpTests {
                                 """.formatted(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
+    }
+
+    @MockitoBean GmailConsentService grants;
+    @MockitoBean GmailInbox.Source source;
+
+    @Test
+    void companyMailRequiresExplicitStageSaveAndSurvivesGrantExpiry() throws Exception {
+        var user = linkedUser();
+        UUID owner = testUsers.getLast();
+        UUID application = submittedApplication(owner);
+        var other = linkedUser();
+        GmailConsent.Access access = () -> Instant.now().plusSeconds(600);
+        when(grants.activeAccess(owner)).thenReturn(access);
+        when(grants.activeAccess(testUsers.getLast())).thenReturn(access);
+        var sample = new GmailInbox.Sample("m1", "Example", "전형에 합격하셨습니다.");
+        when(source.fetchCompany(same(access), eq("Example"), any(), any()))
+                .thenReturn(new GmailInbox.Page(List.of(sample), null));
+
+        String base = "/api/applications/" + application;
+        String stages = base + "/stages";
+        var created = mvc.perform(post(stages).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requestId":"%s","kind":"INTERVIEW","title":"Interview","result":"UNKNOWN"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated()).andReturn();
+        String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        String search = "/api/gmail/company/" + application;
+        mvc.perform(post(search).with(user)).andExpect(status().isForbidden());
+        mvc.perform(post(search).with(other).with(csrf())).andExpect(status().isNotFound());
+        var found = mvc.perform(post(search).with(user).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ids[0]").value("m1"))
+                .andExpect(jsonPath("$.inbox.messages[0].applicationId").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.inbox.messages[0].snippet").doesNotExist())
+                .andExpect(jsonPath("$.inbox.messages[0].result").value("PASSED")).andReturn();
+        String result = com.jayway.jsonpath.JsonPath.read(found.getResponse().getContentAsString(),
+                "$.inbox.messages[0].result");
+        mvc.perform(post("/api/gmail/messages/m1/link/" + application).with(user).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[0].applicationId").value(application.toString()));
+        mvc.perform(get(stages).with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].revision").value(0))
+                .andExpect(jsonPath("$.items[0].result").value("UNKNOWN"));
+
+        String body = """
+                {"revision":0,"kind":"INTERVIEW","title":"Interview","result":"%s"}
+                """.formatted(result);
+        mvc.perform(put(stages + "/" + id).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body)).andExpect(status().isOk());
+        mvc.perform(put(stages + "/" + id).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(put(stages + "/" + id).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("PASSED", "UNKNOWN"))).andExpect(status().isConflict());
+
+        when(grants.activeAccess(owner)).thenReturn(null);
+        mvc.perform(get("/api/gmail/inbox").with(user)).andExpect(status().isConflict());
+        mvc.perform(get(stages).with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].revision").value(1))
+                .andExpect(jsonPath("$.items[0].result").value("PASSED"));
+        mvc.perform(get(base + "/progress").with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.overallStatus").value("IN_PROGRESS"));
     }
 
     private RequestPostProcessor linkedUser() {
