@@ -38,6 +38,9 @@ class GmailConsentTests {
     void anonymousStatusAndCallback(@Autowired WebApplicationContext context) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         mvc.perform(get(ROOT + "/status")).andExpect(status().isUnauthorized());
+        mvc.perform(get(ROOT + "/auto")).andExpect(status().isUnauthorized());
+        mvc.perform(post(ROOT + "/auto/enable")).andExpect(status().isForbidden());
+        mvc.perform(post(ROOT + "/auto/disable")).andExpect(status().isForbidden());
         mvc.perform(post(ROOT + "/connect")).andExpect(status().isForbidden());
         mvc.perform(get(ROOT + "/callback?code=hidden")).andExpect(status().isSeeOther())
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))

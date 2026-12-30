@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
-import { useRef, useState, type MouseEventHandler, type ReactNode } from "react";
+import type { GmailAuto } from "@/lib/gmail-auto";
+import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
 import { gmailInbox, type GmailInbox } from "@/lib/gmail-inbox";
 import type { StageView } from "@/lib/application-progress-response";
 import styles from "./gmail-inbox.module.css";
@@ -16,10 +17,25 @@ type Progress = {
 const labels = { PASSED: "합격 예상", FAILED: "불합격 예상", UNKNOWN: "결과 미확인", LOOKUP: "결과 조회 안내" };
 const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
-export default function GmailInboxPanel({ progress }: { progress?: Progress }) {
+export default function GmailInboxPanel({ progress, auto }: { progress?: Progress; auto?: GmailAuto | null }) {
   const [inbox, setInbox] = useState<GmailInbox | null>(null);
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const version = useRef(0);
+
+  useEffect(() => {
+    if (!auto?.enabled || !panel.current?.open || document.hidden || active.current) return;
+    const current = ++version.current;
+    void gmailInbox().then(next => {
+      if (current !== version.current) return;
+      setInbox(next);
+      setError(false);
+    }).catch(() => {
+      if (current === version.current) setError(true);
+    });
+    return () => { version.current++; };
+  }, [auto]);
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState("");
@@ -28,6 +44,7 @@ export default function GmailInboxPanel({ progress }: { progress?: Progress }) {
   async function update(...args: Parameters<typeof gmailInbox>) {
     if (active.current) return;
     active.current = true;
+    version.current++;
     setBusy(true);
     setError(false);
     setEditing("");
@@ -50,7 +67,7 @@ export default function GmailInboxPanel({ progress }: { progress?: Progress }) {
 
   const visible = inbox?.messages.filter(m => !m.ignored && (!progress || !m.applicationId || m.applicationId === progress.applicationId)) ?? [];
   const disabled = busy || !!progress?.disabled;
-  return <details className={styles.panel} id="gmail-inbox"
+  return <details ref={panel} className={styles.panel} id="gmail-inbox"
     onToggle={event => { if (event.currentTarget.open) void update(); }}>
     <summary>{progress ? "Gmail에서 확인한 메일 연결" : "채용 메일 검토"}</summary>
     {progress ? <p>이 지원에 해당하는 메일을 골라 연결하세요. 새 메일은 <Link href="/gmail" onClick={progress.guardNavigation}>Gmail 설정</Link>에서 확인할 수 있습니다.</p>
@@ -63,7 +80,7 @@ export default function GmailInboxPanel({ progress }: { progress?: Progress }) {
       ? <time dateTime={inbox.lastSuccessAt}>{time.format(new Date(inbox.lastSuccessAt))} (한국 시간)</time>
       : "기록 없음"}</p>}
     <div className={styles.actions}>
-      {!progress && inbox && <button type="button" className={styles.primary} disabled={busy} onClick={() => void update("sync")}>
+      {!progress && inbox && <button type="button" className={styles.primary} disabled={busy || auto?.running} onClick={() => void update("sync")}>
         {inbox.failed ? "다시 시도" : inbox.hasMore ? "다음 페이지 확인" : "채용 메일 확인"}
       </button>}
       <button type="button" disabled={busy} onClick={() => void update()}>목록 새로고침</button>
