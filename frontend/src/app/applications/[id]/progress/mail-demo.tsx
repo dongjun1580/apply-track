@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type ReactNode } from "react";
+﻿import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mailDemo, type MailState } from "@/lib/mail-demo";
 import type { StageView } from "@/lib/application-progress-response";
 import styles from "./mail-demo.module.css";
@@ -45,6 +45,24 @@ export default function MailDemo({ stages, disabled, onApply, planningLink }: {
     }
   }
 
+  useEffect(() => {
+    if (!inbox?.connected || busy || editing) return;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      if (document.hidden || !document.querySelector("#mail-demo[open]") || inFlight.current) return;
+      try {
+        const fresh = await mailDemo();
+        if (!cancelled && !inFlight.current) setInbox(fresh);
+      } catch {
+        if (!cancelled && !inFlight.current) {
+          setError(true);
+          setInbox(null);
+        }
+      }
+    }, 15000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [inbox, busy, editing]);
+
   const validTarget = target === "new" || stages.some(stage => stage.id === target);
   return <details id="mail-demo" className={styles.panel}
     onToggle={event => { if (event.currentTarget.open) void update(); }}>
@@ -59,7 +77,7 @@ export default function MailDemo({ stages, disabled, onApply, planningLink }: {
       disabled={busy} onClick={() => update("connect")}>모의 계정 연결</button>}
     {inbox?.connected && <div aria-busy={busy}>
       <div className={styles.bar}>
-        <strong className="ready">모의 계정 연결됨</strong>
+        <strong className="ready">모의 계정 연결됨 · 약 1분마다 자동 확인</strong>
         <span>마지막 확인 성공 {inbox.lastSuccessAt
           ? <time dateTime={inbox.lastSuccessAt}>{timestamp.format(new Date(inbox.lastSuccessAt))} (한국 시간)</time>
           : "기록 없음"}</span>
