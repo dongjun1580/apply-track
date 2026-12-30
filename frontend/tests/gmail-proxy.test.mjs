@@ -10,7 +10,7 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
       method, body, headers: { origin: source, "X-CSRF-TOKEN": "synthetic" },
     }), path);
   };
-  let data = { enabled: true, connected: false };
+  let data = { enabled: true, connected: false, expiresAt: null };
   let status = 200;
   const upstream = t.mock.method(globalThis, "fetch", async (_url, options) => {
     assert.equal(options.headers.get("X-CSRF-TOKEN"), "synthetic");
@@ -24,6 +24,16 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
   assert.deepEqual(await (await request("status", "GET")).json(), data);
   assert.equal((await request("disconnect")).status, 200);
   data = { ...data, access_token: "synthetic" };
+  assert.equal((await request("status", "GET")).status, 502);
+  data = { enabled: true, connected: true, expiresAt: "2026-12-31T01:54:00.123456789Z" };
+  assert.deepEqual(await (await request("status", "GET")).json(), data);
+  data = { enabled: true, connected: true, expiresAt: null };
+  assert.equal((await request("status", "GET")).status, 502);
+  data = { enabled: false, connected: true, expiresAt: "2026-12-31T01:54:00.123456789Z" };
+  assert.equal((await request("status", "GET")).status, 502);
+  data = { enabled: true, connected: false, expiresAt: "2026-12-31T01:54:00.123456789Z" };
+  assert.equal((await request("status", "GET")).status, 502);
+  data = { enabled: true, connected: false };
   assert.equal((await request("status", "GET")).status, 502);
   data = { authorizationUrl: "https://example.invalid/" };
   assert.equal((await request("connect")).status, 502);

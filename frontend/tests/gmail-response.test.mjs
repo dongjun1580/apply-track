@@ -25,20 +25,44 @@ function authorizationUrl(overrides = {}, extras = {}) {
   return url.toString();
 }
 
-test("accepts the four boolean Gmail status combinations", () => {
-  assert.deepEqual(parseGmailStatus({ enabled: true, connected: true }), { enabled: true, connected: true });
-  assert.deepEqual(parseGmailStatus({ enabled: true, connected: false }), { enabled: true, connected: false });
-  assert.deepEqual(parseGmailStatus({ enabled: false, connected: true }), { enabled: false, connected: true });
-  assert.deepEqual(parseGmailStatus({ enabled: false, connected: false }), { enabled: false, connected: false });
+const CONNECTED_EXPIRES_AT = "2026-12-31T01:54:00.123456789Z";
+
+test("accepts Gmail status when connected includes a UTC ISO instant and disconnected expiresAt is null", () => {
+  assert.deepEqual(
+    parseGmailStatus({ enabled: true, connected: true, expiresAt: CONNECTED_EXPIRES_AT }),
+    { enabled: true, connected: true, expiresAt: CONNECTED_EXPIRES_AT },
+  );
+  assert.deepEqual(
+    parseGmailStatus({ enabled: true, connected: true, expiresAt: "2026-12-31T01:54:00Z" }),
+    { enabled: true, connected: true, expiresAt: "2026-12-31T01:54:00Z" },
+  );
+  assert.deepEqual(
+    parseGmailStatus({ enabled: true, connected: false, expiresAt: null }),
+    { enabled: true, connected: false, expiresAt: null },
+  );
+  assert.deepEqual(
+    parseGmailStatus({ enabled: false, connected: false, expiresAt: null }),
+    { enabled: false, connected: false, expiresAt: null },
+  );
 });
 
-test("rejects Gmail status values that are not exactly two booleans", () => {
-  assert.equal(parseGmailStatus({ enabled: true, connected: true, extra: false }), null);
-  assert.equal(parseGmailStatus({ enabled: true }), null);
-  assert.equal(parseGmailStatus({ connected: false }), null);
-  assert.equal(parseGmailStatus({ enabled: "true", connected: false }), null);
-  assert.equal(parseGmailStatus({ enabled: true, connected: 1 }), null);
-  assert.equal(parseGmailStatus({ enabled: true, connected: null }), null);
+test("rejects Gmail status values that are invalid or contradictory", () => {
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: CONNECTED_EXPIRES_AT, extra: false }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true }), null);
+  assert.equal(parseGmailStatus({ enabled: true, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ connected: false, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ enabled: "true", connected: false, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: 1, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: null, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ enabled: false, connected: true, expiresAt: CONNECTED_EXPIRES_AT }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: null }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: false, expiresAt: CONNECTED_EXPIRES_AT }), null);
+  assert.equal(parseGmailStatus({ enabled: false, connected: false, expiresAt: CONNECTED_EXPIRES_AT }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: "2026-12-31T01:54:00.1234567890Z" }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: "2026-12-31T01:54:00+00:00" }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: "2026-02-30T01:54:00Z" }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: "2026-12-31 01:54:00Z" }), null);
+  assert.equal(parseGmailStatus({ enabled: true, connected: true, expiresAt: 1 }), null);
   assert.equal(parseGmailStatus(null), null);
   assert.equal(parseGmailStatus([]), null);
   assert.equal(parseGmailStatus("enabled"), null);
