@@ -23,6 +23,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class JdbcProgressStore implements ProgressStore {
+    // Only submitted applications can have snapshot fields. Legacy submissions may lack them.
+    private static final String VISIBLE_PROGRESS = """
+            select id, owner_id, submission_status, overall_status, overall_revision, overall_updated_at,
+                   coalesce(submitted_company_name, company_name) as company_name,
+                   coalesce(submitted_posting_title, posting_title) as posting_title
+            from job_application
+            where id = ? and owner_id = ? and trashed_at is null
+            """;
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate write;
 
@@ -251,21 +260,12 @@ public class JdbcProgressStore implements ProgressStore {
     }
 
     private Optional<StoredProgress> findVisibleApplication(UUID owner, UUID applicationId) {
-        var rows = jdbc.query("""
-                select id, owner_id, submission_status, overall_status, overall_revision, overall_updated_at
-                from job_application
-                where id = ? and owner_id = ? and trashed_at is null
-                """, this::mapProgress, applicationId, owner);
+        var rows = jdbc.query(VISIBLE_PROGRESS, this::mapProgress, applicationId, owner);
         return rows.stream().findFirst();
     }
 
     private StoredProgress lockVisibleApplication(UUID owner, UUID applicationId) {
-        var rows = jdbc.query("""
-                select id, owner_id, submission_status, overall_status, overall_revision, overall_updated_at
-                from job_application
-                where id = ? and owner_id = ? and trashed_at is null
-                for update
-                """, this::mapProgress, applicationId, owner);
+        var rows = jdbc.query(VISIBLE_PROGRESS + " for update", this::mapProgress, applicationId, owner);
         if (rows.isEmpty()) {
             throw new ProgressFailure.MissingApplication();
         }
@@ -324,6 +324,8 @@ public class JdbcProgressStore implements ProgressStore {
         return new StoredProgress(
                 row.getObject("id", UUID.class),
                 row.getObject("owner_id", UUID.class),
+                row.getString("company_name"),
+                row.getString("posting_title"),
                 row.getString("submission_status"),
                 row.getString("overall_status"),
                 row.getLong("overall_revision"),

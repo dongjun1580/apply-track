@@ -63,6 +63,8 @@ public final class ProgressService implements ProgressOperations {
     private static ProgressView progressView(StoredProgress stored) {
         return new ProgressView(
                 stored.applicationId(),
+                stored.companyName(),
+                stored.postingTitle(),
                 stored.submissionStatus(),
                 stored.overallStatus(),
                 stored.overallRevision(),

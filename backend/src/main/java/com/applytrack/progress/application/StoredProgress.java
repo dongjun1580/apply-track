@@ -6,6 +6,8 @@ import java.util.UUID;
 public record StoredProgress(
         UUID applicationId,
         UUID ownerId,
+        String companyName,
+        String postingTitle,
         String submissionStatus,
         String overallStatus,
         long overallRevision,
