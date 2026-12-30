@@ -306,7 +306,8 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
         try {
             var application = applications.detail(owner, applicationId);
             if (!"SUBMITTED".equals(application.submissionStatus())) throw new Conflict();
-            return application.companyName();
+            var submitted = application.submittedPosting();
+            return submitted == null ? application.companyName() : submitted.companyName();
         } catch (ApplicationFailure.Missing missing) {
             throw new Missing();
         }

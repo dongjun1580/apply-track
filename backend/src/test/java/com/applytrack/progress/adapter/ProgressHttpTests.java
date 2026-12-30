@@ -66,6 +66,8 @@ class ProgressHttpTests {
         var user = linkedUser();
         UUID owner = testUsers.getLast();
         UUID application = submittedApplication(owner);
+        jdbc.update("update job_application set company_name=?, posting_title=? where id=?",
+                "Renamed", "Different role", application);
 
         mvc.perform(get("/api/applications/" + application + "/progress"))
                 .andExpect(status().isUnauthorized());
@@ -73,6 +75,8 @@ class ProgressHttpTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.applicationId").value(application.toString()))
                 .andExpect(jsonPath("$.submissionStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.companyName").value("Example"))
+                .andExpect(jsonPath("$.postingTitle").value("Backend"))
                 .andExpect(jsonPath("$.overallStatus").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.revision").value(0))
                 .andExpect(jsonPath("$.updatedAt").value(org.hamcrest.Matchers.nullValue()));
@@ -88,6 +92,8 @@ class ProgressHttpTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"revision\":0,\"overallStatus\":\"FINAL_PASSED\"}"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companyName").value("Example"))
+                .andExpect(jsonPath("$.postingTitle").value("Backend"))
                 .andExpect(jsonPath("$.overallStatus").value("FINAL_PASSED"))
                 .andExpect(jsonPath("$.revision").value(1));
 
@@ -149,6 +155,8 @@ class ProgressHttpTests {
 
         mvc.perform(get("/api/applications/" + preparing + "/progress").with(user))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companyName").value("Example"))
+                .andExpect(jsonPath("$.postingTitle").value("Backend"))
                 .andExpect(jsonPath("$.submissionStatus").value("PREPARING"));
         mvc.perform(post("/api/applications/" + preparing + "/stages")
                         .with(user).with(csrf())
@@ -208,6 +216,8 @@ class ProgressHttpTests {
 
         mvc.perform(get("/api/applications/" + submitted + "/progress").with(other))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.companyName").doesNotExist())
+                .andExpect(jsonPath("$.postingTitle").doesNotExist())
                 .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
         mvc.perform(delete("/api/applications/" + submitted + "/stages/" + stageId + "?revision=0").with(user))
                 .andExpect(status().isForbidden());
@@ -238,6 +248,7 @@ class ProgressHttpTests {
         var user = linkedUser();
         UUID owner = testUsers.getLast();
         UUID application = submittedApplication(owner);
+        jdbc.update("update job_application set company_name=? where id=?", "After submission", application);
         var other = linkedUser();
         GmailConsent.Access access = () -> Instant.now().plusSeconds(600);
         when(grants.activeAccess(owner)).thenReturn(access);

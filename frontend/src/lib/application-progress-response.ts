@@ -14,6 +14,8 @@ export type SubmissionStatus = "PREPARING" | "SUBMITTED";
 
 export type ProgressView = {
   applicationId: string;
+  companyName: string;
+  postingTitle: string;
   submissionStatus: SubmissionStatus;
   overallStatus: OverallStatus;
   revision: number;
@@ -72,6 +74,8 @@ export function isProgressView(value: unknown, applicationId: string): value is 
   if (!value || typeof value !== "object" || !isUuid(applicationId)) return false;
   const item = value as Record<string, unknown>;
   if (item.applicationId !== applicationId || !isUuid(item.applicationId)) return false;
+  if (typeof item.companyName !== "string" || !item.companyName.trim()
+    || typeof item.postingTitle !== "string" || !item.postingTitle.trim()) return false;
   if (!isSubmissionStatus(item.submissionStatus) || !isOverallStatus(item.overallStatus)) return false;
   if (!isNonNegativeInt(item.revision)) return false;
   if (item.updatedAt !== null && !isIsoDateTime(item.updatedAt)) return false;

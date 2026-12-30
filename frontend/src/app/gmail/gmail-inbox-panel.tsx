@@ -8,12 +8,44 @@ import styles from "./gmail-inbox.module.css";
 
 type Progress = {
   applicationId: string;
+  companyName: string;
+  postingTitle: string;
   stages: StageView[];
   disabled: boolean;
   onApply: (id: string, result: "PASSED" | "FAILED") => boolean;
   planningLink: ReactNode;
   guardNavigation: MouseEventHandler<HTMLAnchorElement>;
 };
+
+function ConnectionTarget({
+  companyName, postingTitle, id, compact,
+}: {
+  companyName: string;
+  postingTitle: string;
+  id?: string;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return <span id={id} className={styles.linkTargetBeside} data-link-target="">
+      <span className={styles.linkTargetKicker}>연결 대상</span>
+      <span className={styles.linkTargetPair}><span>회사명</span> <bdi>{companyName}</bdi></span>
+      <span className={styles.linkTargetPair}><span>공고 제목</span> <bdi>{postingTitle}</bdi></span>
+    </span>;
+  }
+  return <section className={styles.linkTarget} aria-labelledby="gmail-connection-target">
+    <h3 id="gmail-connection-target">연결 대상</h3>
+    <dl>
+      <div>
+        <dt>회사명</dt>
+        <dd><bdi>{companyName}</bdi></dd>
+      </div>
+      <div>
+        <dt>공고 제목</dt>
+        <dd><bdi>{postingTitle}</bdi></dd>
+      </div>
+    </dl>
+  </section>;
+}
 
 const labels = { PASSED: "합격 예상", FAILED: "불합격 예상", UNKNOWN: "결과 미확인", LOOKUP: "결과 조회 안내" };
 const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
@@ -128,6 +160,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
       </button>}
       <button type="button" disabled={busy} onClick={() => void update()}>목록 새로고침</button>
     </div>
+    {progress && <ConnectionTarget companyName={progress.companyName} postingTitle={progress.postingTitle} />}
     {progress && inbox && <div className={styles.company}>
       <p id="company-search-guide">버튼을 누르면 저장된 회사명을 Gmail에 보내 최근 30일 메일 중 처음 5건까지 찾습니다. 검색 결과는 다른 지원에서도 볼 수 있는 내 임시 검토 목록에 추가되며 자동으로 연결되지 않습니다.</p>
       <div className={styles.actions}>
@@ -159,8 +192,13 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
           <h4><bdi>{subject || "(제목 없음)"}</bdi></h4>
           {applicationId && !progress && <Link href={`/applications/${applicationId}/progress`}>연결된 전형·결과 관리</Link>}
           {!applicationId && <div className={styles.actions}>
-            {progress && <button type="button" disabled={disabled} className={styles.primary}
-              onClick={() => void update("link", id, progress.applicationId)}>이 지원에 연결</button>}
+            {progress && <div className={styles.linkRow}>
+              <button type="button" disabled={disabled} className={styles.primary}
+                aria-describedby={`gmail-link-target-${id}`}
+                onClick={() => void update("link", id, progress.applicationId)}>이 지원에 연결</button>
+              <ConnectionTarget compact id={`gmail-link-target-${id}`}
+                companyName={progress.companyName} postingTitle={progress.postingTitle} />
+            </div>}
             <button type="button" disabled={disabled} onClick={() => void update("ignore", id)}>무시</button>
           </div>}
           {applicationId && progress && result === "LOOKUP" && progress.planningLink}
@@ -188,7 +226,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
           </div>}
           {progress && applicationId === progress.applicationId && <div className={styles.actions}>
             {unlinking === id ? <>
-              <p>연결을 해제해도 저장한 전형 결과와 입력한 초안은 그대로 남습니다. 해제한 메일은 다른 지원에 다시 연결할 수 있습니다.</p>
+              <p>연결 대상은 회사명 <bdi>{progress.companyName}</bdi>, 공고 제목 <bdi>{progress.postingTitle}</bdi>입니다. 연결을 해제해도 저장한 전형 결과와 입력한 초안은 그대로 남습니다. 해제한 메일은 다른 지원에 다시 연결할 수 있습니다.</p>
               <button type="button" className={styles.primary} disabled={disabled}
                 onClick={() => void update("unlink", id, progress.applicationId)}>해제 확인</button>
               <button type="button" disabled={disabled} onClick={() => setUnlinking("")}>취소</button>

@@ -5,6 +5,8 @@ import java.util.UUID;
 
 public record ProgressView(
         UUID applicationId,
+        String companyName,
+        String postingTitle,
         String submissionStatus,
         String overallStatus,
         long revision,
