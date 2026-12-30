@@ -266,3 +266,13 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 - POST `/api/mail-demo/{connect|sync|fail|disconnect}`는 연결과 최초 확인, 수동 재확인, 실패 재현, 해제를 처리하고 같은 형식의 상태를 반환한다.
 - POST `/api/mail-demo/messages/{id}/{review|ignore}`는 검토 대기 상태를 검토 완료 또는 무시로 변경한다. 같은 처리는 재시도 가능하며 반대 결정은 409, 대상 없음은 404다.
 - 전형 저장은 별도 전형 API를 사용한다. 예시 메시지의 결과는 고정값이며 실메일 판별 품질 검증에 사용할 수 없다.
+
+## Gmail 채용 메일 수동 확인
+
+실제 Gmail은 모의 메일함과 독립적으로 동작한다. [별도 연결](authentication.md)이 유효한 동안 로그인 사용자 본인만 조회할 수 있다. 동의만으로 메일을 조회하지 않는다.
+
+- GET `/api/gmail/inbox`는 서버 메모리에 있는 목록만 반환한다.
+- POST `/api/gmail/sync`는 첫 조회 시 최근 30일, 이후 완료한 조회 시점부터 [Gmail 검색 조건](https://developers.google.com/workspace/gmail/api/guides/filtering)을 사용한다. 보낸편지·임시보관함을 제외하고 채용, 서류전형, 면접, 합격, 불합격, 전형결과, 코딩테스트 중 하나를 포함한 메일을 페이지당 최대 5건 확인한다. 키워드 검색이라 누락과 무관한 결과가 있을 수 있다.
+- 메일 ID로 중복을 제거한다. 제목과 미리보기로만 결과를 추정하고 본문 전체와 첨부파일은 요청하지 않는다. 미리보기와 페이지 토큰은 화면에 반환하지 않는다. 연결별 최대 100건의 제목·판별·연결 상태를 보관하며 이전 항목이 밀려날 수 있다. 만료·해제 시 즉시 접근을 차단하며 서버 메모리는 주기적으로 정리한다.
+- POST `/api/gmail/messages/{id}/link/{applicationId}`로 본인의 지원 완료 건에 연결하거나 POST `/api/gmail/messages/{id}/ignore`로 검토 목록에서 제외한다. 같은 결정은 재시도할 수 있고 상충하는 결정은 409로 거절한다. 전형 결과는 사용자가 입력한 뒤 저장할 때만 바뀐다.
+- 응답은 lastSuccessAt, failed, hasMore, messages를 담는다. 메일별 필드는 id, subject, result, applicationId, ignored다. 최종 페이지까지 처리해야 성공 시각이 갱신된다. 조회 실패 시 failed=true로 기존 목록과 진행 위치를 유지한다. 원격 조회 중 연결이 바뀌면 응답을 폐기한다.

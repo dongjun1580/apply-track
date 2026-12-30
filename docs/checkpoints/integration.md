@@ -206,3 +206,9 @@ Gmail 동의 화면과 서버 코드 통합. 응답 검사 및 합성 브라우�
 Gmail 합성 Chrome 7개 및 프론트 단위 264, lint·typecheck 통과. 운영 빌드 시작.
 백엔드 인증 5·Gmail 3, bootJar, 합성 Chrome 226 통과. 로컬 서버 반영 검사 시작.
 PR #46. 운영 빌드 성공. 로컬 서버 재기동 후 Gmail 비로그인 7개·모의 메일 7개 통과. 외부 동의·조회 미실행.
+Gmail 수집, 중복 방지 및 지원 연결 시작. 실계정 접근 없음.
+응답 검사 6건 통과, Gmail API 및 화면 통합 후 Chrome 검사.
+Gmail 어댑터·서비스 합성 검사와 인증·모의 메일 회귀 시작.
+Gradle test 및 bootJar 성공. 결과 집계용 grep 오류. 브라우저 progress mock requestId 순서 수정. 로컬 반영 시작.
+수정 후 전형 24건 성공. 보관 범위 표시 후 프론트 재검사 및 빌드.
+프론트 단위 269·Chrome 233·lint·typecheck·운영 빌드 성공. 로컬 서버 반영, 비로그인 14+7조건 통과. 실제 Google 접근 없음.
