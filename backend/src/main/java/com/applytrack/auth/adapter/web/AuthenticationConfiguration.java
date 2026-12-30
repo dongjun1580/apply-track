@@ -34,6 +34,7 @@ public class AuthenticationConfiguration {
             @Value("${applytrack.frontend-url:http://localhost:3000}") String frontend) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**", "/api/auth/csrf", "/api/auth/status", "/error").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/gmail/callback").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/job-extractions").permitAll()
                 .anyRequest().authenticated())
             .requestCache(cache -> cache.disable())
