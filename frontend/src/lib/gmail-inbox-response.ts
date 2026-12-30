@@ -36,7 +36,7 @@ function includes<T extends string>(allowed: readonly T[], value: unknown): valu
   return typeof value === "string" && (allowed as readonly string[]).includes(value);
 }
 
-function isUuid(value: unknown): value is string {
+export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
@@ -113,4 +113,18 @@ export function parseGmailInbox(value: unknown): GmailInbox | null {
     hasMore: value.hasMore,
     messages,
   };
+}
+
+export function parseCompanyView(value: unknown, applicationId: string) {
+  if (!isRecord(value) || !exact(value, ["inbox", "ids", "more"]) || !isUuid(applicationId)) return null;
+  const inbox = parseGmailInbox(value.inbox);
+  if (!inbox || typeof value.more !== "boolean" || !Array.isArray(value.ids) || value.ids.length > 5) return null;
+  const ids: string[] = [];
+  for (const id of value.ids) {
+    const message = inbox.messages.find(item => item.id === id);
+    if (!message || message.ignored || ids.includes(id)) return null;
+    if (message.applicationId && message.applicationId.toLowerCase() !== applicationId.toLowerCase()) return null;
+    ids.push(message.id);
+  }
+  return { inbox, ids, more: value.more };
 }

@@ -44,6 +44,11 @@ class GoogleInboxSourceTests {
                 () -> source(401, "private").fetch(access, null, start, end));
         assertNull(rejection.getMessage());
         assertNull(rejection.getCause());
+        requests.clear();
+        var companyRejection = assertThrows(GmailInbox.GrantRejected.class,
+                () -> source(401, "private").fetchCompany(access, "Acme", start, end));
+        assertNull(companyRejection.getMessage());
+        assertNull(companyRejection.getCause());
         for (int status : List.of(403, 429, 500, 503)) {
             requests.clear();
             assertThrows(IllegalStateException.class,
@@ -126,5 +131,35 @@ class GoogleInboxSourceTests {
         assertEquals(3, requests.size());
         assertEquals("GMAIL_FETCH_FAILED", failure.getMessage());
         assertNull(failure.getCause());
+    }
+
+    @Test
+    void fetchCompanyUsesQuotedPhraseWithoutPageToken() {
+        var page = source(200, """
+                {"resultSizeEstimate":0}
+                """).fetchCompany(access, "㈜테스트 Acme (Korea) & Co.", start, end);
+        assertTrue(page.items().isEmpty());
+        assertNull(page.nextPageToken());
+        assertEquals(1, requests.size());
+        var list = requests.getFirst().uri();
+        assertEquals("/gmail/v1/users/me/messages", list.getPath());
+        assertFalse(list.getRawQuery().contains("pageToken"));
+        assertEquals("maxResults=5&fields=messages(id),nextPageToken,resultSizeEstimate&q="
+                        + "-in:sent -in:drafts \"㈜테스트 Acme (Korea) & Co.\" after:999 before:2000",
+                URLDecoder.decode(list.getRawQuery(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void rejectsUnsafeCompanyBeforeHttp() {
+        var inbox = source(200, "private");
+        for (String unsafe : List.of("\"Acme\"", "from:acme", "acme/jobs", "{acme}", "acme\\x",
+                "acme\ncorp", "acme+jobs", "...", "   ", "x".repeat(101))) {
+            var rejected = assertThrows(GmailInbox.InvalidCompany.class,
+                    () -> inbox.fetchCompany(access, unsafe, start, end));
+            assertNull(rejected.getMessage());
+            assertNull(rejected.getCause());
+        }
+        assertThrows(GmailInbox.InvalidCompany.class, () -> inbox.fetchCompany(access, null, start, end));
+        assertTrue(requests.isEmpty());
     }
 }
