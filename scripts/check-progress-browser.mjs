@@ -406,7 +406,13 @@ async function exercise(cdp, pageUrl) {
   await demoWait("예시 메일을 지웠습니다");
   if (mock.writes === originalWrites && await evaluate(cdp, '!document.querySelector("#mail-demo [data-message-id]")')) pass("demo-draft-only-disconnect");
   else throw new Error("Demo changed application or failed to clear");
+  gmail.messages[0].applicationId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
+  await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결할 메일이 없습니다"),8000,"other application");
+  if (await evaluate(cdp,'document.querySelector("#gmail-inbox [data-gmail-id]") !== null')) throw new Error("Other application subject visible");
+  pass("gmail-other-application-hidden");
+  gmail.messages[0].applicationId = null;
+  await evaluate(cdp,'[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText==="목록 새로고침").click()');
   await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결"),8000,"gmail candidate");
   await clickButton(cdp,"이 지원에 연결");
   const gmailClick = text => evaluate(cdp, `[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText.trim()===${JSON.stringify(text)} && !b.disabled)?.click()`);

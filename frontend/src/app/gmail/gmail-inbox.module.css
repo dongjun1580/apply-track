@@ -65,3 +65,13 @@
   .panel, .list li { padding: 12px; }
   .actions button, .actions select { width: 100%; }
 }
+
+.scope { border-block: 1px solid #cadfd5; font-size: .92rem; }
+.scope p { margin: 8px 0 12px; }
+.keywords { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
+.keywords li { padding: 3px 10px; border-radius: 20px; background: #dfefe6; color: #164635; }
+.empty { margin-top: 16px; padding: 16px; background: white; border: 1px solid #c9ded3; border-radius: 12px; }
+.empty h3 { margin: 0; font-size: 1.05rem; }
+.empty p { margin: 6px 0 0; color: #425b51; }
+.empty strong { display: block; margin-top: 10px; color: #185842; font-size: .9rem; }
+.list:empty { display: none; }
