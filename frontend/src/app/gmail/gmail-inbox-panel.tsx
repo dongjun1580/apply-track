@@ -2,7 +2,7 @@
 import type { GmailAuto } from "@/lib/gmail-auto";
 import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
 import { gmailEmpty, visibleGmailMessages } from "@/lib/gmail-empty";
-import { gmailInbox, GmailInboxConflict, type GmailInbox } from "@/lib/gmail-inbox";
+import { gmailInbox, searchCompany, GmailInboxConflict, type GmailInbox } from "@/lib/gmail-inbox";
 import type { StageView } from "@/lib/application-progress-response";
 import styles from "./gmail-inbox.module.css";
 
@@ -45,7 +45,10 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
   const [editing, setEditing] = useState("");
   const [target, setTarget] = useState("");
 
-  async function update(...args: Parameters<typeof gmailInbox>) {
+  const [company, setCompany] = useState<{ ids: string[]; more: boolean } | null>(null);
+  const [companyError, setCompanyError] = useState("");
+
+  async function update(...args: Parameters<typeof gmailInbox> | ["company", string]) {
     if (active.current) return;
     active.current = true;
     version.current++;
@@ -53,14 +56,26 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
     setError(false);
     setEditing("");
     setNotice("");
+    setCompanyError("");
+    setCompany(null);
     if (!args.length) setInbox(null);
     try {
+      if (args[0] === "company") {
+        const { inbox, ids, more } = await searchCompany(args[1]);
+        setInbox(inbox);
+        setCompany({ ids, more });
+        return;
+      }
       const next = await gmailInbox(...args);
       setInbox(next);
       if (args[0] === "link") setNotice("메일을 이 지원에 연결했습니다. 전형 결과는 바뀌지 않았습니다.");
       if (args[0] === "ignore") setNotice("메일을 검토 목록에서 제외했습니다. Gmail 원본은 그대로입니다.");
       if (args[0] === "sync" && !next.failed) setNotice(next.hasMore ? "확인할 메일이 더 있습니다." : "메일 확인을 마쳤습니다.");
     } catch (reason) {
+      if (args[0] === "company" && !(reason instanceof GmailInboxConflict)) {
+        setCompanyError(reason instanceof Error && reason.message ? reason.message : "회사명 검색에 실패했습니다.");
+        return;
+      }
       if (reason instanceof GmailInboxConflict) recheck?.();
       setInbox(null);
       setError(true);
@@ -71,7 +86,10 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
   }
 
   const visible = inbox ? visibleGmailMessages(inbox, progress?.applicationId) : [];
-  const empty = inbox && !busy ? gmailEmpty(inbox, progress?.applicationId, auto?.running) : null;
+  const matches = new Set(company?.ids);
+  const matchCount = visible.filter(message => matches.has(message.id)).length;
+  if (matchCount) visible.sort((a, b) => Number(matches.has(b.id)) - Number(matches.has(a.id)));
+  const empty = inbox && !busy && !company && !companyError ? gmailEmpty(inbox, progress?.applicationId, auto?.running) : null;
   const guidance = {
     ready: ["아직 메일을 확인하지 않았습니다", progress ? "Gmail 설정에서 채용 메일을 먼저 확인하세요." : "‘채용 메일 확인’을 누르면 최근 30일의 메일을 검색합니다."],
     running: ["채용 메일을 확인하고 있습니다", "자동 확인이 끝나면 목록이 갱신됩니다."],
@@ -87,6 +105,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
     <summary>{progress ? "Gmail에서 확인한 메일 연결" : "채용 메일 검토"}</summary>
     {progress ? <p>이 지원에 해당하는 메일을 골라 연결하세요. 새 메일은 <Link href="/gmail" onClick={progress.guardNavigation}>Gmail 설정</Link>에서 확인할 수 있습니다.</p>
       : <p>메일 제목과 미리보기 문구로 결과를 추정합니다. 목록 새로고침은 이미 가져온 메일만 다시 표시합니다.</p>}
+    {!progress && <p className="note">메일이 빠졌다면 지원 목록에서 지원 완료 건을 열고 전형·결과 관리 → Gmail에서 확인한 메일 연결 → 회사명으로 추가 검색을 선택하세요.</p>}
     <details className={styles.scope}>
       <summary>검색 범위와 보관 기준</summary>
       <p>처음에는 최근 30일, 다음부터는 마지막 확인에 성공한 시점 이후의 메일을 5건씩 확인합니다. 보낸편지함과 임시보관함은 제외합니다.</p>
@@ -106,6 +125,19 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
       </button>}
       <button type="button" disabled={busy} onClick={() => void update()}>목록 새로고침</button>
     </div>
+    {progress && inbox && <div className={styles.company}>
+      <p id="company-search-guide">버튼을 누르면 저장된 회사명을 Gmail에 보내 최근 30일 메일 중 처음 5건까지 찾습니다. 검색 결과는 다른 지원에서도 볼 수 있는 내 임시 검토 목록에 추가되며 자동으로 연결되지 않습니다.</p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} disabled={disabled} aria-describedby="company-search-guide"
+          onClick={() => void update("company", progress.applicationId)}>회사명으로 추가 검색</button>
+      </div>
+      <div role="status" data-company-status="">
+        {company && <p>{matchCount ? `회사명 검색 결과 · ${matchCount}건` : company.ids.length
+          ? "이 지원에 표시할 회사명 검색 결과가 없습니다." : "회사명 검색 결과가 없습니다."}
+          {company.more && " 추가 결과는 Gmail에서 확인하세요."}</p>}
+      </div>
+      {companyError && <p role="alert">{companyError}</p>}
+    </div>}
     {!progress && visible.some(m => !m.applicationId) && <p><Link href="/applications">지원 목록</Link>에서 지원 완료 건을 열고 전형·결과 관리에서 메일을 연결하세요.</p>}
     {inbox && <div aria-busy={busy}>
       {visible.length > 0 && <h3>검토 목록 · {visible.length}건</h3>}
@@ -115,8 +147,9 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
         {empty === "empty" && <strong>메일이 없어도 저장된 전형 결과는 바뀌지 않습니다.</strong>}
       </div>}
       <ul className={styles.list}>
-        {visible.map(({id, result, applicationId, subject}) => <li key={id} data-gmail-id={id}>
+        {visible.map(({id, result, applicationId, subject}) => <li key={id} data-gmail-id={id} data-company-match={matches.has(id) || undefined}>
           <div className={styles.meta}>
+            {matches.has(id) && <strong>회사명 일치</strong>}
             <strong>{labels[result]}</strong>
             <span>{applicationId ? "연결됨" : "미연결"}</span>
           </div>
