@@ -1,5 +1,6 @@
 package com.applytrack.gmail.adapter;
 
+import com.applytrack.gmail.application.GmailInbox;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 
@@ -35,6 +36,19 @@ class GoogleInboxSourceTests {
             return CompletableFuture.completedFuture(reply);
         });
         return new GoogleInboxSource(client);
+    }
+
+    @Test
+    void onlyUnauthorizedRejectsGrantWithoutIncludingProviderResponse() {
+        var rejection = assertThrows(GmailInbox.GrantRejected.class,
+                () -> source(401, "private").fetch(access, null, start, end));
+        assertNull(rejection.getMessage());
+        assertNull(rejection.getCause());
+        for (int status : List.of(403, 429, 500, 503)) {
+            requests.clear();
+            assertThrows(IllegalStateException.class,
+                    () -> source(status, "private").fetch(access, null, start, end));
+        }
     }
 
     @Test

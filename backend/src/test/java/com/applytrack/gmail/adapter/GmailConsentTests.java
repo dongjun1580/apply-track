@@ -111,8 +111,10 @@ class GmailConsentTests {
         finish(mvc, session, state, "ok", "connected");
         finish(mvc, session, state, "ok", "failed");
         assertEquals(1, calls.get());
-        mvc.perform(get(ROOT + "/status")).andExpect(jsonPath("$.connected").value(true));
-        mvc.perform(post(ROOT + "/disconnect")).andExpect(jsonPath("$.connected").value(false));
+        mvc.perform(get(ROOT + "/status")).andExpect(jsonPath("$.connected").value(true))
+                .andExpect(jsonPath("$.expiresAt").isString());
+        mvc.perform(post(ROOT + "/disconnect")).andExpect(jsonPath("$.connected").value(false))
+                .andExpect(jsonPath("$.expiresAt").value(org.hamcrest.Matchers.nullValue()));
         state = begin(mvc);
         org.mockito.Mockito.when(clock.instant()).thenReturn(now.plusSeconds(300));
         finish(mvc, session, state, "ok", "failed");
