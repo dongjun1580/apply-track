@@ -33,6 +33,11 @@ class GmailInboxController {
         return inbox.link(user.requireUserId(), id, applicationId);
     }
 
+    @PostMapping("/messages/{id}/unlink/{applicationId}")
+    GmailInbox.View unlink(@PathVariable String id, @PathVariable UUID applicationId) {
+        return inbox.unlink(user.requireUserId(), id, applicationId);
+    }
+
     @PostMapping("/messages/{id}/ignore")
     GmailInbox.View ignore(@PathVariable String id) { return inbox.ignore(user.requireUserId(), id); }
 

@@ -323,6 +323,22 @@ class ProgressHttpTests {
                 .andExpect(jsonPath("$.inbox.messages[?(@.id == 'b')].applicationId").value(org.hamcrest.Matchers.contains(second.toString())));
         assertInterview(user, firstStages, firstId, "PASSED", 1);
         assertInterview(user, secondStages, secondId, "FAILED", 1);
+
+        String unlink = "/api/gmail/messages/a/unlink/";
+        mvc.perform(post(unlink + first).with(user)).andExpect(status().isForbidden());
+        mvc.perform(post(unlink + second).with(user).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post(unlink + first).with(user).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[?(@.id == 'a')].ignored").value(org.hamcrest.Matchers.contains(false)));
+        mvc.perform(post(search + second).with(user).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ids").value(org.hamcrest.Matchers.containsInAnyOrder("a", "b")));
+        mvc.perform(post("/api/gmail/messages/a/link/" + second).with(user).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(post(unlink + first).with(user).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(get("/api/gmail/inbox").with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[?(@.id == 'a')].applicationId")
+                        .value(org.hamcrest.Matchers.contains(second.toString())));
+        assertInterview(user, firstStages, firstId, "PASSED", 1);
+        assertInterview(user, secondStages, secondId, "FAILED", 1);
     }
 
     private String createInterview(RequestPostProcessor user, String stages) throws Exception {
