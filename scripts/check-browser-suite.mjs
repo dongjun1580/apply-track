@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const suites = [
   ["generation-consent"], ["pasted-posting"], ["application-list"], ["letter-workflow"],
-  ["preparation"], ["planning"], ["progress"], ["submission"], ["submission", "--ai"],
+  ["source-picker"], ["preparation"], ["planning"], ["progress"], ["submission"], ["submission", "--ai"],
 ];
 
 async function check([name, ...args]) {
