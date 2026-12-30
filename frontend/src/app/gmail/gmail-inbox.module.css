@@ -61,14 +61,6 @@
 .actions .primary { background: #17553e; color: white; border-color: #17553e; }
 .actions button:enabled:hover { filter: brightness(.93); }
 .actions button:disabled { opacity: .65; cursor: default; }
-@media (max-width: 520px) {
-  .panel, .list li { padding: 12px; }
-  .actions button, .actions select { width: 100%; }
-  .linkTarget { padding: 10px 12px; }
-  .linkTarget dl > div { grid-template-columns: 1fr; gap: 0; }
-  .linkRow { flex-basis: 100%; }
-}
-
 .scope { border-block: 1px solid #cadfd5; font-size: .92rem; }
 .scope p { margin: 8px 0 12px; }
 .keywords { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
@@ -153,3 +145,11 @@
 .company p { margin: 0; }
 .company [role] p, .company [role="alert"] { margin-top: 10px; font-weight: 600; }
 .list li[data-company-match] { border-color: #378468; border-inline-start-width: 4px; }
+
+@media (max-width: 520px) {
+  .panel, .list li { padding: 12px; }
+  .actions button, .actions select { width: 100%; }
+  .linkTarget { padding: 10px 12px; }
+  .linkTarget dl > div { grid-template-columns: 1fr; gap: 0; }
+  .linkRow { flex-basis: 100%; }
+}

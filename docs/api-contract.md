@@ -211,7 +211,8 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 
 같은 단계 종류는 반복할 수 있고, 각 전형은 독립 UUID와 자체 revision을 가진다. 전체 상태 변경은 `overall_revision`만, 전형 수정·숨김은 해당 전형 revision만 올린다. 지원 제출 revision·준비 revision·당시 공고·서류·초안·확정본은 바꾸지 않는다. 등록은 숨김 포함 최대 `position`+1로 끝에 추가하며, `position`과 최초 요청 지문은 수정 후에도 유지한다. 목록은 활성 전형만 DB에서 개수·페이지를 계산한다. 제거는 물리 삭제가 아니라 `hidden_at` 숨김이다.
 
-`ProgressView`는 `{applicationId,submissionStatus,overallStatus,revision,updatedAt}`이며 `revision`은 `overall_revision`, `updatedAt`은 null 또는 전체 상태 변경 시각이다. `StageView`는 `{id,applicationId,kind,title,result,position,revision,hiddenAt,createdAt,updatedAt}`다. 잘못된 값·누락·음수 revision은 400 `INVALID_PROGRESS` 또는 `INVALID_STAGE`, 타인/휴지통 지원은 404 `APPLICATION_NOT_FOUND`, 타인/다른 지원/없는/숨긴 수정 대상은 404 `STAGE_NOT_FOUND`다. 충돌은 409 `REVISION_CONFLICT`/`REQUEST_CONFLICT`/`APPLICATION_NOT_SUBMITTED`다. 화면 경로는 `/applications/{id}/progress`이며 준비 중은 조회와 지원 완료 기록 안내만 제공한다. 메일/AI 자동 추정, 전형 순서 재배치/복원 UI는 후속이다. 일정·할 일은 아래 절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다.
+`ProgressView`는 `{applicationId,companyName,postingTitle,submissionStatus,overallStatus,revision,updatedAt}`이며 `revision`은 `overall_revision`, `updatedAt`은 null 또는 전체 상태 변경 시각이다. `StageView`는 `{id,applicationId,kind,title,result,position,revision,hiddenAt,createdAt,updatedAt}`다. 잘못된 값·누락·음수 revision은 400 `INVALID_PROGRESS` 또는 `INVALID_STAGE`, 타인/휴지통 지원은 404 `APPLICATION_NOT_FOUND`, 타인/다른 지원/없는/숨긴 수정 대상은 404 `STAGE_NOT_FOUND`다. 충돌은 409 `REVISION_CONFLICT`/`REQUEST_CONFLICT`/`APPLICATION_NOT_SUBMITTED`다. 화면 경로는 `/applications/{id}/progress`이며 준비 중은 조회와 지원 완료 기록 안내만 제공한다. 메일/AI 자동 추정, 전형 순서 재배치/복원 UI는 후속이다. 일정·할 일은 아래 절과 [일정·할 일 직접 관리 계약](schedules-tasks-contract.md)을 따른다.
+- 전형 조회·저장 응답의 회사명과 공고 제목은 제출 당시 정보를 우선한다. 준비 중이거나 제출 당시 기록이 없는 지원에는 현재 값을 쓴다. 두 필드는 읽기 전용이며 메일 연결 요청은 지원 ID와 메일 ID만 사용한다.
 
 ## F02 일정·할 일 직접 관리 (2026-12-21)
 

@@ -12,6 +12,7 @@ const otherStageId = "42345678-1234-1234-1234-123456789012";
 
 const progress = {
   applicationId,
+  companyName: "예시기업", postingTitle: "플랫폼 개발",
   submissionStatus: "SUBMITTED",
   overallStatus: "IN_PROGRESS",
   revision: 0,
@@ -30,6 +31,15 @@ const stage = {
   createdAt: "2026-12-21T02:00:00Z",
   updatedAt: "2026-12-21T02:00:00Z",
 };
+
+test("requires readable company and posting labels for the current application", () => {
+  for (const key of ["companyName", "postingTitle"]) {
+    for (const invalid of [undefined, null, "  ", 7]) {
+      assert.equal(isProgressView({ ...progress, [key]: invalid }, applicationId), false);
+    }
+  }
+  assert.equal(isProgressView(progress, otherApplicationId), false);
+});
 
 test("accepts a strict ProgressView and rejects extra overall guesses", () => {
   assert.equal(isProgressView(progress, applicationId), true);

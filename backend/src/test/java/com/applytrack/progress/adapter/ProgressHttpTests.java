@@ -248,6 +248,7 @@ class ProgressHttpTests {
         var user = linkedUser();
         UUID owner = testUsers.getLast();
         UUID application = submittedApplication(owner);
+        jdbc.update("update job_application set company_name=? where id=?", "After submission", application);
         var other = linkedUser();
         GmailConsent.Access access = () -> Instant.now().plusSeconds(600);
         when(grants.activeAccess(owner)).thenReturn(access);

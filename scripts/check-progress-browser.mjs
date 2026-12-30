@@ -65,7 +65,7 @@ function empty204() {
 }
 function progressView() {
   return {
-    applicationId: APP_ID, submissionStatus: mock.submissionStatus, overallStatus: mock.overallStatus,
+    applicationId: APP_ID, companyName: targetCompany, postingTitle: targetTitle, submissionStatus: mock.submissionStatus, overallStatus: mock.overallStatus,
     revision: mock.overallRevision, updatedAt: mock.overallUpdatedAt,
   };
 }
@@ -144,6 +144,8 @@ async function demoApi(cdp, params, path, method) {
 }
 
 const OTHER_APP_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const targetCompany = "예시기업";
+const targetTitle = "백엔드 " + "PlatformEngineering".repeat(5);
 let companyCalls = 0;
 let unlinkCalls = 0;
 const gmail = {lastSuccessAt:STAMP,failed:false,hasMore:false,messages:[
@@ -435,6 +437,23 @@ async function exercise(cdp, pageUrl) {
   await evaluate(cdp,'[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText==="목록 새로고침").click()');
   await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결"),8000,"gmail candidate");
   const gmailClick = text => evaluate(cdp, `[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText.trim()===${JSON.stringify(text)} && !b.disabled)?.click()`);
+  async function checkTarget() {
+    const label = await evaluate(cdp, `(() => {
+      const el = document.querySelector('#gmail-inbox [data-gmail-id="m1"] [data-link-target]');
+      if (!el || !el.getClientRects().length || el.scrollWidth > el.clientWidth + 1
+        || el.getBoundingClientRect().right > document.documentElement.clientWidth + 1) return "";
+      return el.innerText;
+    })()`);
+    if (!label.includes(targetCompany) || !label.includes(targetTitle)) throw new Error("Missing or clipped mail target");
+  }
+  await checkTarget();
+  await cdp.send("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true});
+  try {
+    await checkTarget();
+  } finally {
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+  }
+  pass("gmail-target-desktop-mobile");
   if (companyCalls) throw new Error("unexpected company search");
   for (const text of ["저장된 회사명의 길이", "회사명 검색 결과가 없습니다.", "추가 결과는 Gmail에서 확인하세요."]) {
     await gmailClick("회사명으로 추가 검색");
@@ -483,6 +502,7 @@ async function exercise(cdp, pageUrl) {
     throw new Error("Unlink changed draft or left linked actions available");
   }
   await assertOtherMailHidden();
+  await checkTarget();
   pass("gmail-unlink-preserves-draft");
   await clickButton(cdp, "전형 저장");
   const gmailSaved = await waitIdle(cdp, (ui) => ui.body.includes("면접 · 합격 · 순서 1 · 저장 번호 1")

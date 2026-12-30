@@ -16,7 +16,8 @@
 
 기존 로그인/서버 CurrentUser·쓰기 Origin/CSRF, 요청/응답 JSON1MiB, 새 의존성 없음.
 
-- GET `/api/applications/{id}/progress` →200 `ProgressView={applicationId,submissionStatus,overallStatus,revision,updatedAt}`. revision은 overall_revision, updatedAt은 null 또는 전체 상태 변경 시각.
+- GET `/api/applications/{id}/progress` →200 `ProgressView={applicationId,companyName,postingTitle,submissionStatus,overallStatus,revision,updatedAt}`. revision은 overall_revision, updatedAt은 null 또는 전체 상태 변경 시각.
+- 전형 조회·저장 응답의 회사명과 공고 제목은 제출 당시 정보를 우선한다. 준비 중이거나 제출 당시 기록이 없는 지원에는 현재 값을 쓴다. 두 필드는 읽기 전용이며 메일 연결 요청은 지원 ID와 메일 ID만 사용한다.
 - PUT 같은 경로 `{revision,overallStatus}` →200 ProgressView. 정확한 revision에서 실제 변경 시 overall_revision+1/overall_updated_at만 갱신. 같은 전체 상태는 stale revision에도 그대로 반환.
 - GET `/api/applications/{id}/stages?page=0&size=20` →200 `Page<StageView>`(기존 items/page/size/totalElements/totalPages). 소유한 같은 지원의 hiddenAt=null만 position ASC/id ASC, DB count/page. page0~2147483647/size1~100 ASCII숫자, 허용 키 page/size 각1개, 빈/중복/알 수 없는 키400 INVALID_STAGE.
 - POST `/api/applications/{id}/stages` `{requestId,kind,title,result}` →201 StageView. 현재 숨김 포함 최대 position+1로 끝에 추가한다. 같은 키·같은 최초 정규화 입력이면 현재 StageView를 반환한다(나중에 수정/숨긴 경우도 현재 결과이며 다시 살리지 않음). 같은 키에 다른 최초 입력409 REQUEST_CONFLICT. creation_fingerprint는 기존 등록 지문과 같은 표준 SHA-256/길이 구분 UTF-8 방식으로 최초 kind/title/result 비교에만 사용한다. position 오버플로는 INVALID_STAGE로 처리하고 부분 행을 남기지 않는다.

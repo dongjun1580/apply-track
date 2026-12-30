@@ -91,7 +91,7 @@ function applicationView() {
 }
 function progressView() {
   return {
-    applicationId: APP_ID, submissionStatus: mock.status, overallStatus: "IN_PROGRESS",
+    applicationId: APP_ID, companyName: "예시기업", postingTitle: "플랫폼 개발", submissionStatus: mock.status, overallStatus: "IN_PROGRESS",
     revision: 0, updatedAt: null,
   };
 }

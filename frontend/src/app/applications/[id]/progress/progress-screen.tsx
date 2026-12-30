@@ -127,7 +127,7 @@ export default function ProgressScreen({
   const queryKey = `${applicationId}|${query.page}|${query.size}`;
 
   const signedIn = login?.kind === "signed-in";
-  const writable = progressWritesAllowed(progress?.submissionStatus);
+  const writable = progress?.applicationId === applicationId && progressWritesAllowed(progress.submissionStatus);
   const overallDirty = progress ? isOverallDraftDirty(overallStatus, progress) : false;
   const createDirty = isCreateDraftDirty(createDraft);
   const stageDirty = anyStageDirty(stageDrafts, items);
@@ -618,7 +618,10 @@ export default function ProgressScreen({
         준비 중인 지원은 전형·결과를 조회만 할 수 있습니다. 지원 상세에서 지원 완료를 기록한 뒤 직접 기록해 주세요.
       </p>}
       {writable && signedIn && !loadFailed && <div key={applicationId}>
-        <GmailInboxPanel key={applicationId} progress={{ ...mailProps, applicationId, guardNavigation }} />
+        <GmailInboxPanel key={applicationId} progress={{
+          ...mailProps, applicationId, guardNavigation,
+          companyName: progress.companyName, postingTitle: progress.postingTitle,
+        }} />
         <MailPreview {...mailProps} />
         <MailDemo {...mailProps} />
       </div>}
