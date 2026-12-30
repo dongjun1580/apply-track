@@ -191,3 +191,12 @@ check-demo 최종 통과. 249 단위·lint·typecheck·Chrome 211. 서류 선택
 화면 연결 및 판별 규칙 간소화, 긴 입력 차단. check-demo 검증 시작.
 단위 254개, lint, typecheck 통과. Chrome 검증 진행 중.
 check-demo 통과. Chrome 10개 묶음 215조건(전형 18), 단위 254, lint, typecheck. 실제 Gmail 접근 없음.
+모의 메일 연결·동기화·감지 검토 시작. 서버, 화면, 통합 검증 분리.
+서버·화면 통합, 프록시 검사 통과. 백엔드 HTTP 및 프론트 회귀 검증 시작.
+Chrome 전형 22조건 통과. 연결 계정 자동 확인·시간 경계 검증 추가. Gradle 별도 컨테이너 내부 임시 복사로 검사.
+Chrome 219조건, 단위 259, typecheck 통과. 테스트 전역 변수 lint 오류 수정 및 모의 상태 자동 갱신 추가 후 일괄 재검증.
+동시 Gradle 실행 시 공유 캐시 잠금으로 추가 검사 차단. 선행 검사 종료 후 순차 재실행.
+최종 프론트 단위 259, Chrome 219, lint·typecheck 통과. 별도 출력 디렉터리 빌드 시작.
+프론트 운영 빌드, 최초 백엔드 HTTP 2건 및 bootJar 성공. 자동 확인 포함 추가 검사 진행.
+자동 확인 포함 백엔드 3건과 bootJar 성공. 로컬 백엔드 재시작 및 경로 검사 시작.
+로컬 3개 서비스 healthy, check-mail-demo-local 7건 통과. PR #45, 실제 Gmail 연결 없음.
