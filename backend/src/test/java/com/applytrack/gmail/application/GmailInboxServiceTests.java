@@ -24,7 +24,9 @@ class GmailInboxServiceTests {
 
     private GmailInboxService service(Source source) {
         when(clock.instant()).thenReturn(now);
-        return new GmailInboxService(id -> owner.equals(id) ? grant : null, source, applications, clock);
+        var grants = mock(Grants.class);
+        when(grants.activeAccess(owner)).thenAnswer(call -> grant);
+        return new GmailInboxService(grants, source, applications, clock);
     }
 
     @Test

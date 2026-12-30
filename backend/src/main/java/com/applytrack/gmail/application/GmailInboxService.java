@@ -11,19 +11,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class GmailInboxService implements GmailInbox, GmailAuto {
     private static final int LIMIT = 100;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private final ConcurrentHashMap<UUID, Box> boxes = new ConcurrentHashMap<>();
-    private final Function<UUID, Access> grants;
+    private final Grants grants;
     private final Source source;
     private final ApplicationStore applications;
     private final Clock clock;
 
-    public GmailInboxService(Function<UUID, Access> grants, Source source, ApplicationStore applications, Clock clock) {
+    public GmailInboxService(Grants grants, Source source, ApplicationStore applications, Clock clock) {
         this.grants = grants;
         this.source = source;
         this.applications = applications;
@@ -73,7 +72,7 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
         Box box = boxes.get(owner);
         if (box == null) return AutoStatus.OFF;
         synchronized (box) {
-            Access active = grants.apply(owner);
+            Access active = grants.activeAccess(owner);
             return active != null && active == box.grant.get() && box.plan != null
                     ? box.plan.status() : AutoStatus.OFF;
         }
@@ -114,14 +113,14 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
 
     public void purge() {
         boxes.entrySet().removeIf(e -> {
-            Access current = grants.apply(e.getKey());
+            Access current = grants.activeAccess(e.getKey());
             return current == null || e.getValue().grant.get() != current;
         });
     }
 
     private Box box(UUID owner) {
         Box box = boxes.compute(owner, (key, previous) -> {
-            Access current = grants.apply(key);
+            Access current = grants.activeAccess(key);
             if (current == null) return null;
             return previous != null && previous.grant.get() == current ? previous : new Box(current);
         });
@@ -130,7 +129,7 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
     }
 
     private Access check(UUID owner, Box box) {
-        Access current = grants.apply(owner);
+        Access current = grants.activeAccess(owner);
         if (current == null || box.grant.get() != current || boxes.get(owner) != box) throw new Conflict();
         return current;
     }
@@ -178,6 +177,12 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
                 box.failed = false;
                 return box.view();
             }
+        } catch (GrantRejected rejected) {
+            synchronized (box) {
+                grants.reject(owner, access);
+                boxes.remove(owner, box);
+            }
+            throw new Conflict();
         } catch (RuntimeException failure) {
             synchronized (box) {
                 check(owner, box);

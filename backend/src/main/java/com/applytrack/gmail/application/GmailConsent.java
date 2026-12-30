@@ -4,7 +4,7 @@ import java.util.UUID;
 import java.time.Instant;
 
 public interface GmailConsent {
-    record Status(boolean enabled, boolean connected) {}
+    record Status(boolean enabled, boolean connected, Instant expiresAt) {}
     record Start(String authorizationUrl) {}
     enum Result { CONNECTED, CANCELLED, FAILED }
     Status status(UUID owner);

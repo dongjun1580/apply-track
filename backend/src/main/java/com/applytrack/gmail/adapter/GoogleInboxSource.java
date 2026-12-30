@@ -14,6 +14,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpResponse.BodySubscribers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -71,6 +72,8 @@ final class GoogleInboxSource implements GmailInbox.Source, AutoCloseable {
                 samples.add(new Sample(id, subject(detail), snippet));
             }
             return new Page(java.util.List.copyOf(samples), next);
+        } catch (GmailInbox.GrantRejected rejected) {
+            throw rejected;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw unavailable();
@@ -87,9 +90,12 @@ final class GoogleInboxSource implements GmailInbox.Source, AutoCloseable {
         var request = HttpRequest.newBuilder(URI.create(MESSAGES + suffix))
                 .header("Accept", "application/json").header("Authorization", "Bearer " + token)
                 .timeout(Duration.ofNanos(remaining)).GET().build();
-        var future = client.sendAsync(request, BodyHandlers.limiting(BodyHandlers.ofByteArray(), MAX_BYTES));
+        var limited = BodyHandlers.limiting(BodyHandlers.ofByteArray(), MAX_BYTES);
+        var future = client.sendAsync(request, info -> info.statusCode() == 401
+                ? BodySubscribers.replacing(new byte[0]) : limited.apply(info));
         try {
             var response = future.get(remaining, TimeUnit.NANOSECONDS);
+            if (response.statusCode() == 401) throw new GmailInbox.GrantRejected();
             if (response.statusCode() != 200 || response.body().length > MAX_BYTES) throw unavailable();
             JsonNode body = JSON.readTree(response.body());
             if (!body.isObject()) throw unavailable();

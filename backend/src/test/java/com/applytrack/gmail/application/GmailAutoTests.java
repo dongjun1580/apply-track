@@ -24,7 +24,9 @@ class GmailAutoTests {
 
     private void setup(Source source) {
         when(clock.instant()).thenAnswer(call -> now);
-        inbox = new GmailInboxService(id -> owner.equals(id) ? grant : null, (a, p, l, u) -> {
+        var grants = mock(Grants.class);
+        when(grants.activeAccess(owner)).thenAnswer(call -> grant);
+        inbox = new GmailInboxService(grants, (a, p, l, u) -> {
             reads.incrementAndGet();
             return source.fetch(a, p, l, u);
         }, mock(ApplicationStore.class), clock);
