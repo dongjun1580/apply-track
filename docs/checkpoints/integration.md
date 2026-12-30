@@ -234,3 +234,8 @@ Gmail 단독 Chrome 34건 및 단위·lint·typecheck 통과. 별도 출력 디�
 Gmail·auth·maildemo 테스트와 bootJar 성공. 프론트 검사 및 서버 재시작 후 비로그인 검증 진행.
 64af7f4 push. Gmail 비로그인 22·모의 메일 7·프론트 단위 278·lint·typecheck 통과. 합성 Chrome 및 운영 빌드 진행 중.
 Chrome 11묶음 257조건 및 운영 빌드 성공. 실제 Gmail 요청 없음.
+Gmail 검색→전형 저장→재조회 통합 테스트 작성. Cursor 화면 검사 분리. PostgreSQL 합성 테스트 시작, 미검증.
+47개 중 1건 동일 요청 재전송 기대값 오류. 동일 요청은 기존 번호 유지, 변경 요청은 409로 구분해 재검증.
+전형 Chrome 28조건 통과. 저장 요청 이력을 모두 보존하도록 Cursor 초안 수정. 전체 합성 검사 시작.
+Gmail·progress 47개 재검증 통과. Spring Security + MockMvc + PostgreSQL, 외부 연결은 대체. 브라우저 전체 진행 중.
+Chrome 전체 11묶음 259조건 통과. 서버와 브라우저 분리 검증 범위 기록.

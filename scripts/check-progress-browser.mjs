@@ -442,6 +442,46 @@ async function exercise(cdp, pageUrl) {
   await waitIdle(cdp,ui => ui.stageResult === "PASSED",5000,"gmail draft");
   if (mock.writes !== originalWrites) throw new Error("unexpected save");
   pass("gmail-stage-draft");
+  await clickButton(cdp, "전형 저장");
+  const gmailSaved = await waitIdle(cdp, (ui) => ui.body.includes("면접 · 합격 · 순서 1 · 저장 번호 1")
+    && ui.body.includes("전형 결과를 저장했습니다. 개별 전형 합격이 전체 최종 합격은 아닙니다.")
+    && ui.body.includes("현재 전체 상태: 진행 중 · 저장 번호 0") && ui.stageResult === "PASSED"
+    && ui.overall === "IN_PROGRESS", 15000, "gmail stage saved");
+  const gmailPut = lastMutation("PUT", `/api/applications/${APP_ID}/stages/${STAGE_ID}`);
+  const gmailPayload = JSON.stringify(gmailPut?.body ?? {});
+  const mailSubject = gmail.messages[0].subject;
+  const mailId = gmail.messages[0].id;
+  if (gmailPut?.body?.revision === 0 && gmailPut.body.kind === "INTERVIEW" && gmailPut.body.title === TITLE
+    && gmailPut.body.result === "PASSED"
+    && Object.keys(gmailPut.body).sort().join(",") === "kind,result,revision,title"
+    && !gmailPayload.includes(mailSubject) && !gmailPayload.includes(mailId)
+    && !Object.hasOwn(gmailPut.body, "subject") && !Object.hasOwn(gmailPut.body, "id")
+    && mock.stage?.result === "PASSED" && mock.stage.revision === 1 && mock.stage.title === TITLE
+    && mock.overallStatus === "IN_PROGRESS" && mock.overallRevision === 0
+    && gmailSaved.stageResult === "PASSED") pass("gmail-stage-explicit-save");
+  else fail("gmail-stage-explicit-save", JSON.stringify({ gmailPut, stage: mock.stage, gmailSaved }));
+  const progressBeforeGmailReload = mock.progressGets;
+  const stagesBeforeGmailReload = mock.stagesGets;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  const gmailReloaded = await waitIdle(cdp, (ui) => mock.progressGets > progressBeforeGmailReload
+    && mock.stagesGets > stagesBeforeGmailReload
+    && ui.body.includes("면접 · 합격 · 순서 1 · 저장 번호 1") && ui.stageResult === "PASSED"
+    && ui.stageTitle === TITLE && ui.body.includes("현재 전체 상태: 진행 중 · 저장 번호 0"), 15000, "gmail stage reload");
+  if (gmailReloaded.stageResult === "PASSED" && gmailReloaded.stageTitle === TITLE
+    && mock.stage?.revision === 1 && mock.stage.result === "PASSED"
+    && mock.overallStatus === "IN_PROGRESS" && mock.overallRevision === 0) {
+    pass("gmail-stage-save-reload-revision");
+  } else fail("gmail-stage-save-reload-revision", JSON.stringify({ gmailReloaded, stage: mock.stage }));
+  mock.stage = {
+    kind: "INTERVIEW", title: TITLE, result: "UNKNOWN", revision: 0,
+    hiddenAt: null, updatedAt: STAMP, requestId: mock.stage.requestId,
+  };
+  const progressBeforeGmailReset = mock.progressGets;
+  const stagesBeforeGmailReset = mock.stagesGets;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitIdle(cdp, (ui) => mock.progressGets > progressBeforeGmailReset && mock.stagesGets > stagesBeforeGmailReset
+    && ui.body.includes("면접 · 미확인 · 순서 1 · 저장 번호 0") && ui.stageResult === "UNKNOWN"
+    && ui.stageTitle === TITLE && ui.body.includes("현재 전체 상태: 진행 중 · 저장 번호 0"), 15000, "gmail fixture reset");
   await setValue(cdp,`stage-result-${STAGE_ID}`,"UNKNOWN","HTMLSelectElement");
   const beforeMail = mock.writes;
   await evaluate(cdp, 'document.querySelector(".mail-preview summary").click()');
@@ -559,13 +599,14 @@ async function exercise(cdp, pageUrl) {
   const expected = [
     `POST /api/applications/${APP_ID}/stages`,
     `PUT /api/applications/${APP_ID}/stages/${STAGE_ID}`,
+    `PUT /api/applications/${APP_ID}/stages/${STAGE_ID}`,
     `PUT /api/applications/${APP_ID}/progress`,
     `PUT /api/applications/${APP_ID}/stages/${STAGE_ID}`,
     `PUT /api/applications/${APP_ID}/stages/${STAGE_ID}`,
     `DELETE /api/applications/${APP_ID}/stages/${STAGE_ID}?revision=2`,
   ];
-  if (JSON.stringify(paths) === JSON.stringify(expected) && okMutations.length === 5 && mock.unexpected === 0
-    && mock.writes === 6) pass("only-expected-mutations");
+  if (JSON.stringify(paths) === JSON.stringify(expected) && okMutations.length === 6 && mock.unexpected === 0
+    && mock.writes === 7) pass("only-expected-mutations");
   else fail("only-expected-mutations", JSON.stringify({ paths, unexpected: mock.unexpected, writes: mock.writes }));
 }
 

@@ -1,10 +1,10 @@
 # 시연과 검증 범위 (F05)
 
-2026-12-30. 합성 브라우저 검사와 실제 계정·외부 연결 검증을 구분한다. 아래 스크립트는 실제 Next.js 화면을 조작하고 API는 합성 응답으로 가로챈다. 한 계정의 실제 DB를 처음부터 끝까지 쓰는 통합 시연은 아직 완료하지 않았다.
+2026-12-31. 합성 브라우저 검사와 실제 계정·외부 연결 검증을 구분한다. 아래 스크립트는 실제 Next.js 화면을 조작하고 API는 합성 응답으로 가로챈다. 한 계정의 실제 DB를 처음부터 끝까지 쓰는 통합 시연은 아직 완료하지 않았다.
 
 ## 합성 브라우저 검사
 
-프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **257조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 278개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
+프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **259조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 278개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
 
 | 사용자 흐름 | 재실행 스크립트 | 최근 결과와 범위 |
 |---|---|---|
@@ -17,7 +17,7 @@
 | 제출 확인→제출본 연결·면접 준비 (수동 확정본) | `scripts/check-submission-browser.mjs` | 18조건. 제출 당시 공고·옛 이력서·확정 자기소개서, 면접 준비 요약, 읽기 전용 재조회. 다운로드는 href만 확인 |
 | 제출 확인→제출본 연결·면접 준비 (AI 확정본) | `scripts/check-submission-browser.mjs --ai` | 18조건. 위와 같은 흐름을 합성 AI 확정본으로 검사 |
 | Gmail 임시 동의 | `scripts/check-gmail-browser.mjs` | 34조건. 검색 범위와 375px 표시, 첫 조회·빈 결과·실패·제외 구분, 만료 예정 시각, 재연결 안내, 직접 해제 구분, 자동 확인을 끈 상태에서 만료, 자동 확인 켜기·끄기, 재시도 표시, 연결 만료, 수동 조회·페이지 실패 후 재시도·무시, 비활성·취소·실패·신뢰할 수 없는 주소·연결 상태 재확인·해제. 외부 요청 차단 |
-| 개별 전형·전체 결과 기록 | `scripts/check-progress-browser.mjs` | 26조건. 회사명 검색 실패·재시도·빈 결과·일치 표시·자동 연결 방지, 다른 지원에 연결된 메일 숨김, Gmail 지원 연결·전형 입력, 모의 메일 연결·실패·재시도·검토 상태 유지·해제, 메일 문구 판별·저장 전 검토·저장 필드 확인, 제출 상태와 개별·전체 결과 분리, 실패·재시도, 미저장 입력 보존·제거 취소 |
+| 개별 전형·전체 결과 기록 | `scripts/check-progress-browser.mjs` | 28조건. Gmail 결과 저장 요청 필드·새로고침 후 유지, 회사명 검색 실패·재시도·빈 결과·일치 표시·자동 연결 방지, 다른 지원에 연결된 메일 숨김, Gmail 지원 연결·전형 입력, 모의 메일 연결·실패·재시도·검토 상태 유지·해제, 메일 문구 판별·저장 전 검토·저장 필드 확인, 제출 상태와 개별·전체 결과 분리, 실패·재시도, 미저장 입력 보존·제거 취소 |
 | 일정·할 일 등록/완료·숨김 | `scripts/check-planning-browser.mjs` | 14조건. 준비 중 할 일 허용/일정 차단, 한국 시각, 독립 revision·미저장 입력 보존·제거 취소 |
 
 AI 생성 검사와 `--ai` 제출 검사는 `scripts/ai-letter-fixture.mjs`의 같은 합성 확정본을 공유한다. 실제 생성·DB·지원 저장을 거치는 연속 실행은 이 범위에 없다.
@@ -57,3 +57,9 @@ AI 생성 검사와 `--ai` 제출 검사는 `scripts/ai-letter-fixture.mjs`의 �
 ## Gmail 동의 경로 검사
 
 전체 컨테이너 실행 후 `node scripts/check-gmail-local.mjs`로 로그인하지 않은 상태에서 경로·요청 제한과 잘못된 콜백의 고정 복귀 주소와 자동 확인 설정 제한 등 19조건을 확인한다. 임시 자격 증명 교환은 백엔드에서 합성 응답으로만 검증한다. 실제 동의 설정과 제한은 [인증 문서](authentication.md)를 참고한다.
+
+## Gmail 검색부터 전형 재조회까지
+
+서버는 `ProgressHttpTests.companyMailRequiresExplicitStageSaveAndSurvivesGrantExpiry`에서 합성 계정과 대체 Gmail 권한·메일 소스를 사용한다. Spring Security와 MockMvc를 거쳐 PostgreSQL에 전형을 저장한다. 다른 소유자의 조회와 CSRF 누락은 차단한다. 연결 직후에는 미확인 상태이고 직접 저장한 뒤에만 합격으로 바뀐다. 동일 요청은 저장 번호를 유지하고 이전 번호로 다른 값을 보내면 409가 반환된다. 권한이 사라진 뒤에도 전형은 합격, 전체 상태는 진행 중이다.
+
+화면은 `node scripts/check-progress-browser.mjs`로 별도 검증한다. 합성 API가 받은 전형 저장 요청에 메일 제목과 ID가 없고 새로고침 후에도 결과와 저장 번호가 유지되는지 확인한다. 실계정과 브라우저에서 PostgreSQL까지 연결하는 통합 시연은 별도 범위다.
