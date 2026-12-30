@@ -143,11 +143,19 @@ async function demoApi(cdp, params, path, method) {
   return fulfill(cdp, requestId, json(200, demo));
 }
 
+const gmail = {lastSuccessAt:STAMP,failed:false,hasMore:false,messages:[
+  {id:"m1",subject:"지원 연결 테스트",result:"PASSED",applicationId:null,ignored:false},
+]};
 async function handleApi(cdp, params, parsed) {
   const method = String(params.request?.method || "GET").toUpperCase();
   const pathname = parsed.pathname;
-  if (pathname.startsWith("/api/mail-demo") && noQuery(parsed)) return demoApi(cdp, params, pathname, method);
   const requestId = params.requestId;
+  if (pathname === "/api/gmail/inbox" && method === "GET") return fulfill(cdp, requestId, json(200,gmail));
+  if (pathname === `/api/gmail/messages/m1/link/${APP_ID}` && method === "POST" && csrfOk(params) && !params.request.postData) {
+    gmail.messages[0].applicationId = APP_ID;
+    return fulfill(cdp,requestId,json(200,gmail));
+  }
+  if (pathname.startsWith("/api/mail-demo") && noQuery(parsed)) return demoApi(cdp, params, pathname, method);
   if (method === "GET" || method === "HEAD") {
     if (pathname === "/api/auth/status" && noQuery(parsed)) return fulfill(cdp, requestId, json(200, { googleConfigured: true }));
     if (pathname === "/api/auth/session" && noQuery(parsed)) {
@@ -398,6 +406,20 @@ async function exercise(cdp, pageUrl) {
   await demoWait("예시 메일을 지웠습니다");
   if (mock.writes === originalWrites && await evaluate(cdp, '!document.querySelector("#mail-demo [data-message-id]")')) pass("demo-draft-only-disconnect");
   else throw new Error("Demo changed application or failed to clear");
+  await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
+  await waitIdle(cdp,ui => ui.body.includes("이 지원에 연결"),8000,"gmail candidate");
+  await clickButton(cdp,"이 지원에 연결");
+  const gmailClick = text => evaluate(cdp, `[...document.querySelectorAll("#gmail-inbox button")].find(b=>b.innerText.trim()===${JSON.stringify(text)} && !b.disabled)?.click()`);
+  await waitFor(() => evaluate(cdp,'document.querySelector("#gmail-inbox").innerText.includes("결과 입력")'),5000,"gmail link");
+  if (gmail.messages[0].applicationId !== APP_ID || mock.writes !== originalWrites) throw new Error("unexpected link");
+  pass("gmail-link-only");
+  await gmailClick("결과 입력");
+  await setValue(cdp,"gmail-target",STAGE_ID,"HTMLSelectElement");
+  await gmailClick("선택한 전형에 입력");
+  await waitIdle(cdp,ui => ui.stageResult === "PASSED",5000,"gmail draft");
+  if (mock.writes !== originalWrites) throw new Error("unexpected save");
+  pass("gmail-stage-draft");
+  await setValue(cdp,`stage-result-${STAGE_ID}`,"UNKNOWN","HTMLSelectElement");
   const beforeMail = mock.writes;
   await evaluate(cdp, 'document.querySelector(".mail-preview summary").click()');
   async function preview(text, expected) {

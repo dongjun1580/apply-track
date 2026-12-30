@@ -54,7 +54,7 @@ export default function GmailInboxPanel({ progress }: { progress?: Progress }) {
     onToggle={event => { if (event.currentTarget.open) void update(); }}>
     <summary>{progress ? "Gmail에서 확인한 메일 연결" : "채용 메일 검토"}</summary>
     {progress ? <p>이 지원에 해당하는 메일을 골라 연결하세요. 새 메일은 <Link href="/gmail" onClick={progress.guardNavigation}>Gmail 설정</Link>에서 확인할 수 있습니다.</p>
-      : <p>아래 버튼을 누르면 최근 30일의 채용 관련 메일에서 제목과 미리보기 문구를 읽습니다. 제목과 판별 결과, 연결 내역은 서버 메모리에 임시 보관합니다.</p>}
+      : <p>처음에는 최근 30일, 이후에는 마지막 확인 이후의 채용 관련 메일을 5건씩 읽습니다. 제목과 미리보기 문구로 결과를 추정하고, 제목·판별 결과·연결 내역은 무시한 메일을 포함해 최대 100건까지 서버 메모리에 보관합니다.</p>}
     <p className="note">연결이 만료되거나 해제되면 메일 목록이 사라집니다. 저장한 전형 기록은 유지됩니다.</p>
     <div role="status">{busy ? "메일 목록을 확인하고 있습니다." : notice}</div>
     {error && <p role="alert">메일 목록을 불러올 수 없습니다. Gmail 연결 상태를 확인한 뒤 목록을 새로고침하세요.</p>}

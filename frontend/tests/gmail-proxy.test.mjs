@@ -1,4 +1,4 @@
-﻿import { test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proxyBackend } from "../src/lib/backend-proxy.ts";
 
@@ -27,6 +27,16 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
   assert.equal((await request("status", "GET")).status, 502);
   data = { authorizationUrl: "https://example.invalid/" };
   assert.equal((await request("connect")).status, 502);
+  data = { failed:false, hasMore:false, lastSuccessAt:null, messages:[] };
+  assert.equal((await request("inbox", "GET")).status, 200);
+  for (const action of ["sync", "messages/ab_1/ignore", "messages/ab_1/link/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]) {
+    assert.equal((await request(action)).status, 200);
+    assert.equal((await request(action, "GET")).status, 404);
+    assert.equal((await request(action, "POST", "unexpected")).status, 400);
+  }
+  assert.equal((await request("messages/a/link/invalid")).status, 404);
+  data.snippet = "private";
+  assert.equal((await request("inbox", "GET")).status, 502);
   status = 403;
   assert.deepEqual(await (await request("connect")).json(), { code: "GMAIL_UNAVAILABLE" });
 });

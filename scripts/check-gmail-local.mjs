@@ -1,9 +1,16 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 
 const origin = "http://localhost:3000";
 const api = origin + "/api/gmail/";
 const checks = [
   ["GET", "status", 401],
+  ["GET", "inbox", 401],
+  ["GET", "inbox?extra=1", 404],
+  ["GET", "sync", 404],
+  ["POST", "sync", 403],
+  ["POST", "messages/mock/ignore", 403],
+  ["POST", "messages/mock/link/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 403],
+  ["POST", "messages/mock/link/invalid", 404],
   ["GET", "status?extra=1", 404],
   ["GET", "callback", 404],
   ["GET", "connect", 404],

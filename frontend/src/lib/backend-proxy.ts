@@ -1,6 +1,7 @@
 import { isCanonicalCaptureHistoryPath } from "./capture-history-query.ts";
 import { isCaptureHistoryPage } from "./capture-history-response.ts";
 import "server-only";
+import { parseGmailInbox } from "./gmail-inbox-response.ts";
 import { parseGmailStatus, parseGmailUrl } from "./gmail-response.ts";
 import { isCanonicalApiListPath } from "./application-list-query.ts";
 import { isCanonicalStageListPath } from "./application-progress-query.ts";
@@ -148,8 +149,11 @@ function planningPathAllowed(path: string, method: string): boolean {
 }
 
 export async function proxyBackend(request: Request, path: string) {
-  const gmailPath = path === "/api/gmail/status" ? request.method === "GET"
-    : ["/api/gmail/connect", "/api/gmail/disconnect"].includes(path) && request.method === "POST";
+  const inboxPath = (path === "/api/gmail/inbox" && request.method === "GET")
+    || (request.method === "POST" && (path === "/api/gmail/sync"
+      || new RegExp(`^/api/gmail/messages/[A-Za-z0-9_-]{1,128}/(?:ignore|link/${uuid})$`).test(path)));
+  const gmailPath = inboxPath || (path === "/api/gmail/status" ? request.method === "GET"
+    : ["/api/gmail/connect", "/api/gmail/disconnect"].includes(path) && request.method === "POST");
   const mailPath = (path === "/api/mail-demo" && request.method === "GET")
     || (request.method === "POST" && /^\/api\/mail-demo\/(?:connect|disconnect|sync|fail|messages\/[A-Za-z0-9_-]{1,64}\/(?:review|ignore))$/.test(path));
   const applicationPath = applicationPathAllowed(path, request.method);
@@ -277,7 +281,8 @@ export async function proxyBackend(request: Request, path: string) {
     for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
     const parsed: unknown = JSON.parse(new TextDecoder().decode(output));
     if (parsed === null || typeof parsed !== "object") throw new Error("invalid response");
-    if (gmailPath && !(path === "/api/gmail/connect" ? parseGmailUrl(parsed) : parseGmailStatus(parsed))) {
+    if (gmailPath && !(inboxPath ? parseGmailInbox(parsed)
+      : path === "/api/gmail/connect" ? parseGmailUrl(parsed) : parseGmailStatus(parsed))) {
       throw new Error("invalid gmail response");
     }
     if (isCanonicalCaptureHistoryPath(path) && upstream.ok) {
