@@ -38,6 +38,16 @@ public final class MailDemoService implements MailDemo {
         });
     }
 
+    @Override
+    public void syncConnected() {
+        for (UUID owner : mailbox.connectedOwners()) {
+            // A disconnect may have completed since the owner snapshot.
+            mailbox.update(owner, current -> current.connected()
+                    && !current.lastSuccessAt().plusSeconds(60).isAfter(clock.instant())
+                    ? refresh(current) : current);
+        }
+    }
+
     private Inbox refresh(Inbox current) {
         var byId = new LinkedHashMap<String, Message>();
         current.messages().forEach(message -> byId.put(message.id(), message));

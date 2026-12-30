@@ -16,6 +16,11 @@ public final class InMemoryDemoMailbox implements DemoMailbox {
     private final ConcurrentHashMap<UUID, Inbox> inboxes = new ConcurrentHashMap<>();
 
     @Override
+    public List<UUID> connectedOwners() {
+        return List.copyOf(inboxes.keySet());
+    }
+
+    @Override
     public Inbox read(UUID owner) {
         return inboxes.getOrDefault(owner, Inbox.disconnected());
     }

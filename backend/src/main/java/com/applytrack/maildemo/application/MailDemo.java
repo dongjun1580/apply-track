@@ -19,6 +19,7 @@ public interface MailDemo {
         }
     }
 
+    void syncConnected();
     Inbox get(UUID owner);
     Inbox connect(UUID owner);
     Inbox disconnect(UUID owner);

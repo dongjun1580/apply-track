@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 public interface DemoMailbox {
+    List<UUID> connectedOwners();
     MailDemo.Inbox read(UUID owner);
 
     // Apply one change atomically per owner, discarding disconnected inboxes.

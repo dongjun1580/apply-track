@@ -257,3 +257,12 @@ DEADLINE 순서는 아직 유효한 날짜/시각 마감, 상시 OPEN, 미확인
 ## 공고 붙여넣기 보완 안내
 
 2026-12-27 F06: 사람인 API 신청 승인 대기로 `/applications/new`에 로컬 본문 붙여넣기→후보 확인→선택 반영을 추가했다. 별도 서버 API·DB·외부 전송은 없으며 기존 지원 저장 계약을 재사용한다. [붙여넣기 계약](pasted-posting-contract.md)과 [검증](pasted-posting-validation.md)을 따른다. 기존 사람인 공식 조회 경로는 유지한다.
+
+## 모의 메일함
+
+로그인 사용자별 메모리에서만 동작한다. 실제 OAuth 권한이나 메일 내용, 지원 ID를 받지 않는다. 변경 요청은 기존 Origin·CSRF 검사를 거치며 요청 본문을 보내지 않는다.
+
+- GET `/api/mail-demo`는 connected, lastSuccessAt(UTC 또는 null), failed, messages를 반환한다. 각 메시지는 id, subject, result, status로 구성한다.
+- POST `/api/mail-demo/{connect|sync|fail|disconnect}`는 연결과 최초 확인, 수동 재확인, 실패 재현, 해제를 처리하고 같은 형식의 상태를 반환한다.
+- POST `/api/mail-demo/messages/{id}/{review|ignore}`는 검토 대기 상태를 검토 완료 또는 무시로 변경한다. 같은 처리는 재시도 가능하며 반대 결정은 409, 대상 없음은 404다.
+- 전형 저장은 별도 전형 API를 사용한다. 예시 메시지의 결과는 고정값이며 실메일 판별 품질 검증에 사용할 수 없다.
