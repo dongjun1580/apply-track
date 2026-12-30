@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readCsrf, readJson } from "@/lib/browser-api";
 import { parseGmailStatus, parseGmailUrl } from "@/lib/gmail-response";
-import GmailInboxPanel from "./gmail-inbox-panel";
+import GmailMailbox from "./gmail-mailbox";
 import styles from "./gmail.module.css";
 
 type Action = "status" | "connect" | "disconnect";
@@ -113,6 +113,6 @@ export default function GmailSettings({ outcome }: { outcome: Outcome }) {
       {(status || error) && <button type="button" disabled={!!busy}
         onClick={() => void run("status")}>상태 다시 확인</button>}
     </div>
-    {status?.connected && !busy && <GmailInboxPanel />}
+    {status?.connected && !busy && <GmailMailbox />}
   </section>;
 }
