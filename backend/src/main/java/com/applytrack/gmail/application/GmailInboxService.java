@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 public final class GmailInboxService implements GmailInbox, GmailAuto {
+    private static final int COMPANY_LIMIT = 5;
     private static final int LIMIT = 100;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private final ConcurrentHashMap<UUID, Box> boxes = new ConcurrentHashMap<>();
@@ -178,11 +179,7 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
                 return box.view();
             }
         } catch (GrantRejected rejected) {
-            synchronized (box) {
-                grants.reject(owner, access);
-                boxes.remove(owner, box);
-            }
-            throw new Conflict();
+            throw reject(owner, box, access);
         } catch (RuntimeException failure) {
             synchronized (box) {
                 check(owner, box);
@@ -197,13 +194,68 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
         }
     }
 
+    private Conflict reject(UUID owner, Box box, Access access) {
+        synchronized (box) {
+            grants.reject(owner, access);
+            boxes.remove(owner, box);
+        }
+        return new Conflict();
+    }
+
+    @Override
+    public CompanyView company(UUID owner, UUID applicationId) {
+        Box box = box(owner);
+        String company = submittedCompany(owner, applicationId);
+        Access access;
+        synchronized (box) {
+            access = check(owner, box);
+            if (box.fetching) throw new Conflict();
+            box.fetching = true;
+        }
+        try {
+            Instant upper = clock.instant();
+            Page page = source.fetchCompany(access, company, upper.minus(30, ChronoUnit.DAYS), upper);
+            synchronized (box) {
+                check(owner, box);
+                List<Sample> samples = page.items().stream().limit(COMPANY_LIMIT).toList();
+                boolean more = page.nextPageToken() != null || page.items().size() > COMPANY_LIMIT;
+                insert(box, samples);
+                List<String> ids = samples.stream().map(Sample::id).distinct().filter(id -> {
+                    Message message = box.items.get(id);
+                    return message != null && !message.ignored()
+                            && (message.applicationId() == null || applicationId.equals(message.applicationId()));
+                }).toList();
+                return new CompanyView(box.view(), ids, more);
+            }
+        } catch (GrantRejected rejected) {
+            throw reject(owner, box, access);
+        } catch (RuntimeException failure) {
+            synchronized (box) { check(owner, box); }
+            if (failure instanceof InvalidCompany invalid) throw invalid;
+            throw new ProviderFailure();
+        } finally {
+            synchronized (box) { box.fetching = false; }
+        }
+    }
+
     private static void merge(Box box, Page page) {
         String next = page.nextPageToken();
         if (next != null && (next.isBlank() || next.length() > 2048 || next.equals(box.cursor))) {
             throw new IllegalArgumentException();
         }
+        int added = insert(box, page.items());
+        box.cursor = next;
+        box.pageOffset = next == null ? 0 : Math.min(LIMIT, box.pageOffset + added);
+        if (next == null) {
+            box.success = box.upper;
+            box.upper = null;
+        }
+    }
+
+    // Company results stay behind the current sync window, including any pages yet to arrive.
+    private static int insert(Box box, List<Sample> samples) {
         var additions = new LinkedHashMap<String, Message>();
-        for (Sample sample : page.items()) {
+        for (Sample sample : samples) {
             if (!ID.matcher(sample.id()).matches()) throw new IllegalArgumentException();
             if (box.items.containsKey(sample.id())) continue;
             String subject = sample.subject().strip();
@@ -223,23 +275,24 @@ public final class GmailInboxService implements GmailInbox, GmailAuto {
         merged.putAll(additions);
         while (merged.size() > LIMIT) merged.pollLastEntry();
         box.items = merged;
-        box.cursor = next;
-        box.pageOffset = next == null ? 0 : Math.min(LIMIT, box.pageOffset + additions.size());
-        if (next == null) {
-            box.success = box.upper;
-            box.upper = null;
-        }
+        return additions.size();
     }
 
     @Override
     public View link(UUID owner, String id, UUID applicationId) {
         Box box = box(owner);
+        submittedCompany(owner, applicationId);
+        return decide(owner, box, id, applicationId);
+    }
+
+    private String submittedCompany(UUID owner, UUID applicationId) {
         try {
-            if (!"SUBMITTED".equals(applications.detail(owner, applicationId).submissionStatus())) throw new Conflict();
+            var application = applications.detail(owner, applicationId);
+            if (!"SUBMITTED".equals(application.submissionStatus())) throw new Conflict();
+            return application.companyName();
         } catch (ApplicationFailure.Missing missing) {
             throw new Missing();
         }
-        return decide(owner, box, id, applicationId);
     }
 
     @Override

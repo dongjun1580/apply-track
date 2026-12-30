@@ -23,6 +23,11 @@ class GmailInboxController {
     @PostMapping("/sync")
     GmailInbox.View sync() { return inbox.sync(user.requireUserId()); }
 
+    @PostMapping("/company/{applicationId}")
+    GmailInbox.CompanyView company(@PathVariable UUID applicationId) {
+        return inbox.company(user.requireUserId(), applicationId);
+    }
+
     @PostMapping("/messages/{id}/link/{applicationId}")
     GmailInbox.View link(@PathVariable String id, @PathVariable UUID applicationId) {
         return inbox.link(user.requireUserId(), id, applicationId);
@@ -30,6 +35,14 @@ class GmailInboxController {
 
     @PostMapping("/messages/{id}/ignore")
     GmailInbox.View ignore(@PathVariable String id) { return inbox.ignore(user.requireUserId(), id); }
+
+    @ExceptionHandler(GmailInbox.InvalidCompany.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    void invalidCompany() {}
+
+    @ExceptionHandler(GmailInbox.ProviderFailure.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    void providerFailure() {}
 
     @ExceptionHandler(GmailInbox.Conflict.class)
     @ResponseStatus(HttpStatus.CONFLICT)
