@@ -129,7 +129,27 @@ export default function ApplicationView({ id }: { id: string }) {
     {detail && <article className="status-card">
       <h2>{detail.postingTitle}</h2>
       <p>{detail.companyName} · {detail.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
-      {detail.submittedOn && <p>지원일: {detail.submittedOn}</p>}
+      {detail.submissionStatus === "SUBMITTED" && <section id="interview-review" aria-labelledby="interview-heading">
+        <header>
+          <h2 id="interview-heading">면접 준비</h2>
+          <span>기록된 지원일 · {detail.submittedOn}</span>
+        </header>
+        <SubmittedDocuments applicationId={detail.id} submissionStatus={detail.submissionStatus} />
+        <div className="interview-posting">
+          <h3>제출 당시 공고</h3>
+          {detail.submittedPosting ? <>
+            <p>{detail.submittedPosting.companyName} · {detail.submittedPosting.postingTitle}</p>
+            <p>{snapshotText(detail.submittedPosting.sourceUrl)}</p>
+            <h4>상세 업무</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(detail.submittedPosting.jobDescription)}</p>
+            <h4>자격 요건</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(detail.submittedPosting.qualifications)}</p>
+          </> : <p>제출 당시 공고 정보를 확인할 수 없습니다.</p>}
+        </div>
+        <p className="nav-links">
+          <Link href={`/applications/${detail.id}/planning`}>면접 일정·할 일</Link>
+          <Link href={`/applications/${detail.id}/progress`}>전형 기록 보기</Link>
+        </p>
+      </section>}
+      {detail.submissionStatus === "SUBMITTED" && <h3>현재 공고</h3>}
       <DeadlineLabel deadline={detail.deadline} nowMs={nowMs} />
       <p>{detail.sourceUrl}</p>
       <h3>상세 업무</h3><p style={{ whiteSpace: "pre-wrap" }}>{detail.jobDescription || "미입력"}</p>
@@ -138,17 +158,6 @@ export default function ApplicationView({ id }: { id: string }) {
       {detail.submissionStatus === "PREPARING" && <SubmissionForm applicationId={detail.id} revision={detail.revision}
         onSubmitted={next => { trashRevision.current = next.revision; setDetail(next); setMessage("지원 완료로 기록했습니다."); }}
         onReload={() => setReload(value => value + 1)} />}
-      {detail.submissionStatus === "SUBMITTED" && <>
-        <h3>기록된 지원일</h3>
-        <p>{detail.submittedOn}</p>
-        <h3>제출 당시 공고</h3>
-        {detail.submittedPosting ? <>
-          <p>{detail.submittedPosting.companyName} · {detail.submittedPosting.postingTitle}</p>
-          <p>{snapshotText(detail.submittedPosting.sourceUrl)}</p>
-          <h4>상세 업무</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(detail.submittedPosting.jobDescription)}</p>
-          <h4>자격 요건</h4><p style={{ whiteSpace: "pre-wrap" }}>{snapshotText(detail.submittedPosting.qualifications)}</p>
-        </> : <p>제출 당시 공고 정보를 확인할 수 없습니다.</p>}
-      </>}
       <p className="nav-links">
         <Link href={`/applications/${detail.id}/edit`}>지원 내용 수정</Link>
         <Link href={`/applications/${detail.id}/preparation`}>지원 준비</Link>
@@ -163,7 +172,7 @@ export default function ApplicationView({ id }: { id: string }) {
       </p>
       <p role={trashFailed ? "alert" : "status"} aria-live="polite">{trashStatus}</p>
       {trashConflict && <button type="button" disabled={trashing} onClick={() => setReload(value => value + 1)}>최신 상세 다시 확인</button>}
-      <SubmittedDocuments applicationId={detail.id} submissionStatus={detail.submissionStatus} />
+      {detail.submissionStatus === "PREPARING" && <SubmittedDocuments applicationId={detail.id} submissionStatus={detail.submissionStatus} />}
     </article>}
   </>;
 }

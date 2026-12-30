@@ -409,7 +409,7 @@ async function exercise(cdp, pageUrl) {
   await setValue(cdp, "submitted-on", PAST, "HTMLInputElement");
   await waitIdle(cdp, (ui) => ui.submittedOn === PAST && ui.confirmed && ui.submitDisabled === false, 5000, "past date ready");
   await clickText(cdp, "button", "지원 완료로 표시");
-  const submitted = await waitIdle(cdp, (ui) => ui.body.includes("지원 완료") && ui.body.includes(`지원일: ${PAST}`)
+  const submitted = await waitIdle(cdp, (ui) => ui.body.includes("지원 완료") && ui.body.includes(`기록된 지원일 · ${PAST}`)
     && ui.body.includes("기록된 지원일") && ui.body.includes("제출 당시 공고") && ui.body.includes(POSTING.jobDescription)
     && ui.body.includes(POSTING.qualifications) && ui.body.includes(POSTING.sourceUrl) && !ui.hasSubmissionForm
     && ui.hasResumeForm && ui.hasLetterForm, 15000, "submitted detail");
@@ -484,6 +484,39 @@ async function exercise(cdp, pageUrl) {
   if (letterPost?.body?.kind === "COVER_LETTER" && letterPost.body.letterVersionId === CONFIRMED_ID
     && exclusive(letterPost.body, "letterVersionId") && storedLetter.confirmedLink) pass("letter-attach-exclusive-confirmed");
   else fail("letter-attach-exclusive-confirmed", JSON.stringify(letterPost));
+
+  const v1Download = `/api/files/${FILE_V1}`;
+  const confirmedHref = `/applications/${APP_ID}/letters/${CONFIRMED_ID}`;
+  const reviewUi = await waitFor(async () => {
+    if (mock.pending > 0) return null;
+    const ui = await evaluate(cdp, `(() => {
+      const review = document.getElementById("interview-review");
+      const docs = document.querySelector(".interview-documents");
+      const posting = document.querySelector(".interview-posting");
+      const hrefs = docs ? [...docs.querySelectorAll("a")].map((el) => el.getAttribute("href")) : [];
+      return {
+        heading: Boolean(review && [...review.querySelectorAll("h1,h2,h3,h4,h5,h6")]
+          .some((el) => (el.textContent || "").trim() === "면접 준비")),
+        cards: docs ? docs.querySelectorAll(".interview-document").length : 0,
+        download: hrefs.includes(${JSON.stringify(v1Download)}),
+        letter: hrefs.includes(${JSON.stringify(confirmedHref)}),
+        postingText: posting?.textContent || "",
+      };
+    })()`);
+    return ui?.heading && ui.cards === 2 ? ui : null;
+  }, 15000, "interview review after both stored");
+  if (reviewUi.heading && reviewUi.download && reviewUi.letter && reviewUi.cards === 2
+    && Object.values(POSTING).every((value) => reviewUi.postingText.includes(value))) {
+    pass("interview-review-stored-documents-and-snapshot");
+  } else fail("interview-review-stored-documents-and-snapshot", JSON.stringify(reviewUi));
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+  const reviewFits = await evaluate(cdp, `(() => {
+    const review = document.getElementById("interview-review");
+    return Boolean(review) && review.scrollWidth <= review.clientWidth + 1;
+  })()`);
+  if (reviewFits) pass("interview-review-mobile-no-overflow");
+  else fail("interview-review-mobile-no-overflow", "review container overflow at 375px");
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
 
   await clickText(cdp, "a", "확정본 상세");
   const letterUi = await waitIdle(cdp, (ui) => ui.href.includes(`/letters/${CONFIRMED_ID}`) && ui.body.includes(ANSWER)

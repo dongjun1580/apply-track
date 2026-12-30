@@ -474,7 +474,26 @@ function isJobExtractionUrl(url) {
   }
 }
 
+// React may abort an intercepted read before Chrome receives its response.
+// Require a matching network event; never suppress failed mutations.
+export function trackCancelledReads(cdp) {
+  const cancelled = new Set();
+  cdp.on(({ method, params }) => {
+    if (method === "Network.loadingFailed" && params.canceled) cancelled.add(params.requestId);
+  });
+  return async (params, error) => {
+    if (!["GET", "HEAD"].includes(params.request.method) || !params.networkId
+      || !error.message?.includes("Invalid InterceptionId")) return false;
+    try {
+      await waitFor(() => cancelled.has(params.networkId), 1000, "Chrome cancellation");
+      return cancelled.delete(params.networkId);
+    } catch { return false; }
+  };
+}
+
 async function exercise(cdp, pageUrl) {
+  const wasCancelled = trackCancelledReads(cdp);
+  let pending = 0;
   const extractionRequests = [];
   let extractionFailures = 0;
   const stopMocks = cdp.on(message => {
@@ -486,11 +505,14 @@ async function exercise(cdp, pageUrl) {
       : pathname === "/api/auth/csrf" ? [200, { token: "synthetic-csrf", headerName: "X-CSRF-TOKEN" }]
       : [503, { code: "PROVIDER_NOT_CONFIGURED", detail: "지금은 주소로 정보를 가져올 수 없습니다." }];
     if (pathname === "/api/job-extractions") extractionFailures += 1;
+    pending++;
     void cdp.send("Fetch.fulfillRequest", {
       requestId: params.requestId, responseCode: response[0],
       responseHeaders: [{ name: "Content-Type", value: "application/json" }],
       body: Buffer.from(JSON.stringify(response[1])).toString("base64"),
-    }).catch(error => fail("synthetic-api-response", error.message));
+    }).catch(async error => {
+      if (!await wasCancelled(params, error)) fail("synthetic-api-response", error.message);
+    }).finally(() => { pending--; });
   });
   const stop = cdp.on((message) => {
     if (message.method === "Network.requestWillBeSent") {
@@ -653,6 +675,7 @@ async function exercise(cdp, pageUrl) {
   } finally {
     stop();
     stopMocks();
+    await waitFor(() => pending === 0, 5000, "mock responses");
   }
 }
 

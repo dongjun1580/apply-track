@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   CdpClient, assertLocalhostUrl, connectWebSocket, createOwnedProfile, discoverPageSocket,
   evaluate, launchChrome, readDevToolsActivePort, removeOwnedProfile, resolveBrowser, sleep, stopChrome,
-  waitFor, waitForSelector,
+  waitFor, waitForSelector, trackCancelledReads,
 } from "./check-pasted-posting-browser.mjs";
 
 const PROFILE_PREFIX = "application-list-browser-";
@@ -153,6 +153,7 @@ async function handleApi(cdp, params, parsed) {
 }
 
 async function enableMocks(cdp) {
+  const wasCancelled = trackCancelledReads(cdp);
   cdp.on((message) => {
     if (message.method !== "Fetch.requestPaused") return;
     const params = message.params;
@@ -171,6 +172,7 @@ async function enableMocks(cdp) {
         }
         await handleApi(cdp, params, hit.parsed);
       } catch (error) {
+        if (await wasCancelled(params, error)) return;
         mock.unexpected += 1;
         try { await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" }); } catch { /* already handled */ }
         console.error(`MOCKED_API handler error: ${error instanceof Error ? error.message : String(error)}`);
