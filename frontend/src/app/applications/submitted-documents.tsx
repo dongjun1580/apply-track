@@ -17,7 +17,7 @@ import ExtractionEntryLink from "@/app/extraction-entry-link";
 function SubmittedFacts({ item }: { item: SubmittedDocumentView }) {
   if (isLetterSubmittedDocumentView(item)) {
     const href = confirmedLetterDetailPath(item.applicationId, item.letterVersionId);
-    return <article className="status-card">
+    return <article className="interview-document">
       <h4>{kindLabel(item.kind)}</h4>
       <p>확정한 자기소개서 버전을 실제 제출본으로 보관했습니다.</p>
       {href ? <p><Link href={href}>확정본 상세</Link></p> : <p>확정본을 열 수 없습니다.</p>}
@@ -26,7 +26,7 @@ function SubmittedFacts({ item }: { item: SubmittedDocumentView }) {
   }
   if (!isFileSubmittedDocumentView(item)) return null;
   const href = fileDownloadPath(item.file.id);
-  return <article className="status-card">
+  return <article className="interview-document">
     <h4>{kindLabel(item.kind)}</h4>
     <p>{item.documentTitle} · 버전 {item.versionNo}</p>
     <p>{item.file.originalName} · {formatFileSize(item.file.size)}</p>
@@ -88,10 +88,13 @@ export default function SubmittedDocuments({
 
   return <section aria-labelledby="submitted-docs-heading">
     <h3 id="submitted-docs-heading">실제 제출 서류</h3>
-    <p>채용 사이트에 실제로 낸 파일 또는 확정한 자기소개서를 이 지원에 보관합니다. 보관해도 지원 상태와 제출 당시 공고는 바뀌지 않습니다.</p>
+    {loadedFor === applicationId && stored.size < 2 && <p className="note">실제로 제출한 파일이나 확정본을 선택하세요. 보관 후에는 교체할 수 없습니다.</p>}
     <p role={failed ? "alert" : "status"}>{message}</p>
     {failed && <button type="button" onClick={() => setReload(value => value + 1)}>실제 제출 서류 다시 불러오기</button>}
-    {loadedFor === applicationId && items.map(item => <SubmittedFacts key={item.id} item={item} />)}
+    {loadedFor === applicationId && items.length > 0 && <div className="interview-documents">
+      {[...items].sort((a, b) => Number(a.kind !== "RESUME") - Number(b.kind !== "RESUME"))
+        .map(item => <SubmittedFacts key={item.id} item={item} />)}
+    </div>}
     {loadedFor === applicationId && (["RESUME", "COVER_LETTER"] as DocumentKind[]).filter(kind => !stored.has(kind)).map(kind =>
       <SubmittedDocumentForm key={`${applicationId}-${kind}`} applicationId={applicationId} kind={kind} onStored={saved => {
         setItems(current => [...current.filter(item => item.kind !== saved.kind), saved]);

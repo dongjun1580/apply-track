@@ -116,3 +116,18 @@ label { display: inline-block; margin-bottom: 4px; }
 .question-summary strong { flex: 1 1 16rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .question-summary span { font-size: 14px; color: #52615e; }
 .question-summary button { padding: 8px 16px; border: 1px solid #21604d; border-radius: 8px; color: #21604d; background: white; cursor: pointer; }
+
+#interview-review { margin: 24px 0 32px; padding: clamp(12px, 3vw, 24px); background: #f0f7f4; border: 1px solid #cce1d8; border-radius: 16px; }
+#interview-review header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #185842; }
+#interview-review h2 { margin: 0; font-size: 22px; }
+#interview-review header span { font-size: 14px; }
+#interview-review .interview-documents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+#interview-review :is(.interview-document, .interview-posting) { min-width: 0; background: white; border-radius: 12px; padding: 18px; border: 1px solid #d6e3dd; line-height: 1.6; }
+#interview-review .interview-posting { margin-top: 16px; }
+#interview-review :is(h3, h4) { margin: 16px 0 8px; }
+#interview-review :is(.interview-document, .interview-posting) > :first-child { margin-top: 0; }
+#interview-review p { margin: 8px 0; }
+#interview-review a { color: #17634f; font-weight: 600; text-underline-offset: 4px; }
+#interview-review form { min-width: 0; }
+#interview-review .nav-links { margin: 16px 0 0; }
+#interview-review .nav-links a { display: inline-flex; align-items: center; }
