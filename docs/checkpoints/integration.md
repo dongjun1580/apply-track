@@ -232,3 +232,5 @@ Gmail 단독 Chrome 34건 및 단위·lint·typecheck 통과. 별도 출력 디�
 회사명으로 누락 메일 직접 검색 시작. 지원 완료의 회사명만 사용, 실제 계정 접근 없음.
 회사명 검색 서비스·화면·Google 어댑터 통합. 컨테이너 테스트 시작, 결과 미확인.
 Gmail·auth·maildemo 테스트와 bootJar 성공. 프론트 검사 및 서버 재시작 후 비로그인 검증 진행.
+64af7f4 push. Gmail 비로그인 22·모의 메일 7·프론트 단위 278·lint·typecheck 통과. 합성 Chrome 및 운영 빌드 진행 중.
+Chrome 11묶음 257조건 및 운영 빌드 성공. 실제 Gmail 요청 없음.
