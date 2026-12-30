@@ -131,3 +131,13 @@ label { display: inline-block; margin-bottom: 4px; }
 #interview-review form { min-width: 0; }
 #interview-review .nav-links { margin: 16px 0 0; }
 #interview-review .nav-links a { display: inline-flex; align-items: center; }
+
+.mail-preview.status-card { margin-top: 20px; padding: 16px 20px; }
+.mail-preview summary { font-weight: 700; cursor: pointer; color: #155640; padding: 6px 0; }
+.mail-preview textarea { display: block; width: 100%; resize: vertical; line-height: 1.65; margin: 6px 0 14px; padding: 12px; border: 1px solid #b0c7bf; border-radius: 10px; }
+.mail-preview :is(button, select) { border-radius: 8px; border: 1px solid #a4beb4; padding: 8px 14px; background: white; color: #195241; }
+.mail-preview button:enabled { cursor: pointer; }
+.mail-preview button:first-of-type:enabled { background: #17634f; color: white; }
+.mail-preview button:disabled { color: #536661; background: #e6ede9; }
+.mail-preview .mail-candidate { margin-top: 18px; border-radius: 12px; padding: 16px; background: #edf7f3; }
+.mail-preview .mail-candidate strong { font-size: 18px; color: #155640; }

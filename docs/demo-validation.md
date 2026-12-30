@@ -4,7 +4,7 @@
 
 ## 합성 브라우저 검사
 
-프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 10개 묶음을 한 번에 돌린다. 최근 결과는 **211조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 249개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
+프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 10개 묶음을 한 번에 돌린다. 최근 결과는 **215조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 254개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
 
 | 사용자 흐름 | 재실행 스크립트 | 최근 결과와 범위 |
 |---|---|---|
@@ -16,7 +16,7 @@
 | 생성 전송문 검토·가림·편집·동의·재요청·AI 초안 확정 | `scripts/check-generation-consent-browser.mjs` | 72조건. 합성 답변 수정·확정 후에도 지원은 준비 중. 실제 모델 품질 검증이 아님 |
 | 제출 확인→제출본 연결·면접 준비 (수동 확정본) | `scripts/check-submission-browser.mjs` | 18조건. 제출 당시 공고·옛 이력서·확정 자기소개서, 면접 준비 요약, 읽기 전용 재조회. 다운로드는 href만 확인 |
 | 제출 확인→제출본 연결·면접 준비 (AI 확정본) | `scripts/check-submission-browser.mjs --ai` | 18조건. 위와 같은 흐름을 합성 AI 확정본으로 검사 |
-| 개별 전형·전체 결과 기록 | `scripts/check-progress-browser.mjs` | 14조건. 제출 상태와 개별·전체 결과 분리, 실패·재시도, 미저장 입력 보존·제거 취소 |
+| 개별 전형·전체 결과 기록 | `scripts/check-progress-browser.mjs` | 18조건. 메일 문구 판별·저장 전 검토·저장 필드 확인, 제출 상태와 개별·전체 결과 분리, 실패·재시도, 미저장 입력 보존·제거 취소 |
 | 일정·할 일 등록/완료·숨김 | `scripts/check-planning-browser.mjs` | 14조건. 준비 중 할 일 허용/일정 차단, 한국 시각, 독립 revision·미저장 입력 보존·제거 취소 |
 
 AI 생성 검사와 `--ai` 제출 검사는 `scripts/ai-letter-fixture.mjs`의 같은 합성 확정본을 공유한다. 실제 생성·DB·지원 저장을 거치는 연속 실행은 이 범위에 없다.
