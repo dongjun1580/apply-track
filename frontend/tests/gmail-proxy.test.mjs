@@ -37,6 +37,20 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
   assert.equal((await request("messages/a/link/invalid")).status, 404);
   data.snippet = "private";
   assert.equal((await request("inbox", "GET")).status, 502);
+  data = { enabled:true, running:false, failures:1, nextCheckAt:"2026-12-30T00:01:02.123456Z" };
+  assert.deepEqual(await (await request("auto", "GET")).json(), data);
+  assert.equal((await request("auto")).status,404);
+  for (const action of ["auto/enable","auto/disable"]) {
+    assert.equal((await request(action)).status,200);
+    assert.equal((await request(action,"GET")).status,404);
+    assert.equal((await request(action,"POST","extra")).status,400);
+    assert.equal((await request(action,"POST",undefined,"https://example.invalid")).status,403);
+  }
+  const valid = data;
+  for (const bad of [{ enabled:false },{ failures:-1 },{ failures:1.2 },{ token:"hidden" },{ nextCheckAt:"bad" }]) {
+    data = { ...valid, ...bad };
+    assert.equal((await request("auto", "GET")).status,502);
+  }
   status = 403;
   assert.deepEqual(await (await request("connect")).json(), { code: "GMAIL_UNAVAILABLE" });
 });

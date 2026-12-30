@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { gmailAuto, type GmailAuto } from "@/lib/gmail-auto";
 import GmailInboxPanel from "./gmail-inbox-panel";
 import styles from "./gmail.module.css";
@@ -7,10 +7,11 @@ const koreanTime = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short",
 });
 
-export default function GmailMailbox() {
+export default function GmailMailbox({ recheck }: { recheck: () => void }) {
   const [auto, setAuto] = useState<GmailAuto | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const wasEnabled = useRef(false);
   const revision = useRef(0);
   const changing = useRef(false);
 
@@ -20,12 +21,14 @@ export default function GmailMailbox() {
     try {
       const next = await gmailAuto();
       if (current !== revision.current) return;
+      if (wasEnabled.current && !next.enabled) recheck();
+      wasEnabled.current = next.enabled;
       setAuto(next);
       setError(false);
     } catch {
       if (current === revision.current) setError(true);
     }
-  }, []);
+  }, [recheck]);
 
   useEffect(() => {
     void refresh();
@@ -54,6 +57,7 @@ export default function GmailMailbox() {
       const next = await gmailAuto(auto.enabled ? "disable" : "enable");
       if (current !== revision.current) return;
       if (next.enabled === auto.enabled) throw new Error();
+      wasEnabled.current = next.enabled;
       setAuto(next);
       setError(false);
     } catch {

@@ -62,6 +62,18 @@ function isIsoInstantZ(value: unknown): value is string {
     && instant.getUTCSeconds() === second;
 }
 
+export type GmailAuto = { enabled: boolean; running: boolean; nextCheckAt: string | null; failures: number };
+
+export function parseGmailAuto(value: unknown): GmailAuto | null {
+  if (!isRecord(value) || !exact(value, ["enabled", "running", "nextCheckAt", "failures"])) return null;
+  const { enabled, running, nextCheckAt, failures } = value;
+  if (typeof enabled !== "boolean" || typeof running !== "boolean"
+    || typeof failures !== "number" || !Number.isSafeInteger(failures) || failures < 0) return null;
+  if (nextCheckAt !== null && !isIsoInstantZ(nextCheckAt)) return null;
+  if (!enabled && (nextCheckAt !== null || failures !== 0)) return null;
+  return { enabled, running, nextCheckAt, failures };
+}
+
 function parseMessage(value: unknown): GmailInboxMessage | null {
   if (!isRecord(value) || !exact(value, MESSAGE_KEYS)) return null;
   if (typeof value.id !== "string" || !ID.test(value.id)) return null;

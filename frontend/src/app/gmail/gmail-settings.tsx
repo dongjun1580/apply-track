@@ -88,6 +88,8 @@ export default function GmailSettings({ outcome }: { outcome: Outcome }) {
     };
   }, [run, outcome]);
 
+  const recheck = useCallback(() => { void run("status"); }, [run]);
+
   return <section className={`status-card ${styles.card}`} aria-labelledby="gmail-status">
     <div className={styles.row}>
       <h2 id="gmail-status">연결 상태</h2>
@@ -113,6 +115,6 @@ export default function GmailSettings({ outcome }: { outcome: Outcome }) {
       {(status || error) && <button type="button" disabled={!!busy}
         onClick={() => void run("status")}>상태 다시 확인</button>}
     </div>
-    {status?.connected && !busy && <GmailMailbox />}
+    {status?.connected && !busy && <GmailMailbox recheck={recheck} />}
   </section>;
 }

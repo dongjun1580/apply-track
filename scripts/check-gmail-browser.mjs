@@ -9,6 +9,7 @@ const profile = createOwnedProfile(prefix);
 const base = "http://localhost:3000";
 let child, cdp, failure, count = 0;
 let state = { enabled: false, connected: false };
+const auto = {enabled:false, running:false, failures:0, nextCheckAt:null};
 let connects = 0, syncs = 0;
 const inbox = { failed: false, hasMore: false, lastSuccessAt: null, messages: [] };
 async function intercept({requestId, request}) {
@@ -23,10 +24,17 @@ async function intercept({requestId, request}) {
     data = { headerName: "X-CSRF-TOKEN", token: "synthetic" };
   } else if (request.method === "GET" && url.pathname === "/api/gmail/inbox") {
     data = inbox;
+  } else if (request.method === "GET" && url.pathname === "/api/gmail/auto") {
+    data = auto;
   } else if (request.method === "POST") {
     assert.equal(request.headers["X-CSRF-TOKEN"] ?? request.headers["x-csrf-token"], "synthetic");
     assert.ok(!request.postData);
-    if (url.pathname === "/api/gmail/sync") {
+    if (url.pathname === "/api/gmail/auto/enable" || url.pathname === "/api/gmail/auto/disable") {
+      auto.enabled = url.pathname.endsWith("/enable");
+      auto.nextCheckAt = auto.enabled ? "2026-12-30T00:30:00Z" : null;
+      auto.failures = 0;
+      data = auto;
+    } else if (url.pathname === "/api/gmail/sync") {
       syncs++;
       inbox.failed = syncs === 2;
       inbox.hasMore = syncs < 3;
@@ -66,9 +74,17 @@ try {
   child = launchChrome(resolveBrowser(),profile);
   const port = await readDevToolsActivePort(profile);
   cdp = new CdpClient(await connectWebSocket(await discoverPageSocket(port)));
+  const cancelled = new Set();
+  const interrupted = [];
   cdp.on(({method,params}) => {
-    if (method === "Fetch.requestPaused") void intercept(params).catch(e => { failure = e; });
+    if (method === "Network.loadingFailed" && params.canceled) cancelled.add(params.requestId);
+    if (method === "Fetch.requestPaused") void intercept(params).catch(e => {
+      if (params.request.method === "GET" && params.networkId && e.message.includes("Invalid InterceptionId")) {
+        interrupted.push(params.networkId);
+      } else failure = e;
+    });
   });
+  await cdp.send("Network.enable");
   await cdp.send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
   await open("connected");
   await see("설정 필요");
@@ -86,6 +102,18 @@ try {
   state.connected = true;
   await click("상태 다시 확인");
   await see("연결 해제");
+  await see("자동 확인 켜기");
+  assert.equal(auto.enabled,false);
+  await click("자동 확인 켜기");
+  await see("자동 확인 끄기");
+  assert.equal(await evaluate(cdp,'document.querySelector("#gmail-auto time").dateTime'),auto.nextCheckAt);
+  auto.failures = 1;
+  await click("자동 확인 상태 새로고침");
+  await see("재시도 대기");
+  await click("자동 확인 끄기");
+  await see("자동 확인 켜기");
+  assert.equal(auto.enabled,false);
+  assert.equal(syncs,0);
   await evaluate(cdp,'document.querySelector("#gmail-inbox summary").click()');
   await see("채용 메일 확인");
   assert.equal(syncs,0);
@@ -102,6 +130,19 @@ try {
   await click("연결 해제");
   await see("연결을 해제했습니다");
   assert.equal(state.connected,false);
+  state.connected = true;
+  await click("상태 다시 확인");
+  await see("자동 확인 켜기");
+  await click("자동 확인 켜기");
+  await see("자동 확인 끄기");
+  state.connected = false;
+  auto.enabled = false;
+  auto.nextCheckAt = null;
+  await click("자동 확인 상태 새로고침");
+  await see("연결 안 됨");
+  assert.equal(await evaluate(cdp, 'document.querySelector("#gmail-auto") === null'), true);
+  if (failure) throw failure;
+  await waitFor(() => interrupted.every(id => cancelled.has(id)), 2000, "confirmed cancelled reads");
   if (failure) throw failure;
   console.log("PASS",count);
   console.log("FAIL 0");
