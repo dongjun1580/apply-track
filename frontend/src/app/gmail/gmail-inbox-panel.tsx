@@ -43,6 +43,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState("");
+  const [unlinking, setUnlinking] = useState("");
   const [target, setTarget] = useState("");
 
   const [company, setCompany] = useState<{ ids: string[]; more: boolean } | null>(null);
@@ -55,6 +56,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
     setBusy(true);
     setError(false);
     setEditing("");
+    setUnlinking("");
     setNotice("");
     setCompanyError("");
     setCompany(null);
@@ -69,6 +71,7 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
       const next = await gmailInbox(...args);
       setInbox(next);
       if (args[0] === "link") setNotice("메일을 이 지원에 연결했습니다. 전형 결과는 바뀌지 않았습니다.");
+      if (args[0] === "unlink") setNotice("메일 연결을 해제했습니다. 다른 지원의 전형·결과 관리에서 다시 연결할 수 있습니다.");
       if (args[0] === "ignore") setNotice("메일을 검토 목록에서 제외했습니다. Gmail 원본은 그대로입니다.");
       if (args[0] === "sync" && !next.failed) setNotice(next.hasMore ? "확인할 메일이 더 있습니다." : "메일 확인을 마쳤습니다.");
     } catch (reason) {
@@ -180,8 +183,18 @@ export default function GmailInboxPanel({ progress, auto, recheck }: { progress?
                 }}>선택한 전형에 입력</button>
               <button type="button" onClick={() => setEditing("")}>입력 취소</button>
             </> : <button type="button" disabled={disabled} onClick={() => {
-              setTarget(""); setEditing(id); setNotice("");
+              setTarget(""); setEditing(id); setUnlinking(""); setNotice("");
             }}>결과 입력</button>}
+          </div>}
+          {progress && applicationId === progress.applicationId && <div className={styles.actions}>
+            {unlinking === id ? <>
+              <p>연결을 해제해도 저장한 전형 결과와 입력한 초안은 그대로 남습니다. 해제한 메일은 다른 지원에 다시 연결할 수 있습니다.</p>
+              <button type="button" className={styles.primary} disabled={disabled}
+                onClick={() => void update("unlink", id, progress.applicationId)}>해제 확인</button>
+              <button type="button" disabled={disabled} onClick={() => setUnlinking("")}>취소</button>
+            </> : <button type="button" disabled={disabled} onClick={() => {
+              setEditing(""); setUnlinking(id); setNotice("");
+            }}>메일 연결 해제</button>}
           </div>}
         </li>)}
       </ul>

@@ -4,16 +4,16 @@ export type { GmailInbox };
 
 export class GmailInboxConflict extends Error {}
 
-export async function gmailInbox(action?: "sync" | "ignore" | "link", id?: string,
+export async function gmailInbox(action?: "sync" | "ignore" | "link" | "unlink", id?: string,
   applicationId?: string): Promise<GmailInbox> {
   let path = "/api/gmail/inbox";
   if (action === "sync") path = "/api/gmail/sync";
-  if (action === "link" || action === "ignore") {
+  if (action === "link" || action === "unlink" || action === "ignore") {
     if (!id || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error("메일을 다시 선택하세요.");
-    if (action === "link" && (!applicationId || !/^[a-f0-9-]{36}$/i.test(applicationId))) {
+    if (action !== "ignore" && !isUuid(applicationId)) {
       throw new Error("지원 내역을 다시 확인하세요.");
     }
-    path = "/api/gmail/messages/" + id + (action === "link" ? "/link/" + applicationId : "/ignore");
+    path = "/api/gmail/messages/" + id + (action === "ignore" ? "/ignore" : "/" + action + "/" + applicationId);
   }
   const csrf = action ? await readCsrf() : null;
   const response = await fetch(path, {

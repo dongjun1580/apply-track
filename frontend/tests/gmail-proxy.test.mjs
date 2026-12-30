@@ -39,7 +39,7 @@ test("gmail proxy limits routes, bodies and upstream data", async t => {
   assert.equal((await request("connect")).status, 502);
   data = { failed:false, hasMore:false, lastSuccessAt:null, messages:[] };
   assert.equal((await request("inbox", "GET")).status, 200);
-  for (const action of ["sync", "messages/ab_1/ignore", "messages/ab_1/link/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]) {
+  for (const action of ["sync", "messages/ab_1/ignore", "messages/ab_1/unlink/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "messages/ab_1/link/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]) {
     assert.equal((await request(action)).status, 200);
     assert.equal((await request(action, "GET")).status, 404);
     assert.equal((await request(action, "POST", "unexpected")).status, 400);

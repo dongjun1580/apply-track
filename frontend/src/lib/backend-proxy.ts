@@ -151,7 +151,7 @@ function planningPathAllowed(path: string, method: string): boolean {
 export async function proxyBackend(request: Request, path: string) {
   const inboxPath = (path === "/api/gmail/inbox" && request.method === "GET")
     || (request.method === "POST" && (path === "/api/gmail/sync"
-      || new RegExp(`^/api/gmail/messages/[A-Za-z0-9_-]{1,128}/(?:ignore|link/${uuid})$`).test(path)));
+      || new RegExp(`^/api/gmail/messages/[A-Za-z0-9_-]{1,128}/(?:ignore|(?:link|unlink)/${uuid})$`).test(path)));
   const autoPath = (request.method === "GET" && path === "/api/gmail/auto")
     || (request.method === "POST" && ["/api/gmail/auto/enable", "/api/gmail/auto/disable"].includes(path));
   const companyPath = request.method === "POST" && new RegExp("^/api/gmail/company/(" + uuid + ")$").exec(path);
