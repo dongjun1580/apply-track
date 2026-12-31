@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/application-response";
 import { parseUiStageSearchParams, type PageSearchParams } from "@/lib/application-progress-query";
@@ -15,7 +15,9 @@ export default async function ProgressPage({
 }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const parsed = parseUiStageSearchParams(await searchParams);
+  const localParams = { ...await searchParams };
+  delete localParams.list;
+  const parsed = parseUiStageSearchParams(localParams);
   const loginUrl = new URL("/oauth2/authorization/google", process.env.BACKEND_PUBLIC_URL ?? "http://localhost:8080").toString();
   return <main className="shell">
     <p className="nav-links">

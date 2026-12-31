@@ -3,7 +3,7 @@
 import GmailInboxPanel from "@/app/gmail/gmail-inbox-panel";
 import MailDemo from "./mail-demo";
 import MailPreview from "./mail-preview";
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
 import { loginReadiness, type LoginReadiness } from "@/lib/login-readiness";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useApplicationHref } from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -41,6 +41,7 @@ export default function ApplicationEditForm({
   loginUrl: string;
 }) {
   const router = useRouter();
+  const applicationHref = useApplicationHref();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
@@ -248,7 +249,7 @@ export default function ApplicationEditForm({
       }
       saveAttempt.current = null;
       setMessage("저장했습니다.");
-      router.push(`/applications/${applicationId}`);
+      router.push(applicationHref(`/applications/${applicationId}`));
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { isApplication, type ApplicationDetail } from "@/lib/application-response";
 import { isProgressView, isStagePage, type ProgressView, type StageView } from "@/lib/application-progress-response";

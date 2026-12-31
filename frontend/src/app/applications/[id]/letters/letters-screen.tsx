@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useApplicationHref } from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
@@ -42,6 +42,7 @@ export default function LettersScreen({
   loginUrl: string;
 }) {
   const router = useRouter();
+  const applicationHref = useApplicationHref();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
@@ -194,7 +195,7 @@ export default function LettersScreen({
       }
       createAttempt.current = null;
       setCreateRetry(false);
-      router.push(`/applications/${applicationId}/letters/${data.id}`);
+      router.push(applicationHref(`/applications/${applicationId}/letters/${data.id}`));
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);
