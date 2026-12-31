@@ -200,6 +200,27 @@ class ApplicationListPersistenceTests {
         assertThat(item.toString()).doesNotContain("secret-body");
     }
 
+    @Test
+    void literalSearchFiltersBothPageAndCountInsideOwnerStatusAndDeadline() {
+        UUID owner = owner();
+        var time = created("2026-12-05T12:00:00Z");
+        UUID company = insert(owner, "Engineer", Deadline.open(), "PREPARING", time, null);
+        jdbc.update("update job_application set company_name=? where id=?", "예시 A%_B", company);
+        UUID title = insert(owner, "a%_b 개발", Deadline.open(), "PREPARING", time.plusSeconds(1), null);
+        insert(owner, "AxyB", Deadline.open(), "PREPARING", time, null);
+        insert(owner, "A%_B", Deadline.open(), "PREPARING", time, time);
+        insert(owner(), "A%_B", Deadline.open(), "PREPARING", time, null);
+        insert(owner, "A%_B", Deadline.onDate(TODAY), "PREPARING", time, null);
+        insert(owner, "A%_B", Deadline.open(), "SUBMITTED", time, null);
+
+        var first = lists().list(owner, new ApplicationListQuery(0, 1, "PREPARING", "DEADLINE", "OPEN", "a%_B"));
+        var second = lists().list(owner, new ApplicationListQuery(1, 1, "PREPARING", "DEADLINE", "OPEN", "a%_B"));
+        assertThat(first.totalElements()).isEqualTo(2);
+        assertThat(second.totalElements()).isEqualTo(2);
+        assertThat(ids(first)).containsExactly(title);
+        assertThat(ids(second)).containsExactly(company);
+    }
+
     private ApplicationService lists() {
         return new ApplicationService(store, Clock.fixed(NOW, ZoneOffset.UTC));
     }

@@ -6,6 +6,7 @@
 
 GET `/api/applications`의 기존 page(기본0,0~2147483647)/size(기본20,1~100)에 다음 쿼리를 추가한다. 응답은 기존 요약 items/page/size/totalElements/totalPages로 유지하고 본문을 목록에 추가하지 않는다.
 
+- 선택 항목 `q`는 현재 목록에 표시되는 회사명 또는 공고 제목의 부분 문자열을 찾는다. 앞뒤 공백을 제거한 뒤 유니코드 코드 포인트 1~100개를 허용하고 C0 제어문자와 DEL은 거부한다. 영문 대소문자를 구분하지 않으며 %, _, + 등은 입력한 문자 그대로 비교한다. 소유자·휴지통·상태·마감 조건을 모두 적용한 뒤 검색 결과의 개수와 페이지를 조회한다.
 - submissionStatus: ALL|PREPARING|SUBMITTED. 생략은 ALL(기존 API 호환). ALL은 소유한 휴지통 아닌 전체. 기존 PREPARING/SUBMITTED 호출도 유지.
 - sort: NEWEST|DEADLINE. 생략은 NEWEST(기존 API 호환).
 - deadline: ALL|TODAY|SOON|CLOSED|OPEN|UNKNOWN. 생략은 ALL. SOON은 한국 날짜 기준 내일~D-3이며 오늘은 별도 TODAY다.

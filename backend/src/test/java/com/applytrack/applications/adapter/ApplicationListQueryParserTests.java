@@ -16,6 +16,19 @@ class ApplicationListQueryParserTests {
         assertThat(query.submissionStatus()).isEqualTo("ALL");
         assertThat(query.sort()).isEqualTo("NEWEST");
         assertThat(query.deadline()).isEqualTo("ALL");
+        assertThat(query.q()).isNull();
+    }
+
+    @Test
+    void acceptsOneTrimmedTermOfAtMostOneHundredCodePoints() {
+        var request = new MockHttpServletRequest();
+        String limit = "한 글".repeat(33) + "🚀";
+        request.addParameter("q", "\u00a0 " + limit + "\ufeff");
+        assertThat(ApplicationListQueryParser.parse(request).q()).isEqualTo(limit);
+        assertInvalid(r -> r.addParameter("q", "a", "a"));
+        for (String invalid : new String[]{"", " \u00a0", "line\n", "\tvalue", "a\u007fb", limit + "a"}) {
+            assertInvalid(r -> r.addParameter("q", invalid));
+        }
     }
 
     @Test

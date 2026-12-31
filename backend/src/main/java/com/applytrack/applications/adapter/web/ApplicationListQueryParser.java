@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ApplicationListQueryParser {
-    private static final Set<String> ALLOWED = Set.of("page", "size", "submissionStatus", "sort", "deadline");
+    private static final Set<String> ALLOWED = Set.of("page", "size", "submissionStatus", "sort", "deadline", "q");
 
     private ApplicationListQueryParser() {
     }
@@ -27,7 +27,8 @@ public final class ApplicationListQueryParser {
         String submissionStatus = params.containsKey("submissionStatus") ? single(params, "submissionStatus") : null;
         String sort = params.containsKey("sort") ? single(params, "sort") : null;
         String deadline = params.containsKey("deadline") ? single(params, "deadline") : null;
-        return new ApplicationListQuery(page, size, submissionStatus, sort, deadline);
+        String q = params.containsKey("q") ? single(params, "q") : null;
+        return new ApplicationListQuery(page, size, submissionStatus, sort, deadline, q);
     }
 
     private static String single(Map<String, String[]> params, String key) {

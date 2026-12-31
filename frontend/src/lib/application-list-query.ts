@@ -12,6 +12,7 @@ export type ApplicationListQuery = {
   submissionStatus: SubmissionStatusFilter;
   sort: ListSort;
   deadline: DeadlineFilter;
+  q?: string;
 };
 
 export const API_LIST_DEFAULTS: ApplicationListQuery = {
@@ -30,7 +31,7 @@ export const UI_LIST_DEFAULTS: ApplicationListQuery = {
   deadline: "ALL",
 };
 
-const ALLOWED_KEYS = ["page", "size", "submissionStatus", "sort", "deadline"] as const;
+const ALLOWED_KEYS = ["page", "size", "submissionStatus", "sort", "deadline", "q"] as const;
 const PAGE_MAX = 2147483647;
 
 export type ListQueryParse =
@@ -54,6 +55,13 @@ function includesValue<T extends string>(allowed: readonly T[], value: string): 
   return (allowed as readonly string[]).includes(value);
 }
 
+export function validListSearch(raw: string): boolean {
+  for (const char of raw) {
+    if (char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) return false;
+  }
+  return Array.from(raw.trim()).length <= 100;
+}
+
 export function parseListQuery(params: URLSearchParams, defaults: ApplicationListQuery): ListQueryParse {
   const seen = new Set<string>();
   for (const key of params.keys()) {
@@ -61,6 +69,11 @@ export function parseListQuery(params: URLSearchParams, defaults: ApplicationLis
     seen.add(key);
   }
   const query: ApplicationListQuery = { ...defaults };
+  const raw = params.get("q");
+  if (raw !== null) {
+    if (!raw.trim() || !validListSearch(raw)) return { ok: false };
+    query.q = raw.trim();
+  }
   if (params.has("page")) {
     const page = parseAsciiInt(params.get("page") ?? "", 0, PAGE_MAX);
     if (page === null) return { ok: false };
@@ -100,7 +113,8 @@ export function parseUiPageSearchParams(raw: PageSearchParams): ListQueryParse {
 }
 
 export function apiListSearch(query: ApplicationListQuery): string {
-  return `page=${query.page}&size=${query.size}&submissionStatus=${query.submissionStatus}&sort=${query.sort}&deadline=${query.deadline}`;
+  return `page=${query.page}&size=${query.size}&submissionStatus=${query.submissionStatus}&sort=${query.sort}&deadline=${query.deadline}`
+    + (query.q ? "&" + new URLSearchParams({ q: query.q }).toString() : "");
 }
 
 export function apiListPath(query: ApplicationListQuery): string {
@@ -114,6 +128,7 @@ export function uiListSearch(query: ApplicationListQuery): string {
   if (query.submissionStatus !== UI_LIST_DEFAULTS.submissionStatus) parts.push(`submissionStatus=${query.submissionStatus}`);
   if (query.sort !== UI_LIST_DEFAULTS.sort) parts.push(`sort=${query.sort}`);
   if (query.deadline !== UI_LIST_DEFAULTS.deadline) parts.push(`deadline=${query.deadline}`);
+  if (query.q) parts.push(new URLSearchParams({ q: query.q }).toString());
   return parts.join("&");
 }
 
@@ -128,7 +143,7 @@ export function withListPage(query: ApplicationListQuery, page: number): Applica
 
 export function withListFilters(
   query: ApplicationListQuery,
-  next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline" | "size">>,
+  next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline" | "size" | "q">>,
 ): ApplicationListQuery {
   return { ...query, ...next, page: 0 };
 }
