@@ -206,6 +206,22 @@ class ApplicationManagementHttpTests {
         assertThat(JsonMapper.builder().build().readTree(body).path("items").isArray()).isTrue();
     }
 
+    @Test
+    void searchesActiveApplicationsByNameOrTitleOnly() throws Exception {
+        var user = linkedUser();
+        register(user);
+        for (String term : List.of(" xAMp ", "GINE")) {
+            mvc.perform(get("/api/applications").param("q", term).with(user))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(1));
+        }
+        mvc.perform(get("/api/applications").param("q", "description").with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/applications").param("q", "Example", "Engineer").with(user))
+                .andExpect(status().isBadRequest());
+    }
+
     private RequestPostProcessor linkedUser() {
         String subject = "manage-http-" + UUID.randomUUID();
         UUID id = identities.link("google", subject);

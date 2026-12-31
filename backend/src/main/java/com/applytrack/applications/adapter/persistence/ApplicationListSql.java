@@ -67,6 +67,9 @@ final class ApplicationListSql {
         if (!"ALL".equals(query.submissionStatus())) {
             params.addValue("status", query.submissionStatus());
         }
+        if (query.q() != null) {
+            params.addValue("q", query.q());
+        }
         return params;
     }
 
@@ -74,6 +77,10 @@ final class ApplicationListSql {
         var where = new StringBuilder("owner_id = :owner AND trashed_at IS NULL");
         if (!"ALL".equals(query.submissionStatus())) {
             where.append(" AND submission_status = :status");
+        }
+        if (query.q() != null) {
+            where.append(" AND (strpos(lower(company_name), lower(:q)) > 0"
+                    + " OR strpos(lower(posting_title), lower(:q)) > 0)");
         }
         where.append(deadlineFilter(query.deadline()));
         return where.toString();
