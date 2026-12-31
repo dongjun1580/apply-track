@@ -52,6 +52,7 @@ const FULL_PAGE0 = [...PAGE0, ...Array.from({ length: 12 }, (_, index) => item(
   `99999999-9999-4999-8999-${String(index).padStart(12, "0")}`,
   `추가합성공고${index}`, { kind: "OPEN", date: null, closesAt: null },
 ))];
+const SEARCH_TERM = "백엔드 C++ & 100%";
 const PAGE1 = [item(IDS.page1, "두번째페이지공고", { kind: "OPEN", date: null, closesAt: null })];
 const mock = { mode: "ok", list: [], writes: 0, unexpected: 0, pending: 0 };
 const counters = { pass: 0, fail: 0 };
@@ -98,6 +99,10 @@ function listBody(query) {
     return { items: PAGE0, page, size: 0, totalPages: 1, totalElements: 6 };
   }
   if (mock.mode === "empty") return { items: [], page, size, totalPages: 0, totalElements: 0 };
+  if (query.q === SEARCH_TERM) {
+    const match = { ...PAGE0[0], postingTitle: SEARCH_TERM };
+    return { items: [match], page, size, totalPages: 1, totalElements: 1 };
+  }
   if (query.submissionStatus === "SUBMITTED") {
     return { items: SUBMITTED, page, size, totalPages: 1, totalElements: 1 };
   }
@@ -200,6 +205,7 @@ async function readUi(cdp) {
     });
     return {
       href: location.href,
+      searchTerm: document.querySelector("input[name=q]")?.value,
       status: [...document.querySelectorAll("[role='status']")].map((el) => el.textContent || "").join("\\n"),
       alert: [...document.querySelectorAll("[role='alert']")].map((el) => el.textContent || "").join("\\n"),
       selects,
@@ -223,7 +229,7 @@ function lastList() {
 
 function assertQuery(expected, name) {
   const got = lastList();
-  const keys = ["page", "size", "submissionStatus", "sort", "deadline"];
+  const keys = ["page", "size", "submissionStatus", "sort", "deadline", "q"];
   if (!got || keys.some((key) => String(got[key]) !== String(expected[key]))) {
     throw new Error(`${name}: expected ${JSON.stringify(expected)} got ${JSON.stringify(got)}`);
   }
@@ -324,6 +330,45 @@ async function exercise(cdp, pageUrl) {
   await waitIdle(cdp, (ui) => ui.cards.some((card) => card.title === "두번째페이지공고") && lastList()?.page === "1", 15000, "page1");
   assertQuery({ page: 1, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "ALL" }, "pagination-filters");
   pass("pagination-preserves-filters");
+
+  const beforeTyping = mock.list.length;
+  const draft = `  ${SEARCH_TERM}  `;
+  await evaluate(cdp, `(() => {
+    const input = document.querySelector("input[name=q]");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(draft)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const typed = await readUi(cdp);
+  if (mock.list.length !== beforeTyping || new URL(typed.href).searchParams.has("q") || typed.searchTerm !== draft) {
+    throw new Error("Search draft changed the list before submission");
+  }
+  pass("search-typing-does-not-fetch");
+
+  await clickText(cdp, "button", "검색");
+  const filters = { page: 0, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "ALL" };
+  const matches = ui => ui.cards.length === 1 && ui.cards[0].title === SEARCH_TERM
+    && new URL(ui.href).searchParams.get("q") === SEARCH_TERM;
+  await waitIdle(cdp, matches, 15000, "trimmed search on first page");
+  assertQuery({ ...filters, q: SEARCH_TERM }, "search-reset-page0");
+  pass("search-submit-preserves-filters-resets-page");
+
+  const beforeSearchReload = mock.list.length;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitIdle(cdp, ui => mock.list.length > beforeSearchReload && matches(ui)
+    && ui.searchTerm === SEARCH_TERM, 15000, "search restored");
+  assertQuery({ ...filters, q: SEARCH_TERM }, "search-reload");
+  pass("search-reload-restores-term");
+
+  await clickText(cdp, "button, a", "검색 지우기");
+  await waitIdle(cdp, ui => ui.cards.length === 20 && ui.searchTerm === ""
+    && !new URL(ui.href).searchParams.has("q"), 15000, "cleared search");
+  assertQuery(filters, "search-clear");
+  pass("search-clear-keeps-filters");
+
+  await clickText(cdp, "nav[aria-label='페이지'] a", "다음");
+  await waitIdle(cdp, ui => ui.cards.some(card => card.title === "두번째페이지공고")
+    && lastList()?.page === "1", 15000, "page1 after clearing search");
 
   await setSelect(cdp, 0, "SUBMITTED");
   await waitIdle(cdp, (ui) => ui.cards.some((card) => card.title === "지원완료공고") && lastList()?.page === "0", 15000, "filter resets page");
