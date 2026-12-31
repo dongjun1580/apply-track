@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   applicationsHref,
   apiListSearch,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/application-list-query";
 import { isApplicationPage, type ApplicationSummary } from "@/lib/application-response";
 import DeadlineLabel from "./deadline-label";
+import styles from "./application-list.module.css";
 
 const STATUS_OPTIONS: { value: SubmissionStatusFilter; label: string }[] = [
   { value: "ALL", label: "전체" },
@@ -34,18 +35,66 @@ const SORT_OPTIONS: { value: ListSort; label: string }[] = [
   { value: "DEADLINE", label: "마감 가까운 순" },
   { value: "NEWEST", label: "최근 등록 순" },
 ];
+const SEARCH_MAX_CODE_POINTS = 100;
+const SEARCH_EMPTY_MESSAGE = "검색어와 선택한 조건에 맞는 지원이 없습니다. 다른 회사명이나 공고 제목으로 찾아보거나 검색을 지워 주세요.";
+const SEARCH_CONTROL_MESSAGE = "검색어에 사용할 수 없는 문자가 있습니다.";
+const SEARCH_LENGTH_MESSAGE = "검색어는 100자까지 입력할 수 있습니다.";
+
+type ListQuery = ApplicationListQuery & { q?: string };
+
+function appliedSearch(query: ApplicationListQuery): string {
+  const value = (query as ListQuery).q;
+  return typeof value === "string" ? value : "";
+}
+
+function withSearch(query: ApplicationListQuery, q: string | undefined): ApplicationListQuery {
+  const apply = withListFilters as (
+    current: ApplicationListQuery,
+    next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline" | "size">> & {
+      q?: string;
+    },
+  ) => ApplicationListQuery;
+  return apply(query, { q });
+}
+
+function unicodeCodePointCount(value: string): number {
+  return [...value].length;
+}
+
+function hasC0OrDel(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function searchIssue(value: string): string {
+  if (hasC0OrDel(value)) return SEARCH_CONTROL_MESSAGE;
+  if (unicodeCodePointCount(value) > SEARCH_MAX_CODE_POINTS) return SEARCH_LENGTH_MESSAGE;
+  return "";
+}
 
 export default function ApplicationList({ query }: { query: ApplicationListQuery }) {
   const router = useRouter();
+  const appliedQ = appliedSearch(query);
+  const searchActive = appliedQ.length > 0;
   const [items, setItems] = useState<ApplicationSummary[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [message, setMessage] = useState("불러오는 중입니다.");
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const [draft, setDraft] = useState(appliedQ);
+  const [searchError, setSearchError] = useState("");
   const generation = useRef(0);
   const loadedKey = useRef("");
-  const queryKey = `${query.page}|${query.size}|${query.submissionStatus}|${query.sort}|${query.deadline}`;
+  const queryKey = `${query.page}|${query.size}|${query.submissionStatus}|${query.sort}|${query.deadline}|${appliedQ}`;
+
+  useEffect(() => {
+    setDraft(appliedQ);
+    setSearchError("");
+  }, [appliedQ]);
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -97,7 +146,11 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
         setItems(data.items);
         setTotalPages(data.totalPages);
         setFailed(false);
-        setMessage(data.items.length ? "" : "이 조건에 맞는 지원이 없습니다.");
+        if (data.items.length) {
+          setMessage(appliedQ ? `검색 결과 ${data.totalElements}건` : "");
+        } else {
+          setMessage(appliedQ ? SEARCH_EMPTY_MESSAGE : "이 조건에 맞는 지원이 없습니다.");
+        }
       } catch (error) {
         if (controller.signal.aborted || current !== generation.current) return;
         setItems([]);
@@ -108,13 +161,57 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
     }
     void load();
     return () => controller.abort();
-  }, [query, queryKey, reload]);
+  }, [query, queryKey, reload, appliedQ]);
 
   function changeFilters(next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline">>) {
     router.push(applicationsHref(withListFilters(query, next)));
   }
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed) {
+      setDraft("");
+      setSearchError("");
+      if (searchActive) router.push(applicationsHref(withSearch(query, undefined)));
+      return;
+    }
+    const issue = searchIssue(trimmed);
+    if (issue) {
+      setSearchError(issue);
+      return;
+    }
+    setDraft(trimmed);
+    setSearchError("");
+    router.push(applicationsHref(withSearch(query, trimmed)));
+  }
+
+  function clearSearch() {
+    setDraft("");
+    setSearchError("");
+    router.push(applicationsHref(withSearch(query, undefined)));
+  }
+
   return <>
+    <form className={styles.search} role="search" onSubmit={submitSearch}>
+      <label htmlFor="application-list-q">회사명 또는 공고 제목
+        <input
+          id="application-list-q"
+          name="q"
+          value={draft}
+          autoComplete="off"
+          aria-invalid={searchError ? true : undefined}
+          aria-describedby={searchError ? "application-list-q-error" : undefined}
+          onChange={event => {
+            setDraft(event.target.value);
+            if (searchError) setSearchError("");
+          }}
+        />
+      </label>
+      <button type="submit">검색</button>
+      {searchActive && <button type="button" className={styles.clear} onClick={clearSearch}>검색 지우기</button>}
+      {searchError && <p id="application-list-q-error" className={styles.error} role="alert">{searchError}</p>}
+    </form>
     <form className="list-filters" onSubmit={event => event.preventDefault()}>
       <label>지원 상태
         <select value={query.submissionStatus} onChange={event => changeFilters({ submissionStatus: event.target.value as SubmissionStatusFilter })}>
