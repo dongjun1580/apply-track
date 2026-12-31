@@ -7,6 +7,8 @@ import {
   apiListPath,
   isCanonicalApiListPath,
   applicationsHref,
+  applicationDetailHref,
+  listReturnHref,
   parseListQuery,
   parseUiPageSearchParams,
   uiListSearch,
@@ -153,4 +155,21 @@ test("rejects duplicate, empty, control and oversized terms, counting Unicode co
   }
   assert.equal(parse("q=a&q=b").ok, false);
   assert.equal(parseUiPageSearchParams({ q: "😀".repeat(100) }).ok, true);
+});
+
+test("detail links preserve list controls and literal search terms across a reload", () => {
+  const id = "12345678-1234-1234-1234-123456789012";
+  const query = { page: 4, size: 10, submissionStatus: "SUBMITTED", sort: "NEWEST",
+    deadline: "TODAY", q: "C++ & 개발#100%?page=3" };
+  const detail = applicationDetailHref(id, query);
+  assert.equal(detail, "/applications/" + id + "?" + uiListSearch(query));
+  const raw = Object.fromEntries(new URLSearchParams(detail.split("?")[1]));
+  assert.equal(listReturnHref(raw), applicationsHref(query));
+  assert.equal(applicationDetailHref(id, UI_LIST_DEFAULTS), "/applications/" + id);
+});
+
+test("direct detail visits and invalid return conditions lead to the default list", () => {
+  for (const raw of [{}, { page: "-1" }, { q: ["a", "b"] }, { returnTo: "https://example.invalid" }]) {
+    assert.equal(listReturnHref(raw), "/applications");
+  }
 });

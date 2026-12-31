@@ -54,7 +54,7 @@ const FULL_PAGE0 = [...PAGE0, ...Array.from({ length: 12 }, (_, index) => item(
 ))];
 const SEARCH_TERM = "백엔드 C++ & 100%";
 const PAGE1 = [item(IDS.page1, "두번째페이지공고", { kind: "OPEN", date: null, closesAt: null })];
-const mock = { mode: "ok", list: [], writes: 0, unexpected: 0, pending: 0 };
+const mock = { mode: "ok", list: [], lastItems: [], details: [], writes: 0, unexpected: 0, pending: 0 };
 const counters = { pass: 0, fail: 0 };
 
 function usage() {
@@ -151,7 +151,23 @@ async function handleApi(cdp, params, parsed) {
     console.log(`LIST_QUERY ${parsed.search}`);
     if (mock.mode === "401") return fulfill(cdp, params.requestId, json(401, { code: "UNAUTHORIZED" }));
     if (mock.mode === "503") return fulfill(cdp, params.requestId, json(503, { code: "UNAVAILABLE" }));
-    return fulfill(cdp, params.requestId, json(200, listBody(query)));
+    const body = listBody(query);
+    mock.lastItems = Array.isArray(body.items) ? body.items : [];
+    return fulfill(cdp, params.requestId, json(200, body));
+  }
+  const detailMatch = /^\/api\/applications\/([^/]+)$/.exec(pathname);
+  if (detailMatch) {
+    const id = detailMatch[1];
+    mock.details.push({ id, search: parsed.search, method });
+    if (parsed.search) {
+      mock.unexpected += 1;
+      return fulfill(cdp, params.requestId, json(400, { code: "INVALID_QUERY" }));
+    }
+    const summary = mock.lastItems.find(item => item.id === id);
+    if (!summary) return fulfill(cdp, params.requestId, json(404, { code: "NOT_FOUND" }));
+    const body = { ...summary, sourceUrl: null, jobDescription: "합성업무본문",
+      qualifications: null, memo: null, submittedPosting: null };
+    return fulfill(cdp, params.requestId, json(200, body));
   }
   mock.unexpected += 1;
   return fulfill(cdp, params.requestId, json(404, { code: "NOT_FOUND" }));
@@ -256,6 +272,30 @@ async function clickText(cdp, selector, text) {
   if (!ok) throw new Error(`Could not click ${text}`);
 }
 
+async function exerciseListDetailReturn(cdp, { id, title, query, restored, name }) {
+  const list = new URL((await readUi(cdp)).href);
+  assertQuery(query, name);
+  const before = mock.details.length;
+  await clickText(cdp, "article.status-card h2 a", title);
+  for (const attempt of [0, 1]) {
+    const detailCount = attempt ? mock.details.length : before;
+    if (attempt) await cdp.send("Page.reload", { ignoreCache: true });
+    const detail = await waitIdle(cdp, ui => mock.details.length > detailCount
+      && ui.cards[0]?.title === title && new URL(ui.href).pathname === "/applications/" + id,
+      15000, name + " detail");
+    const request = mock.details.at(-1);
+    if (request.id !== id || request.search || request.method !== "GET"
+        || new URL(detail.href).search !== list.search) throw new Error(name + " incorrect detail navigation");
+    pass(name + (attempt ? "-detail-reload" : "-detail-open"));
+  }
+  const beforeReturn = mock.list.length;
+  await clickText(cdp, "a", "지원 목록");
+  await waitIdle(cdp, ui => mock.list.length > beforeReturn && ui.href === list.href && restored(ui),
+    15000, name + " return");
+  assertQuery(query, name + "-return");
+  pass(name + "-return-restores-query-controls-cards");
+}
+
 async function go(cdp, url) {
   const navigated = await cdp.send("Page.navigate", { url });
   if (navigated.errorText) throw new Error(`Navigation failed: ${navigated.errorText}`);
@@ -331,6 +371,16 @@ async function exercise(cdp, pageUrl) {
   assertQuery({ page: 1, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "ALL" }, "pagination-filters");
   pass("pagination-preserves-filters");
 
+  const page1Query = { page: 1, size: 20, submissionStatus: "PREPARING", sort: "NEWEST", deadline: "ALL" };
+  await exerciseListDetailReturn(cdp, {
+    id: IDS.page1,
+    title: "두번째페이지공고",
+    query: page1Query,
+    name: "page1-filters",
+    restored: (ui) => ui.cards.length === 1 && ui.cards[0].title === "두번째페이지공고"
+      && ui.selects.join() === "PREPARING,ALL,NEWEST" && ui.searchTerm === "",
+  });
+
   const beforeTyping = mock.list.length;
   const draft = `  ${SEARCH_TERM}  `;
   const typeSearch = value => evaluate(cdp, `(() => {
@@ -366,6 +416,17 @@ async function exercise(cdp, pageUrl) {
   assertQuery({ ...filters, q: SEARCH_TERM }, "search-reload");
   pass("search-reload-restores-term");
 
+  const searchQuery = { ...filters, q: SEARCH_TERM };
+  await exerciseListDetailReturn(cdp, {
+    id: IDS.today,
+    title: SEARCH_TERM,
+    query: searchQuery,
+    name: "search-term",
+    restored: (ui) => ui.cards.length === 1 && ui.cards[0].title === SEARCH_TERM
+      && ui.searchTerm === SEARCH_TERM && ui.selects.join() === "PREPARING,ALL,NEWEST"
+      && new URL(ui.href).searchParams.get("q") === SEARCH_TERM,
+  });
+
   await clickText(cdp, "button, a", "검색 지우기");
   await waitIdle(cdp, ui => ui.cards.length === 20 && ui.searchTerm === ""
     && !new URL(ui.href).searchParams.has("q"), 15000, "cleared search");
@@ -390,6 +451,10 @@ async function exercise(cdp, pageUrl) {
   pass("page-reload-restores-url-controls");
 
   mock.mode = "empty";
+  await go(cdp, listUrl + "?page=1&sort=NEWEST&q=missing");
+  await waitIdle(cdp, ui => ui.status.includes("검색 결과가 없습니다")
+    && ui.href === listUrl + "?sort=NEWEST&q=missing" && lastList()?.page === "0", 15000, "missing last page");
+  pass("missing-page-preserves-search-and-sort");
   await go(cdp, listUrl + "?q=missing");
   await waitIdle(cdp, ui => ui.status.includes("검색 결과가 없습니다") && ui.cards.length === 0
     && ui.searchTerm === "missing" && ui.body.includes("검색 지우기"), 15000, "empty search");
@@ -430,6 +495,7 @@ async function exercise(cdp, pageUrl) {
 
   if (mock.writes !== 0) throw new Error(`unexpected writes: ${mock.writes}`);
   if (mock.unexpected !== 0) throw new Error(`unexpected API calls: ${mock.unexpected}`);
+  if (mock.details.some((entry) => entry.search)) throw new Error("detail API received a query string");
   pass("no-writes");
 }
 

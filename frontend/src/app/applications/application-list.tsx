@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  applicationDetailHref,
   applicationsHref,
   apiListSearch,
   validListSearch,
@@ -142,6 +143,11 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
         if (!isApplicationPage(data) || data.page !== query.page || data.size !== query.size) {
           throw new Error("지원 응답을 확인하지 못했습니다.");
         }
+        // The last item on the previous page may have been moved to trash.
+        if (!data.items.length && query.page > 0 && query.page >= data.totalPages) {
+          router.replace(applicationsHref(withListPage(query, Math.max(0, data.totalPages - 1))));
+          return;
+        }
         setItems(data.items);
         setTotalPages(data.totalPages);
         setFailed(false);
@@ -160,7 +166,7 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
     }
     void load();
     return () => controller.abort();
-  }, [query, queryKey, reload, appliedQ]);
+  }, [query, queryKey, reload, appliedQ, router]);
 
   function changeFilters(next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline">>) {
     router.push(applicationsHref(withListFilters(query, next)));
@@ -191,7 +197,7 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
       <Link href="/applications">조건 초기화</Link>
     </p>}
     {items.map(item => <article key={item.id} className="status-card">
-      <h2><Link href={`/applications/${item.id}`}>{item.postingTitle}</Link></h2>
+      <h2><Link href={applicationDetailHref(item.id, query)}>{item.postingTitle}</Link></h2>
       <p>{item.companyName} · {item.submissionStatus === "PREPARING" ? "준비 중" : "지원 완료"}</p>
       {item.submittedOn && <p>지원일: {item.submittedOn}</p>}
       <DeadlineLabel deadline={item.deadline} nowMs={nowMs} />
