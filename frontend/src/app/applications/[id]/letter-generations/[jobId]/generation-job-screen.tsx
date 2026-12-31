@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import ExtractionLink from "next/link";
+import Link, { useApplicationHref } from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isApplication } from "@/lib/application-response";
@@ -75,6 +76,7 @@ export default function LetterGenerationJobScreen({
   loginUrl: string;
 }) {
   const router = useRouter();
+  const applicationHref = useApplicationHref();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
@@ -325,7 +327,7 @@ export default function LetterGenerationJobScreen({
       }
       importAttempt.current = null;
       setImportRetry(false);
-      router.push(`/applications/${applicationId}/letters/${data.id}`);
+      router.push(applicationHref(`/applications/${applicationId}/letters/${data.id}`));
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);
@@ -433,7 +435,7 @@ export default function LetterGenerationJobScreen({
       }
       createAttempt.current = null;
       setCreateRetry(false);
-      router.push(letterGenerationJobHref(applicationId, data.id));
+      router.push(applicationHref(letterGenerationJobHref(applicationId, data.id)));
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);
@@ -493,7 +495,7 @@ export default function LetterGenerationJobScreen({
           <h3>{kindLabel(input.kind)}</h3>
           <p>{input.documentTitle} · 버전 {input.versionNo} · {input.file.originalName} · {formatFileSize(input.file.size)}</p>
           <p>읽기 결과 검토 번호 {input.reviewRevision}</p>
-          <p><Link href={extractionDetailHref(input.extractionId)}>검토한 읽기 결과 보기</Link></p>
+          <p><ExtractionLink href={extractionDetailHref(input.extractionId)}>검토한 읽기 결과 보기</ExtractionLink></p>
         </article>)}
       </section>
 

@@ -1,5 +1,5 @@
 import "./editor.css";
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/application-response";
 import LetterScreen from "./letter-screen";

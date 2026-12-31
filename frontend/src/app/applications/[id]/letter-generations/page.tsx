@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/application-response";
 import {
@@ -17,7 +17,9 @@ export default async function LetterGenerationsPage({
 }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const parsed = parseUiLetterGenerationListSearchParams(await searchParams);
+  const generationParams = { ...await searchParams };
+  delete generationParams.list;
+  const parsed = parseUiLetterGenerationListSearchParams(generationParams);
   const loginUrl = new URL("/oauth2/authorization/google", process.env.BACKEND_PUBLIC_URL ?? "http://localhost:8080").toString();
   return <main className="shell">
     <p className="nav-links">

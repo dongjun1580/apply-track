@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import ExtractionLink from "next/link";
+import Link, { useApplicationHref } from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isApplication, type ApplicationDetail } from "@/lib/application-response";
@@ -120,6 +121,7 @@ export default function LetterGenerationsScreen({
   loginUrl: string;
 }) {
   const router = useRouter();
+  const applicationHref = useApplicationHref();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
@@ -575,7 +577,7 @@ export default function LetterGenerationsScreen({
       }
       createAttempt.current = null;
       setCreateRetry(false);
-      router.push(letterGenerationJobHref(applicationId, data.id));
+      router.push(applicationHref(letterGenerationJobHref(applicationId, data.id)));
     } catch (error) {
       if (current !== generation.current || abort.signal.aborted) return;
       setFailed(true);
@@ -636,7 +638,7 @@ export default function LetterGenerationsScreen({
             <h3>{kindLabel("RESUME")}</h3>
             <p>{selected.resume.documentTitle} · 버전 {selected.resume.versionNo}</p>
             <p>{selected.resume.file.originalName} · {formatFileSize(selected.resume.file.size)}</p>
-            <p><Link href={extractionListHref(selected.resume.documentVersionId)}>이 버전 내용 읽기</Link></p>
+            <p><ExtractionLink href={extractionListHref(selected.resume.documentVersionId)}>이 버전 내용 읽기</ExtractionLink></p>
             {resumeExtractions.length === 0 ? <p className="note">이 버전의 검토된 읽기 결과가 없습니다. 읽기 화면에서 검토를 완료해 주세요.</p>
               : <p>
                 <label htmlFor="extraction-RESUME">검토된 읽기 결과</label>
@@ -646,14 +648,14 @@ export default function LetterGenerationsScreen({
                     검토 번호 {item.revision} · {item.charCount ?? 0}자 · {item.file.originalName}
                   </option>)}
                 </select>
-                {resumeExtractionId && <> · <Link href={extractionDetailHref(resumeExtractionId)}>선택한 결과 보기</Link></>}
+                {resumeExtractionId && <> · <ExtractionLink href={extractionDetailHref(resumeExtractionId)}>선택한 결과 보기</ExtractionLink></>}
               </p>}
           </article>
           <article>
             <h3>{kindLabel("COVER_LETTER")}</h3>
             <p>{selected.coverLetter.documentTitle} · 버전 {selected.coverLetter.versionNo}</p>
             <p>{selected.coverLetter.file.originalName} · {formatFileSize(selected.coverLetter.file.size)}</p>
-            <p><Link href={extractionListHref(selected.coverLetter.documentVersionId)}>이 버전 내용 읽기</Link></p>
+            <p><ExtractionLink href={extractionListHref(selected.coverLetter.documentVersionId)}>이 버전 내용 읽기</ExtractionLink></p>
             {coverLetterExtractions.length === 0 ? <p className="note">이 버전의 검토된 읽기 결과가 없습니다. 읽기 화면에서 검토를 완료해 주세요.</p>
               : <p>
                 <label htmlFor="extraction-COVER_LETTER">검토된 읽기 결과</label>
@@ -663,7 +665,7 @@ export default function LetterGenerationsScreen({
                     검토 번호 {item.revision} · {item.charCount ?? 0}자 · {item.file.originalName}
                   </option>)}
                 </select>
-                {coverLetterExtractionId && <> · <Link href={extractionDetailHref(coverLetterExtractionId)}>선택한 결과 보기</Link></>}
+                {coverLetterExtractionId && <> · <ExtractionLink href={extractionDetailHref(coverLetterExtractionId)}>선택한 결과 보기</ExtractionLink></>}
               </p>}
           </article>
         </>}
@@ -731,9 +733,9 @@ export default function LetterGenerationsScreen({
       <p className="note">만든 시각 {item.createdAt}</p>
     </article>)}
     <nav aria-label="생성 작업 페이지">
-      <button type="button" disabled={page === 0} onClick={() => router.push(letterGenerationListHref(applicationId, page - 1))}>이전</button>
+      <button type="button" disabled={page === 0} onClick={() => router.push(applicationHref(letterGenerationListHref(applicationId, page - 1)))}>이전</button>
       <span> {page + 1} 페이지 </span>
-      <button type="button" disabled={page + 1 >= totalPages} onClick={() => router.push(letterGenerationListHref(applicationId, page + 1))}>다음</button>
+      <button type="button" disabled={page + 1 >= totalPages} onClick={() => router.push(applicationHref(letterGenerationListHref(applicationId, page + 1)))}>다음</button>
     </nav>
     <p role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
   </>;
