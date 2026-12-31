@@ -18,7 +18,7 @@ import {
   hiddenSelectedSources, isSourceSelectionView, sourceDownloadPath, sourceForKind,
   type SourceSelectionView, type SourceView,
 } from "@/lib/source-response";
-import ExtractionEntryLink from "@/app/extraction-entry-link";
+import ExtractionEntryLink, { useDocumentContext } from "@/app/extraction-entry-link";
 
 const LIBRARY_PAGE_SIZE = 20;
 const VERSION_PAGE_SIZE = 20;
@@ -56,11 +56,11 @@ function loadedSelectionFile(
   return { title: document?.title ?? "", version };
 }
 
-function FileLinks({ fileId, versionId }: { fileId: string; versionId: string }) {
+function FileLinks({ fileId, versionId, kind }: { fileId: string; versionId: string; kind: DocumentKind }) {
   const href = sourceDownloadPath(fileId) ?? fileDownloadPath(fileId);
   return <p className="source-inline-links">
     {href ? <a href={href}>다운로드</a> : <span>다운로드할 수 없습니다.</span>}
-    <ExtractionEntryLink versionId={versionId} />
+    <ExtractionEntryLink kind={kind} versionId={versionId} />
   </p>;
 }
 
@@ -70,7 +70,7 @@ function SelectedFacts({ source }: { source: SourceView }) {
     <p className="source-file-meta">
       {source.documentTitle} · <span className="source-update-no">등록본 {source.versionNo}</span>
     </p>
-    <FileLinks fileId={source.file.id} versionId={source.documentVersionId} />
+    <FileLinks kind={source.kind} fileId={source.file.id} versionId={source.documentVersionId} />
     {source.inLibrary ? null
       : <p className="note">목록에서 숨긴 문서입니다. 선택을 바꾸기 전까지 이 파일이 유지됩니다.</p>}
   </>;
@@ -113,6 +113,7 @@ export default function SourcesScreen({
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const loadGeneration = useRef(0);
+  const documentContext = useDocumentContext();
   const dirtyRef = useRef(false);
   const viewRef = useRef<SourceSelectionView | null>(null);
   const loadedApplicationId = useRef<string | null>(null);
@@ -377,7 +378,17 @@ export default function SourcesScreen({
     }
   }
 
-  return <div className="source-picker">
+  function registerLink(kind: DocumentKind) {
+    return <Link href={documentContext(kind)?.documentsHref ?? "/documents"}>{kindLabel(kind)} 등록하기</Link>;
+  }
+
+  return <div className="source-picker" onClickCapture={event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (!(event.target instanceof Element) || !event.target.closest('a[href^="/documents"], a[href^="/document-versions/"]')) return;
+    if (busy || (dirty && !window.confirm("저장하지 않은 문서 선택이 사라집니다. 이동할까요?"))) {
+      event.preventDefault();
+    }
+  }}>
     <section aria-label="로그인 상태">
       <p role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
         : !login ? "로그인 상태를 확인하는 중입니다."
@@ -435,7 +446,7 @@ export default function SourcesScreen({
                 <p className="source-file-meta">
                   {unsavedFile.title ? `${unsavedFile.title} · ` : ""}<span className="source-update-no">등록본 {unsavedFile.version.versionNo}</span>
                 </p>
-                <FileLinks fileId={unsavedFile.version.file.id} versionId={unsavedFile.version.id} />
+                <FileLinks kind={kind} fileId={unsavedFile.version.file.id} versionId={unsavedFile.version.id} />
               </>
               : <p>저장하지 않은 {kindLabel(kind)} 파일을 선택했습니다. 목록에서 해당 파일을 확인하면 이름과 크기를 표시합니다.</p>}
             {!readonly && selectedId && <p>
@@ -443,7 +454,7 @@ export default function SourcesScreen({
                 선택 해제
               </button>
             </p>}
-            {documents.length === 0 && library.length > 0 && <p>이 목록에 {kindLabel(kind)} 파일이 없습니다. <Link href="/documents">{kindLabel(kind)} 등록하기</Link></p>}
+            {documents.length === 0 && library.length > 0 && <p>이 목록에 {kindLabel(kind)} 파일이 없습니다. {registerLink(kind)}</p>}
             {documents.map(document => {
               const latest = document.latestVersion;
               const latestChosen = selectedId === latest.id;
@@ -455,7 +466,7 @@ export default function SourcesScreen({
                     {latest.file.originalName} · {formatFileSize(latest.file.size)}
                     {" · "}<span className="source-update-no">등록본 {latest.versionNo}</span>
                     {latestHref ? <> · <a href={latestHref}>다운로드</a></> : " · 다운로드할 수 없습니다."}
-                    {" · "}<ExtractionEntryLink versionId={latest.id} />
+                    {" · "}<ExtractionEntryLink kind={kind} versionId={latest.id} />
                   </p>
                 </div>
                 <p className="source-file-actions">
@@ -486,7 +497,7 @@ export default function SourcesScreen({
                       <p className="source-file-meta">
                         <span className="source-update-no">등록본 {version.versionNo}</span>
                         {href ? <> · <a href={href}>다운로드</a></> : " · 다운로드할 수 없습니다."}
-                        {" · "}<ExtractionEntryLink versionId={version.id} />
+                        {" · "}<ExtractionEntryLink kind={kind} versionId={version.id} />
                         {chosen ? " · 선택됨" : ""}
                       </p>
                       {!readonly && <p>
@@ -513,7 +524,7 @@ export default function SourcesScreen({
           </section>;
         })}
         {library.length === 0 && !libraryFailed && libraryMessage === "목록에 있는 기본 서류가 없습니다." && <p>
-          등록된 기본 서류가 없습니다. <Link href="/documents">기본 서류 등록</Link>
+          등록된 기본 서류가 없습니다. {registerLink("RESUME")} · {registerLink("COVER_LETTER")}
         </p>}
         <p role={libraryFailed ? "alert" : "status"}>{libraryMessage}</p>
         {libraryFailed && <button type="button" onClick={() => setLibraryReload(value => value + 1)}>기본 서류 목록 다시 불러오기</button>}

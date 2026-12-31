@@ -37,6 +37,10 @@ let selected = old;
 let revision = 0;
 let hidden = false;
 let readonly = false;
+let missingCover = false;
+let uploaded = false;
+let registered = false;
+let historyReads = 0;
 let failOnce = true;
 let gets = 0;
 let errors = 0;
@@ -65,7 +69,7 @@ function coverSource() {
 function view() {
   return {
     applicationId: app, submissionStatus: readonly ? "SUBMITTED" : "PREPARING",
-    revision, sources: [coverSource(), resumeSource()],
+    revision, sources: missingCover ? [resumeSource()] : [coverSource(), resumeSource()],
   };
 }
 
@@ -79,10 +83,10 @@ function page(items, url) {
 function libraryDocuments(url) {
   if (hidden) return [];
   const items = [
-    {
+    ...(missingCover && !registered ? [] : [{
       id: coverDoc, kind: "COVER_LETTER", title: "Synthetic cover letter", inLibrary: true,
       revision: 1, latestVersion: coverVer, createdAt: stamp, updatedAt: stamp,
-    },
+    }]),
     {
       id: resumeDoc, kind: "RESUME", title: "Synthetic resume", inLibrary: true,
       revision: 1, latestVersion: resumeVer(latest), createdAt: stamp, updatedAt: stamp,
@@ -142,6 +146,11 @@ try {
             body = { code: "INVALID_SOURCE_SELECTION" };
             failOnce = false;
           } else {
+            if (missingCover) {
+              assert.ok(registered);
+              assert.equal(resumeVersionId(input.sources), old);
+              missingCover = false;
+            }
             selected = resumeVersionId(input.sources);
             revision++;
             body = view();
@@ -150,9 +159,36 @@ try {
         } else {
           gets++;
           body = view();
-          assertCoverLetterUnchanged(body.sources);
+          if (!missingCover) assertCoverLetterUnchanged(body.sources);
         }
-      } else if (url.pathname === "/api/documents") body = page(libraryDocuments(url), url);
+      } else if (url.pathname === `/api/document-versions/${coverVersion}/extractions`) {
+        assert.equal(paused.request.method, "GET");
+        assert.deepEqual([...url.searchParams.keys()].sort(), ["page", "size"]);
+        historyReads++;
+        body = page([], url);
+      } else if (missingCover && paused.request.method === "POST" &&
+          ["/api/files", "/api/documents"].includes(url.pathname)) {
+        assert.equal(url.search, "");
+        const token = Object.entries(paused.request.headers).find(([k]) => k.toLowerCase() === "x-csrf-token");
+        assert.equal(token?.[1], "synthetic");
+        status = 201;
+        if (url.pathname === "/api/files") {
+          assert.equal(uploaded, false);
+          uploaded = true;
+          body = coverFile;
+        } else {
+          assert.ok(uploaded && !registered);
+          const payload = JSON.parse(paused.request.postData);
+          assert.equal(payload.kind, "COVER_LETTER");
+          assert.equal(payload.fileId, coverFile.id);
+          assert.equal(payload.title, "Synthetic cover letter");
+          registered = true;
+          body = libraryDocuments(url).find(doc => doc.kind === "COVER_LETTER");
+        }
+      } else if (url.pathname === "/api/documents") {
+        if (paused.request.method !== "GET") throw new Error("unexpected document write");
+        body = page(libraryDocuments(url), url);
+      }
       else if (url.pathname === `/api/documents/${resumeDoc}/versions`) {
         body = page([resumeVer(latest), resumeVer(old)], url);
       } else if (url.pathname === `/api/documents/${coverDoc}/versions`) {
@@ -202,6 +238,13 @@ try {
     if (!button) throw new Error("Button missing: " + label);
     button.click();
   })()`);
+  const clickLink = label => evaluate(cdp, `(() => {
+    const label = ${JSON.stringify(label)};
+    const link = [...document.querySelectorAll("a")].find(item => item.textContent.trim() === label);
+    if (!link) throw new Error("Link missing: " + label);
+    link.click();
+  })()`);
+  const locationUrl = async () => new URL(await evaluate(cdp, "location.href"));
 
   await waitFor(async () => (await text()).includes("resume-latest.pdf") && (await text()).includes("Synthetic user"), 15000, "source page");
   assert.equal(writes.length, 0);
@@ -275,6 +318,126 @@ try {
   pass("mobile-no-overflow-readonly");
   assert.equal(errors, 0);
   pass("unexpected-api-0");
+
+  hidden = false;
+  readonly = false;
+  missingCover = true;
+  const writesBeforeReturn = writes.length;
+  const listValue = new URLSearchParams({ page: "2", sort: "NEWEST" }).toString();
+  const sourcesPath = `/applications/${app}/preparation/sources`;
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  before = gets;
+  await cdp.send("Page.navigate", {
+    url: `http://localhost:3000${sourcesPath}?${new URLSearchParams({ list: listValue })}`,
+  });
+  await waitFor(async () => gets > before && (await text()).includes("자기소개서 등록하기")
+    && (await text()).includes("resume-old.pdf"), 15000, "missing cover sources");
+  assert.equal(writes.length, writesBeforeReturn);
+  assert.equal(selected, old);
+  const registerHref = await evaluate(cdp, `(() => {
+    const link = [...document.querySelectorAll("a")].find(item => item.textContent.trim() === "자기소개서 등록하기");
+    return link ? link.getAttribute("href") : "";
+  })()`);
+  const registerUrl = new URL(registerHref, "http://localhost:3000");
+  assert.equal(registerUrl.pathname, "/documents");
+  assert.equal(registerUrl.searchParams.get("applicationId"), app);
+  assert.equal(registerUrl.searchParams.get("kind"), "COVER_LETTER");
+  assert.equal(registerUrl.searchParams.get("list"), listValue);
+  pass("missing-cover-register-href-keeps-list");
+
+  await clickLink("자기소개서 등록하기");
+  await waitFor(async () => {
+    const url = await locationUrl();
+    return url.pathname === "/documents" && (await text()).includes("기본 서류 등록");
+  }, 15000, "documents register page");
+  let documentsUrl = await locationUrl();
+  assert.equal(documentsUrl.searchParams.get("applicationId"), app);
+  assert.equal(documentsUrl.searchParams.get("kind"), "COVER_LETTER");
+  assert.equal(documentsUrl.searchParams.get("list"), listValue);
+  assert.equal(await evaluate(cdp, `document.querySelector("#document-kind")?.value`), "COVER_LETTER");
+  assert.equal(writes.length, writesBeforeReturn);
+  pass("register-opens-cover-letter-kind");
+
+  const beforeDocumentReload = await evaluate(cdp, "performance.timeOrigin");
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitFor(async () => await evaluate(cdp, "performance.timeOrigin") !== beforeDocumentReload && (await text()).includes("기본 문서 선택으로 돌아가기")
+    && (await evaluate(cdp, `document.querySelector("#document-kind")?.value`)) === "COVER_LETTER", 15000, "documents reload");
+  documentsUrl = await locationUrl();
+  assert.equal(documentsUrl.pathname, "/documents");
+  assert.equal(documentsUrl.searchParams.get("applicationId"), app);
+  assert.equal(documentsUrl.searchParams.get("kind"), "COVER_LETTER");
+  assert.equal(documentsUrl.searchParams.get("list"), listValue);
+  assert.equal(writes.length, writesBeforeReturn);
+  pass("documents-reload-keeps-cover-letter-kind");
+
+  await waitFor(async () => (await text()).includes("Synthetic user"), 15000, "signed in");
+  await evaluate(cdp, `(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["%PDF-1.4 synthetic"], "cover-letter.pdf", {type:"application/pdf"}));
+    const file = document.querySelector("#document-file");
+    file.files = data.files;
+    file.dispatchEvent(new Event("change", { bubbles:true }));
+    const title = document.querySelector("#document-title");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(title, "Synthetic cover letter");
+    title.dispatchEvent(new Event("input", { bubbles:true }));
+  })()`);
+  await click("기본 서류 저장");
+  await waitFor(async () => registered && (await text()).includes("기본 서류를 목록에 저장했습니다."), 10000, "document saved");
+  pass("synthetic-cover-letter-registration");
+  before = gets;
+  await clickLink("기본 문서 선택으로 돌아가기");
+  await waitFor(async () => {
+    const url = await locationUrl();
+    return url.pathname === sourcesPath && gets > before
+      && (await text()).includes("resume-old.pdf")
+      && (await text()).includes("cover-letter.pdf")
+      && (await text()).includes("선택한 자기소개서가 없습니다.");
+  }, 15000, "return to sources");
+  const returned = await locationUrl();
+  assert.equal(returned.searchParams.get("list"), listValue);
+  assert.equal(writes.length, writesBeforeReturn);
+  assert.equal(selected, old);
+  assert.equal(sourceByKind(view().sources, "COVER_LETTER"), undefined);
+  pass("return-keeps-sources-list-query");
+  pass("no-automatic-selection-or-writes");
+
+  await evaluate(cdp, `document.querySelector('a[href^="/document-versions/${coverVersion}/extractions"]').click()`);
+  await waitFor(async () => historyReads > 0 && (await text()).includes("기본 문서 선택으로 돌아가기"), 15000, "reading history");
+  assert.equal((await locationUrl()).searchParams.get("list"), listValue);
+  before = gets;
+  await clickLink("기본 문서 선택으로 돌아가기");
+  await waitFor(async () => gets > before && (await text()).includes("cover-letter.pdf"), 15000, "reading return");
+  assert.equal((await locationUrl()).href, returned.href);
+  assert.equal(writes.length, writesBeforeReturn);
+  pass("reading-history-preserves-application-and-list");
+
+  await click("이 파일 선택", "cover-letter.pdf");
+  await waitFor(async () => (await text()).includes("저장 전"), 5000, "new cover chosen");
+  assert.equal(writes.length, writesBeforeReturn);
+  const cancelledRead = await evaluate(cdp, `(() => {
+    const original = window.confirm;
+    let warned = false;
+    window.confirm = () => { warned = true; return false; };
+    try {
+      document.querySelector('a[href^="/document-versions/${coverVersion}/extractions"]').click();
+      return warned;
+    } finally { window.confirm = original; }
+  })()`);
+  assert.equal(cancelledRead, true);
+  assert.equal((await locationUrl()).href, returned.href);
+  pass("cancel-reading-keeps-unsaved-selection");
+  await click("선택 저장");
+  await waitFor(async () => !missingCover && !(await text()).includes("저장 전"), 10000, "new cover saved");
+  before = gets;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitFor(async () => gets > before && (await text()).includes("cover-letter.pdf")
+    && (await text()).includes("resume-old.pdf"), 15000, "saved pair");
+  assert.equal(writes.length, writesBeforeReturn + 1);
+  assert.equal(selected, old);
+  assertCoverLetterUnchanged();
+  pass("registered-cover-explicit-save-preserves-resume");
+  assert.equal(errors, 0);
+  pass("unexpected-api-0-after-return");
 
   console.log(`PASS ${passed}\nFAIL 0`);
 } finally {
