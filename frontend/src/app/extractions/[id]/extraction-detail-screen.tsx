@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { withDocumentReturn, type DocumentReturn } from "@/lib/document-return";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
@@ -48,10 +49,13 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
   return typeof problem?.detail === "string" ? problem.detail : fallback;
 }
 
-export function InvalidExtractionPreview({ extractionId }: { extractionId: string }) {
+export function InvalidExtractionPreview({ extractionId, documentReturn }: {
+  extractionId: string;
+  documentReturn: DocumentReturn | null;
+}) {
   return <section className="status-card">
     <p role="alert">미리보기 페이지 주소가 올바르지 않습니다.</p>
-    <p><Link href={extractionDetailHref(extractionId)}>첫 페이지로 이동</Link></p>
+    <p><Link href={withDocumentReturn(extractionDetailHref(extractionId), documentReturn)}>첫 페이지로 이동</Link></p>
   </section>;
 }
 
@@ -59,10 +63,12 @@ export default function ExtractionDetailScreen({
   extractionId,
   previewPage,
   loginUrl,
+  documentReturn,
 }: {
   extractionId: string;
   previewPage: number;
   loginUrl: string;
+  documentReturn: DocumentReturn | null;
 }) {
   const router = useRouter();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
@@ -419,7 +425,7 @@ export default function ExtractionDetailScreen({
       retryAttempt.current = null;
       pendingRetryAttempts.delete(extractionId);
       setRetryPending(false);
-      router.push(extractionDetailHref(data.id));
+      router.push(withDocumentReturn(extractionDetailHref(data.id), documentReturn));
     } catch (error) {
       if (!shouldApplyExtractionFetch({
         generation: current, currentGeneration: retryGeneration.current, aborted: abort.signal.aborted,
@@ -449,7 +455,7 @@ export default function ExtractionDetailScreen({
     {jobFailed && <button type="button" onClick={() => setReload(value => value + 1)}>상태 다시 불러오기</button>}
 
     {job && <>
-      <p><Link href={extractionListHref(job.documentVersionId)}>이 버전 읽기 기록</Link></p>
+      <p><Link href={withDocumentReturn(extractionListHref(job.documentVersionId), documentReturn)}>이 버전 읽기 기록</Link></p>
       <section className="status-card" aria-labelledby="job-heading">
         <h2 id="job-heading">읽기 상태</h2>
         <p>{extractionStatusLabel(job.status)}</p>
@@ -491,11 +497,11 @@ export default function ExtractionDetailScreen({
         </article>)}
         <nav aria-label="미리보기 페이지">
           {previewPage > 0
-            ? <Link href={extractionDetailHref(extractionId, previewPage - 1)}>이전</Link>
+            ? <Link href={withDocumentReturn(extractionDetailHref(extractionId, previewPage - 1), documentReturn)}>이전</Link>
             : <span>이전</span>}
           <span> {previewPage + 1} 페이지 </span>
           {preview && previewPage + 1 < preview.totalPages
-            ? <Link href={extractionDetailHref(extractionId, previewPage + 1)}>다음</Link>
+            ? <Link href={withDocumentReturn(extractionDetailHref(extractionId, previewPage + 1), documentReturn)}>다음</Link>
             : <span>다음</span>}
         </nav>
       </section>}
