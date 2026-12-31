@@ -559,7 +559,7 @@ export default function LetterScreen({
             <p>{input.documentTitle} · 버전 {input.versionNo}</p>
             <p>{input.file.originalName} · {formatFileSize(input.file.size)}</p>
             {href ? <p><a href={href}>다운로드</a></p> : <p>다운로드할 수 없습니다.</p>}
-            <p><ExtractionEntryLink versionId={input.documentVersionId} /></p>
+            <p><ExtractionEntryLink newTab versionId={input.documentVersionId} /></p>
           </article>;
         })}
       </details>

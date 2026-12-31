@@ -4,7 +4,7 @@
 
 ## 합성 브라우저 검사
 
-프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **291조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 287개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
+프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **292조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 287개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
 
 | 사용자 흐름 | 재실행 스크립트 | 최근 결과와 범위 |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 지원 서류 선택과 이전 버전 보존 | `scripts/check-source-picker-browser.mjs` | 20조건. 누락된 자기소개서 등록·읽기 이력·복귀·미저장 경고·직접 선택 저장, 이력서 변경 시 자기소개서 유지, 실패 재시도·재조회·읽기 전용·모바일 |
 | 캡처 판독 결과 → 문항 분리·저장 | `scripts/check-preparation-browser.mjs` | 10조건. 준비 화면 복귀 링크와 새로고침, 중복 방지·제한 수정·저장 실패와 동일 요청 재시도·새로고침·모바일 너비. 실제 이미지 판독은 범위 밖이다. |
 | 문항 확인→직접 초안→중간 저장→확정·복사 | `scripts/check-letter-workflow-browser.mjs` | 23조건. API와 클립보드 모두 합성. 답변 검토 한 항목, 실시간 분량, 375px |
-| 생성 전송문 검토·가림·편집·동의·재요청·AI 초안 확정 | `scripts/check-generation-consent-browser.mjs` | 72조건. 합성 답변 수정·확정 후에도 지원은 준비 중. 실제 모델 품질 검증이 아님 |
+| 생성 전송문 검토·가림·편집·동의·재요청·AI 초안 확정 | `scripts/check-generation-consent-browser.mjs` | 73조건. 생성 화면의 판독 링크 4개 대상·새 탭 속성, 합성 답변 수정·확정 후에도 지원은 준비 중. 실제 모델 품질 검증이 아님 |
 | 제출 확인→제출본 연결·면접 준비 (수동 확정본) | `scripts/check-submission-browser.mjs` | 18조건. 제출 당시 공고·옛 이력서·확정 자기소개서, 면접 준비 요약, 읽기 전용 재조회. 다운로드는 href만 확인 |
 | 제출 확인→제출본 연결·면접 준비 (AI 확정본) | `scripts/check-submission-browser.mjs --ai` | 18조건. 위와 같은 흐름을 합성 AI 확정본으로 검사 |
 | Gmail 임시 동의 | `scripts/check-gmail-browser.mjs` | 34조건. 검색 범위와 375px 표시, 첫 조회·빈 결과·실패·제외 구분, 만료 예정 시각, 재연결 안내, 직접 해제 구분, 자동 확인을 끈 상태에서 만료, 자동 확인 켜기·끄기, 재시도 표시, 연결 만료, 수동 조회·페이지 실패 후 재시도·무시, 비활성·취소·실패·신뢰할 수 없는 주소·연결 상태 재확인·해제. 외부 요청 차단 |
