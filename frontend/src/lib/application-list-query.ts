@@ -137,6 +137,16 @@ export function applicationsHref(query: ApplicationListQuery): string {
   return search ? `/applications?${search}` : "/applications";
 }
 
+export function applicationDetailHref(id: string, query: ApplicationListQuery): string {
+  const search = uiListSearch(query);
+  return "/applications/" + id + (search ? "?" + search : "");
+}
+
+export function listReturnHref(raw: PageSearchParams): string {
+  const parsed = parseUiPageSearchParams(raw);
+  return applicationsHref(parsed.ok ? parsed.query : UI_LIST_DEFAULTS);
+}
+
 export function withListPage(query: ApplicationListQuery, page: number): ApplicationListQuery {
   return { ...query, page };
 }

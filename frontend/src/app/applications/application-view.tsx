@@ -22,7 +22,7 @@ function trashMessage(status: number, data: unknown): string {
   return typeof problem?.detail === "string" ? problem.detail : "휴지통으로 옮기지 못했습니다. 기준 버전은 유지됩니다.";
 }
 
-export default function ApplicationView({ id }: { id: string }) {
+export default function ApplicationView({ id, listHref }: { id: string; listHref: string }) {
   const router = useRouter();
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [message, setMessage] = useState("불러오는 중입니다.");
@@ -109,7 +109,7 @@ export default function ApplicationView({ id }: { id: string }) {
       if (current !== trashGeneration.current) return;
       if (response.status === 204) {
         setTrashStatus("휴지통으로 옮겼습니다.");
-        router.push("/applications");
+        router.replace(listHref);
         return;
       }
       const data = await readJson(response);
