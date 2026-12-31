@@ -1,6 +1,5 @@
 "use client";
 
-import ExtractionLink from "next/link";
 import Link, { useApplicationHref } from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -109,6 +108,10 @@ export function InvalidLetterGenerationList({ applicationId }: { applicationId: 
     <p role="alert">목록 페이지 주소가 올바르지 않습니다.</p>
     <p><Link href={letterGenerationListHref(applicationId)}>첫 페이지로 이동</Link></p>
   </section>;
+}
+
+function ExtractionLink({ href, children }: { href: string; children: string }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer">{children} (새 탭)</a>;
 }
 
 export default function LetterGenerationsScreen({

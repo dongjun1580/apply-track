@@ -22,11 +22,14 @@ export function useDocumentContext() {
   };
 }
 
-export default function ExtractionEntryLink({ versionId, kind }: {
+export default function ExtractionEntryLink({ versionId, kind, newTab }: {
   versionId: string | null | undefined;
   kind?: DocumentKind;
+  newTab?: boolean;
 }) {
   const context = useDocumentContext()(kind);
   if (!isUuid(versionId)) return null;
-  return <Link href={withDocumentReturn(extractionListHref(versionId), context)}>이 버전 내용 읽기</Link>;
+  const href = withDocumentReturn(extractionListHref(versionId), context);
+  if (newTab) return <a href={href} target="_blank" rel="noopener noreferrer">이 버전 내용 읽기 (새 탭)</a>;
+  return <Link href={href}>이 버전 내용 읽기</Link>;
 }
