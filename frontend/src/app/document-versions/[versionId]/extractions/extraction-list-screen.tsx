@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { withDocumentReturn, type DocumentReturn } from "@/lib/document-return";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
@@ -38,10 +39,13 @@ function mutationMessage(status: number, data: unknown, fallback: string): strin
 
 const pendingListCreates = new Map<string, ExtractionCreateAttempt>();
 
-export function InvalidExtractionList({ versionId }: { versionId: string }) {
+export function InvalidExtractionList({ versionId, documentReturn }: {
+  versionId: string;
+  documentReturn: DocumentReturn | null;
+}) {
   return <section className="status-card">
     <p role="alert">목록 페이지 주소가 올바르지 않습니다.</p>
-    <p><Link href={extractionListHref(versionId)}>첫 페이지로 이동</Link></p>
+    <p><Link href={withDocumentReturn(extractionListHref(versionId), documentReturn)}>첫 페이지로 이동</Link></p>
   </section>;
 }
 
@@ -49,10 +53,12 @@ export default function ExtractionListScreen({
   versionId,
   page,
   loginUrl,
+  documentReturn,
 }: {
   versionId: string;
   page: number;
   loginUrl: string;
+  documentReturn: DocumentReturn | null;
 }) {
   const router = useRouter();
   const [login, setLogin] = useState<LoginReadiness | null>(null);
@@ -222,7 +228,7 @@ export default function ExtractionListScreen({
       setMessage(response.status === 200
         ? "이전 요청의 현재 상태를 확인했습니다."
         : "읽기 요청을 받았습니다.");
-      router.push(extractionDetailHref(data.id));
+      router.push(withDocumentReturn(extractionDetailHref(data.id), documentReturn));
     } catch (error) {
       if (!shouldApplyExtractionFetch({
         generation: current, currentGeneration: generation.current, aborted: abort.signal.aborted,
@@ -271,15 +277,15 @@ export default function ExtractionListScreen({
         <p>{extractionStatusLabel(item.status)}</p>
         {item.status === "FAILED" && item.failureCode && <p role="alert">{extractionFailureLabel(item.failureCode)}</p>}
         {item.status === "SUCCEEDED" && <p>{item.reviewed ? "검토를 마쳤습니다." : "아직 검토하지 않았습니다."}</p>}
-        <p><Link href={extractionDetailHref(item.id)}>결과 보기</Link></p>
+        <p><Link href={withDocumentReturn(extractionDetailHref(item.id), documentReturn)}>결과 보기</Link></p>
       </article>)}
       <nav aria-label="읽기 기록 페이지">
         {page > 0
-          ? <Link href={extractionListHref(versionId, page - 1)}>이전</Link>
+          ? <Link href={withDocumentReturn(extractionListHref(versionId, page - 1), documentReturn)}>이전</Link>
           : <span>이전</span>}
         <span> {page + 1} 페이지 </span>
         {page + 1 < totalPages
-          ? <Link href={extractionListHref(versionId, page + 1)}>다음</Link>
+          ? <Link href={withDocumentReturn(extractionListHref(versionId, page + 1), documentReturn)}>다음</Link>
           : <span>다음</span>}
       </nav>
     </section>
