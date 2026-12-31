@@ -333,11 +333,17 @@ async function exercise(cdp, pageUrl) {
 
   const beforeTyping = mock.list.length;
   const draft = `  ${SEARCH_TERM}  `;
-  await evaluate(cdp, `(() => {
+  const typeSearch = value => evaluate(cdp, `(() => {
     const input = document.querySelector("input[name=q]");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(draft)});
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(value)});
     input.dispatchEvent(new Event("input", { bubbles: true }));
   })()`);
+  await typeSearch("가".repeat(101));
+  await clickText(cdp, "button", "검색");
+  await waitIdle(cdp, ui => ui.alert.includes("100자"), 5000, "search length");
+  if (mock.list.length !== beforeTyping) throw new Error("Invalid search sent");
+  pass("search-length-error-local");
+  await typeSearch(draft);
   await new Promise(resolve => setTimeout(resolve, 500));
   const typed = await readUi(cdp);
   if (mock.list.length !== beforeTyping || new URL(typed.href).searchParams.has("q") || typed.searchTerm !== draft) {
@@ -384,6 +390,10 @@ async function exercise(cdp, pageUrl) {
   pass("page-reload-restores-url-controls");
 
   mock.mode = "empty";
+  await go(cdp, listUrl + "?q=missing");
+  await waitIdle(cdp, ui => ui.status.includes("검색 결과가 없습니다") && ui.cards.length === 0
+    && ui.searchTerm === "missing" && ui.body.includes("검색 지우기"), 15000, "empty search");
+  pass("search-empty-clearable");
   await go(cdp, listUrl);
   const empty = await waitIdle(cdp, (ui) => ui.status.includes("이 조건에 맞는 지원이 없습니다.") && ui.cards.length === 0, 15000, "empty result");
   if (empty.status.includes("불러오지 못했습니다") || empty.alert) throw new Error("empty result was not distinct");

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   applicationsHref,
   apiListSearch,
+  validListSearch,
   UI_LIST_DEFAULTS,
   withListFilters,
   withListPage,
@@ -35,66 +36,64 @@ const SORT_OPTIONS: { value: ListSort; label: string }[] = [
   { value: "DEADLINE", label: "마감 가까운 순" },
   { value: "NEWEST", label: "최근 등록 순" },
 ];
-const SEARCH_MAX_CODE_POINTS = 100;
-const SEARCH_EMPTY_MESSAGE = "검색어와 선택한 조건에 맞는 지원이 없습니다. 다른 회사명이나 공고 제목으로 찾아보거나 검색을 지워 주세요.";
-const SEARCH_CONTROL_MESSAGE = "검색어에 사용할 수 없는 문자가 있습니다.";
-const SEARCH_LENGTH_MESSAGE = "검색어는 100자까지 입력할 수 있습니다.";
+const SEARCH_EMPTY_MESSAGE = "검색 결과가 없습니다. 지원 상태와 마감 조건을 확인하거나 다른 검색어를 입력해 주세요.";
 
-type ListQuery = ApplicationListQuery & { q?: string };
+function ListSearch({ query }: { query: ApplicationListQuery }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(query.q ?? "");
+  const [searchError, setSearchError] = useState("");
 
-function appliedSearch(query: ApplicationListQuery): string {
-  const value = (query as ListQuery).q;
-  return typeof value === "string" ? value : "";
-}
-
-function withSearch(query: ApplicationListQuery, q: string | undefined): ApplicationListQuery {
-  const apply = withListFilters as (
-    current: ApplicationListQuery,
-    next: Partial<Pick<ApplicationListQuery, "submissionStatus" | "sort" | "deadline" | "size">> & {
-      q?: string;
-    },
-  ) => ApplicationListQuery;
-  return apply(query, { q });
-}
-
-function unicodeCodePointCount(value: string): number {
-  return [...value].length;
-}
-
-function hasC0OrDel(value: string): boolean {
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code <= 0x1f || code === 0x7f) return true;
+  function apply(value: string) {
+    if (!validListSearch(value)) {
+      setSearchError("제어문자 없이 100자 이내로 입력해 주세요.");
+      return;
+    }
+    const q = value.trim();
+    setDraft(q);
+    setSearchError("");
+    router.push(applicationsHref(withListFilters(query, { q: q || undefined })));
   }
-  return false;
-}
 
-function searchIssue(value: string): string {
-  if (hasC0OrDel(value)) return SEARCH_CONTROL_MESSAGE;
-  if (unicodeCodePointCount(value) > SEARCH_MAX_CODE_POINTS) return SEARCH_LENGTH_MESSAGE;
-  return "";
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    apply(draft);
+  }
+
+  return <form className={styles.search} role="search" onSubmit={submitSearch}>
+      <label htmlFor="application-list-q">회사명 또는 공고 제목
+        <input
+          id="application-list-q"
+          name="q"
+          type="search"
+          placeholder="예: 백엔드, 기업명"
+          value={draft}
+          autoComplete="off"
+          aria-invalid={searchError ? true : undefined}
+          aria-describedby={searchError ? "application-list-q-error" : undefined}
+          onChange={event => {
+            setDraft(event.target.value);
+            if (searchError) setSearchError("");
+          }}
+        />
+      </label>
+      <button type="submit">검색</button>
+      {query.q && <button type="button" className={styles.clear} onClick={() => apply("")}>검색 지우기</button>}
+      {searchError && <p id="application-list-q-error" className={styles.error} role="alert">{searchError}</p>}
+    </form>;
 }
 
 export default function ApplicationList({ query }: { query: ApplicationListQuery }) {
   const router = useRouter();
-  const appliedQ = appliedSearch(query);
-  const searchActive = appliedQ.length > 0;
+  const appliedQ = query.q ?? "";
   const [items, setItems] = useState<ApplicationSummary[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [message, setMessage] = useState("불러오는 중입니다.");
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const [draft, setDraft] = useState(appliedQ);
-  const [searchError, setSearchError] = useState("");
   const generation = useRef(0);
   const loadedKey = useRef("");
-  const queryKey = `${query.page}|${query.size}|${query.submissionStatus}|${query.sort}|${query.deadline}|${appliedQ}`;
-
-  useEffect(() => {
-    setDraft(appliedQ);
-    setSearchError("");
-  }, [appliedQ]);
+  const queryKey = apiListSearch(query);
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -167,51 +166,8 @@ export default function ApplicationList({ query }: { query: ApplicationListQuery
     router.push(applicationsHref(withListFilters(query, next)));
   }
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = draft.trim();
-    if (!trimmed) {
-      setDraft("");
-      setSearchError("");
-      if (searchActive) router.push(applicationsHref(withSearch(query, undefined)));
-      return;
-    }
-    const issue = searchIssue(trimmed);
-    if (issue) {
-      setSearchError(issue);
-      return;
-    }
-    setDraft(trimmed);
-    setSearchError("");
-    router.push(applicationsHref(withSearch(query, trimmed)));
-  }
-
-  function clearSearch() {
-    setDraft("");
-    setSearchError("");
-    router.push(applicationsHref(withSearch(query, undefined)));
-  }
-
   return <>
-    <form className={styles.search} role="search" onSubmit={submitSearch}>
-      <label htmlFor="application-list-q">회사명 또는 공고 제목
-        <input
-          id="application-list-q"
-          name="q"
-          value={draft}
-          autoComplete="off"
-          aria-invalid={searchError ? true : undefined}
-          aria-describedby={searchError ? "application-list-q-error" : undefined}
-          onChange={event => {
-            setDraft(event.target.value);
-            if (searchError) setSearchError("");
-          }}
-        />
-      </label>
-      <button type="submit">검색</button>
-      {searchActive && <button type="button" className={styles.clear} onClick={clearSearch}>검색 지우기</button>}
-      {searchError && <p id="application-list-q-error" className={styles.error} role="alert">{searchError}</p>}
-    </form>
+    <ListSearch key={appliedQ} query={query} />
     <form className="list-filters" onSubmit={event => event.preventDefault()}>
       <label>지원 상태
         <select value={query.submissionStatus} onChange={event => changeFilters({ submissionStatus: event.target.value as SubmissionStatusFilter })}>
