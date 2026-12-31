@@ -694,6 +694,18 @@ async function exerciseCollection(cdp, origin) {
     pass("collection-displays-capability-a");
   } else fail("collection-displays-capability-a", shownA.slice(0, 240));
 
+  const tabsReady = await evaluate(cdp, `[["RESUME", "${RESUME_VER_ID}"], ["COVER_LETTER", "${COVER_VER_ID}"]]
+    .every(([kind, version]) => {
+      const select = document.getElementById("extraction-" + kind);
+      const links = [...(select?.closest("article")?.querySelectorAll("a") ?? [])];
+      const expected = ["/document-versions/" + version + "/extractions", "/extractions/" + select?.value];
+      return select?.value && expected.every(path => links.some(a => a.getAttribute("href") === path
+        && a.target === "_blank" && a.relList.contains("noopener") && a.relList.contains("noreferrer")
+        && a.getClientRects().length && a.innerText.includes("새 탭")));
+    })`);
+  if (tabsReady) pass("collection-reading-links-new-tabs");
+  else fail("collection-reading-links-new-tabs", "Check reading links against selected versions and results");
+
   const createIdle = await buttonState(cdp, "수정안 생성 요청");
   if (createIdle.present && createIdle.disabled) pass("collection-requires-both-consents-initially");
   else fail("collection-requires-both-consents-initially", JSON.stringify(createIdle));
