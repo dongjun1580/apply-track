@@ -92,13 +92,48 @@ async function check(cdp) {
     b => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled).click()`);
   const cards = () => evaluate(cdp, `[...document.querySelectorAll(".question-summary strong")].map(x => x.textContent)`);
   const visible = label => waitFor(async () => (await text()).includes(label), 20000, label);
-  await cdp.send("Page.navigate", { url: `http://localhost:3000/applications/${app}/preparation` });
+  const listQ = "합성 검색";
+  const listValue = new URLSearchParams({ page: "2", sort: "NEWEST", q: listQ }).toString();
+  const listLabels = ["지원 목록", "지원 상세", "기본 문서 선택", "캡처 판독 이력", "자기소개서 초안", "수정안 생성"];
+  const listNav = () => evaluate(cdp, `[...document.querySelectorAll("a")].flatMap(a => {
+    const text = a.textContent.trim();
+    return ${JSON.stringify(listLabels)}.includes(text) ? [{ text, href: a.getAttribute("href") || "" }] : [];
+  })`);
+  async function assertListNav() {
+    const items = await listNav();
+    const href = label => {
+      const found = items.find(item => item.text === label);
+      assert.ok(found?.href, label);
+      return new URL(found.href, "http://localhost:3000");
+    };
+    for (const [label, path] of [["지원 목록", "/applications"], ["지원 상세", `/applications/${app}`]]) {
+      const url = href(label);
+      assert.equal(url.pathname, path);
+      assert.equal(url.searchParams.has("list"), false);
+      assert.equal(url.searchParams.toString(), listValue);
+    }
+    for (const [label, path] of [
+      ["기본 문서 선택", `/applications/${app}/preparation/sources`],
+      ["캡처 판독 이력", `/applications/${app}/preparation/capture-history`],
+      ["자기소개서 초안", `/applications/${app}/letters`],
+      ["수정안 생성", `/applications/${app}/letter-generations`],
+    ]) {
+      const url = href(label);
+      assert.equal(url.pathname, path);
+      assert.equal(url.searchParams.get("list"), listValue);
+    }
+  }
+  await cdp.send("Page.navigate", {
+    url: `http://localhost:3000/applications/${app}/preparation?${new URLSearchParams({ list: listValue })}`,
+  });
   await visible("3개 문항으로 나눠서 추가");
   assert.deepEqual(await cards(), []);
   await click("3개 문항으로 나눠서 추가");
   await waitFor(async () => (await cards()).length === 3, 5000, "three questions");
   assert.deepEqual(await cards(), prompts);
   pass("ocr-split-without-preamble");
+  await assertListNav();
+  pass("list-context-nav-hrefs");
   await click("3개 문항으로 나눠서 추가");
   await visible("이미 추가한 문항");
   assert.deepEqual(await cards(), prompts);
@@ -132,6 +167,8 @@ async function check(cdp) {
   assert.deepEqual(await cards(), prompts);
   assert.ok((await text()).includes("450자"));
   pass("reload-restores-edited-questions");
+  await assertListNav();
+  pass("list-context-reload-keeps-hrefs");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
   await visible("3개 문항으로 나눠서 추가");
   assert.ok(await evaluate(cdp, "document.documentElement.scrollWidth <= innerWidth + 1"));

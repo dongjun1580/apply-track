@@ -8,6 +8,7 @@ import {
   isCanonicalApiListPath,
   applicationsHref,
   applicationDetailHref,
+  applicationNavigationHref,
   listReturnHref,
   parseListQuery,
   parseUiPageSearchParams,
@@ -171,5 +172,30 @@ test("detail links preserve list controls and literal search terms across a relo
 test("direct detail visits and invalid return conditions lead to the default list", () => {
   for (const raw of [{}, { page: "-1" }, { q: ["a", "b"] }, { returnTo: "https://example.invalid" }]) {
     assert.equal(listReturnHref(raw), "/applications");
+  }
+});
+
+test("application workflow keeps list filters separate from child pagination", () => {
+  const id = "12345678-1234-1234-1234-123456789012";
+  const detail = "/applications/" + id;
+  const search = uiListSearch({ ...UI_LIST_DEFAULTS, page: 5, size: 10, sort: "NEWEST",
+    deadline: "TODAY", submissionStatus: "ALL", q: "C++ 100% & 개발#?list=x" });
+  const context = new URLSearchParams({ list: search }).toString();
+  for (const child of ["edit", "preparation", "preparation/sources", "preparation/capture-history",
+    "letters", "letter-generations", "progress", "planning"]) {
+    const path = detail + "/" + child;
+    assert.equal(applicationNavigationHref(id, detail, search, path), path + "?" + context);
+    const back = href => applicationNavigationHref(id, path, "page=1&" + context, href);
+    assert.equal(back(detail), detail + "?" + search);
+    assert.equal(back("/applications"), "/applications?" + search);
+    assert.equal(back(path + "?page=2#top"), path + "?page=2&" + context + "#top");
+    assert.equal(back("/documents"), "/documents");
+    assert.equal(back("/applications/another"), "/applications/another");
+  }
+});
+
+test("invalid or absent workflow context does not affect navigation", () => {
+  for (const raw of ["", "page=5", "list=q%3Da&list=q%3Db", "list=page%3D-1", "list=https://example.invalid"]) {
+    assert.equal(applicationNavigationHref("id", "/applications/id/edit", raw, "/applications"), "/applications");
   }
 });

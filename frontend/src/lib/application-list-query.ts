@@ -165,3 +165,24 @@ export function isCanonicalApiListPath(path: string): boolean {
   const parsed = parseListQuery(url.searchParams, API_LIST_DEFAULTS);
   return parsed.ok && apiListPath(parsed.query) === path;
 }
+
+// Child screens have independent paging keys. Carry only normalized list filters, never a return URL.
+export function applicationNavigationHref(id: string, pathname: string, search: string, href: string): string {
+  const detail = "/applications/" + id;
+  const destination = href.split(/[?#]/, 1)[0];
+  if (destination !== "/applications" && destination !== detail && !destination.startsWith(detail + "/")) return href;
+  const params = new URLSearchParams(search);
+  const nested = params.getAll("list");
+  if (pathname !== detail && (nested.length !== 1 || !pathname.startsWith(detail + "/"))) return href;
+  const parsed = parseListQuery(pathname === detail ? params : new URLSearchParams(nested[0]), UI_LIST_DEFAULTS);
+  if (!parsed.ok) return href;
+  const filters = uiListSearch(parsed.query);
+  if (!filters) return href;
+  const target = new URL(href, "http://app.invalid");
+  if (destination === "/applications" || destination === detail) {
+    target.search = filters;
+  } else {
+    target.searchParams.set("list", filters);
+  }
+  return target.pathname + target.search + target.hash;
+}

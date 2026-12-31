@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/applications/application-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isApplication, type ApplicationDetail } from "@/lib/application-response";
