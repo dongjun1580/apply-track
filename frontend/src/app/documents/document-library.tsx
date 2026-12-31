@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import type { parseDocumentReturn } from "@/lib/document-return";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isUuid } from "@/lib/application-response";
 import { koreanError, problemOf, readCsrf, readJson } from "@/lib/browser-api";
@@ -23,7 +25,11 @@ function FileFacts({ file, versionNo, versionId }: { file: FileInfo; versionNo?:
   </p>;
 }
 
-export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
+export default function DocumentLibrary({ loginUrl, returnTo }: {
+  loginUrl: string;
+  returnTo: ReturnType<typeof parseDocumentReturn>;
+}) {
+  const initialKind = returnTo?.kind ?? "RESUME";
   const [login, setLogin] = useState<LoginReadiness | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
   const [authReload, setAuthReload] = useState(0);
@@ -33,7 +39,7 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
   const [reload, setReload] = useState(0);
   const [listMessage, setListMessage] = useState("불러오는 중입니다.");
   const [listFailed, setListFailed] = useState(false);
-  const [kind, setKind] = useState<DocumentKind>("RESUME");
+  const [kind, setKind] = useState<DocumentKind>(initialKind);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<FileInfo | null>(null);
@@ -169,7 +175,7 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
       }
       createAttempt.current = null;
       uploadAttempt.current = null;
-      setFile(null); setUploaded(null); setTitle(""); setKind("RESUME"); setFileInputKey(value => value + 1);
+      setFile(null); setUploaded(null); setTitle(""); setKind(initialKind); setFileInputKey(value => value + 1);
       setMessage("기본 서류를 목록에 저장했습니다.");
       setReload(value => value + 1);
     } catch (error) {
@@ -181,7 +187,18 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
     }
   }
 
+  function guardReturn(event: { preventDefault(): void }) {
+    if (!returnTo) return;
+    if (busy || ((file || title.trim()) && !window.confirm("저장하지 않은 파일 선택과 표시 이름이 사라집니다. 이동할까요?"))) {
+      event.preventDefault();
+    }
+  }
+
   return <>
+    <p className="nav-links">
+      <Link href={returnTo?.listHref ?? "/applications"} onNavigate={guardReturn}>지원 목록</Link>
+      <Link href="/applications/new" onNavigate={guardReturn}>새 지원 등록</Link>
+    </p>
     <section aria-label="로그인 상태">
       <p role="status">{authFailed ? "로그인 상태를 확인하지 못했습니다. 다시 확인해 주세요."
         : !login ? "로그인 상태를 확인하는 중입니다."
@@ -195,6 +212,7 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
     </section>
     <form onSubmit={createDocument} className="status-card" aria-labelledby="new-document-heading">
       <h2 id="new-document-heading">기본 서류 등록</h2>
+      {returnTo && <p className="note">등록 후 기본 문서 선택으로 돌아가 이 지원에 쓸 파일을 직접 선택하고 저장해 주세요.</p>}
       <p>PDF 또는 DOCX, 파일당 10MB까지 올릴 수 있습니다. 파일을 올린 뒤 이력서 또는 자기소개서와 표시 이름을 저장합니다.</p>
       <p>
         <label htmlFor="document-file">파일</label>
@@ -220,6 +238,11 @@ export default function DocumentLibrary({ loginUrl }: { loginUrl: string }) {
       </p>
       <button type="submit" disabled={busy || login?.kind !== "signed-in"}>{busy ? "저장 중" : "기본 서류 저장"}</button>
       <p role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
+      {returnTo && <p className="nav-links">
+        <Link href={returnTo.sourcesHref} onNavigate={guardReturn} aria-disabled={busy}>
+          기본 문서 선택으로 돌아가기
+        </Link>
+      </p>}
     </form>
 
     <section aria-labelledby="library-heading">
