@@ -53,6 +53,9 @@ const FULL_PAGE0 = [...PAGE0, ...Array.from({ length: 12 }, (_, index) => item(
   `추가합성공고${index}`, { kind: "OPEN", date: null, closesAt: null },
 ))];
 const SEARCH_TERM = "백엔드 C++ & 100%";
+const EDIT_MEMO = "검색 목록 복귀 확인";
+let allowEdit = false;
+let savedEdit = null;
 const PAGE1 = [item(IDS.page1, "두번째페이지공고", { kind: "OPEN", date: null, closesAt: null })];
 const mock = { mode: "ok", list: [], lastItems: [], details: [], writes: 0, unexpected: 0, pending: 0 };
 const counters = { pass: 0, fail: 0 };
@@ -134,6 +137,14 @@ async function fulfill(cdp, requestId, response) {
 async function handleApi(cdp, params, parsed) {
   const method = String(params.request?.method || "GET").toUpperCase();
   const pathname = parsed.pathname;
+  if (allowEdit && !savedEdit && method === "PUT" && pathname === `/api/applications/${IDS.today}` && !parsed.search) {
+    const csrf = Object.entries(params.request.headers).find(([key]) => key.toLowerCase() === "x-csrf-token");
+    const body = JSON.parse(params.request.postData);
+    if (csrf?.[1] !== "synthetic-csrf" || body.memo !== EDIT_MEMO || body.postingTitle !== SEARCH_TERM
+        || body.revision !== 1 || "list" in body || "q" in body) throw new Error("Invalid synthetic edit request");
+    savedEdit = { ...mock.lastItems[0], ...body, revision: 2, submittedPosting: null };
+    return fulfill(cdp, params.requestId, json(200, savedEdit));
+  }
   if (method !== "GET" && method !== "HEAD") {
     mock.writes += 1;
     await cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
@@ -165,6 +176,7 @@ async function handleApi(cdp, params, parsed) {
     }
     const summary = mock.lastItems.find(item => item.id === id);
     if (!summary) return fulfill(cdp, params.requestId, json(404, { code: "NOT_FOUND" }));
+    if (savedEdit?.id === id) return fulfill(cdp, params.requestId, json(200, savedEdit));
     const body = { ...summary, sourceUrl: null, jobDescription: "합성업무본문",
       qualifications: null, memo: null, submittedPosting: null };
     return fulfill(cdp, params.requestId, json(200, body));
@@ -222,6 +234,7 @@ async function readUi(cdp) {
     return {
       href: location.href,
       searchTerm: document.querySelector("input[name=q]")?.value,
+      editReady: !!document.querySelector("#edit-memo:enabled") && !!document.querySelector("button[type=submit]:enabled"),
       status: [...document.querySelectorAll("[role='status']")].map((el) => el.textContent || "").join("\\n"),
       alert: [...document.querySelectorAll("[role='alert']")].map((el) => el.textContent || "").join("\\n"),
       selects,
@@ -294,6 +307,45 @@ async function exerciseListDetailReturn(cdp, { id, title, query, restored, name 
     15000, name + " return");
   assertQuery(query, name + "-return");
   pass(name + "-return-restores-query-controls-cards");
+}
+
+async function exerciseEditReturn(cdp, query) {
+  const list = new URL((await readUi(cdp)).href);
+  const detail = list.origin + "/applications/" + IDS.today;
+  const onDetail = ui => ui.href === detail + list.search && ui.cards[0]?.title === SEARCH_TERM;
+  const onEdit = ui => ui.editReady && ui.href.startsWith(detail + "/edit?")
+    && new URL(ui.href).searchParams.get("list") === list.search.slice(1);
+  await clickText(cdp, "article.status-card h2 a", SEARCH_TERM);
+  await waitIdle(cdp, onDetail, 15000, "detail before edit");
+  await clickText(cdp, "a", "지원 내용 수정");
+  await waitIdle(cdp, onEdit, 15000, "edit with list context");
+  const beforeReload = mock.details.length;
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitIdle(cdp, ui => mock.details.length > beforeReload && onEdit(ui), 15000, "edit after reload");
+  await clickText(cdp, "a", "지원 상세");
+  await waitIdle(cdp, onDetail, 15000, "edit cancel");
+  pass("edit-reload-cancel-preserves-search");
+
+  await clickText(cdp, "a", "지원 내용 수정");
+  await waitIdle(cdp, onEdit, 15000, "edit before save");
+  await evaluate(cdp, `(() => {
+    const input = document.getElementById("edit-memo");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(input, ${JSON.stringify(EDIT_MEMO)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  allowEdit = true;
+  try {
+    await clickText(cdp, "button", "지원 내용 저장");
+    await waitIdle(cdp, ui => savedEdit && onDetail(ui) && ui.body.includes(EDIT_MEMO), 15000, "saved edit detail");
+  } finally {
+    allowEdit = false;
+  }
+  pass("edit-save-preserves-detail-query");
+  await clickText(cdp, "a", "지원 목록");
+  await waitIdle(cdp, ui => ui.href === list.href && ui.searchTerm === SEARCH_TERM
+    && ui.cards[0]?.title === SEARCH_TERM && ui.selects.join() === "PREPARING,ALL,NEWEST", 15000, "edit list return");
+  assertQuery(query, "edit-return");
+  pass("edit-save-restores-search-list");
 }
 
 async function go(cdp, url) {
@@ -427,6 +479,7 @@ async function exercise(cdp, pageUrl) {
       && new URL(ui.href).searchParams.get("q") === SEARCH_TERM,
   });
 
+  await exerciseEditReturn(cdp, searchQuery);
   await clickText(cdp, "button, a", "검색 지우기");
   await waitIdle(cdp, ui => ui.cards.length === 20 && ui.searchTerm === ""
     && !new URL(ui.href).searchParams.has("q"), 15000, "cleared search");
@@ -496,7 +549,7 @@ async function exercise(cdp, pageUrl) {
   if (mock.writes !== 0) throw new Error(`unexpected writes: ${mock.writes}`);
   if (mock.unexpected !== 0) throw new Error(`unexpected API calls: ${mock.unexpected}`);
   if (mock.details.some((entry) => entry.search)) throw new Error("detail API received a query string");
-  pass("no-writes");
+  pass("no-unexpected-writes");
 }
 
 async function main() {
