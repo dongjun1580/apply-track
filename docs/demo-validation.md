@@ -4,12 +4,12 @@
 
 ## 합성 브라우저 검사
 
-프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **269조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 281개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
+프론트만 실행한 뒤 `node scripts/check-browser-suite.mjs`로 11개 묶음을 한 번에 돌린다. 최근 결과는 **276조건** 통과다. 통합 실행 명령은 `node scripts/check-demo.mjs`이며 단위 283개·lint·typecheck가 통과했다. 실제 Google·사람인·Gemini·Gmail·DB 호출은 없다.
 
 | 사용자 흐름 | 재실행 스크립트 | 최근 결과와 범위 |
 |---|---|---|
 | 공고 본문 붙여넣기·추출 확인 | `scripts/check-pasted-posting-browser.mjs` | 14조건. 붙여넣기 우선·선택 주소·합성 자동 조회 실패 뒤 내용 보존 |
-| 지원 목록·마감 강조·필터·페이지 | `scripts/check-application-list-browser.mjs` | 26조건. 회사명·제목 검색 입력과 제출, URL 복원·초기화, 길이와 빈 결과 안내, 계산된 빨강/주황, 한국 시각, URL 복원·오류/재시도 |
+| 지원 목록·마감 강조·필터·페이지 | `scripts/check-application-list-browser.mjs` | 33조건. 상세 진입·새로고침·복귀 시 검색어·페이지 유지와 사라진 페이지 보정, 회사명·제목 검색 입력과 제출, URL 복원·초기화, 길이와 빈 결과 안내, 계산된 빨강/주황, 한국 시각, URL 복원·오류/재시도 |
 | 지원 서류 선택과 이전 버전 보존 | `scripts/check-source-picker-browser.mjs` | 10조건. 이력서 변경 시 자기소개서 유지, 실패 재시도·재조회·읽기 전용·모바일 |
 | 캡처 판독 결과 → 문항 분리·저장 | `scripts/check-preparation-browser.mjs` | 8조건. 중복 방지·제한 수정·저장 실패와 동일 요청 재시도·새로고침·모바일 너비. 실제 이미지 판독은 범위 밖이다. |
 | 문항 확인→직접 초안→중간 저장→확정·복사 | `scripts/check-letter-workflow-browser.mjs` | 23조건. API와 클립보드 모두 합성. 답변 검토 한 항목, 실시간 분량, 375px |
