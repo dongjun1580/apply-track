@@ -5,6 +5,7 @@ import {
   API_LIST_DEFAULTS,
   UI_LIST_DEFAULTS,
   apiListPath,
+  isCanonicalApiListPath,
   applicationsHref,
   parseListQuery,
   parseUiPageSearchParams,
@@ -130,4 +131,26 @@ test("rejects oversized numeric page and size even with long leading zeros", () 
   for (const search of invalid) {
     assert.equal(parse(search).ok, false, search);
   }
+});
+
+test("company or title search round trips with literal reserved characters and resets paging", () => {
+  const q = "백엔드 C++ & 100%_#?=개발";
+  const parsed = parseUiPageSearchParams({ q: "  " + q + "  ", page: "2", deadline: "SOON" });
+  assert.equal(parsed.ok, true);
+  const query = parsed.query;
+  assert.equal(query.q, q);
+  assert.deepEqual(parse(uiListSearch(query), UI_LIST_DEFAULTS), parsed);
+  assert.equal(isCanonicalApiListPath(apiListPath(query)), true);
+  assert.deepEqual(parse(apiListPath(query).split("?")[1]), parsed);
+  assert.equal(withListPage(query, 4).q, q);
+  assert.equal(withListFilters(query, { sort: "NEWEST" }).q, q);
+  assert.equal(applicationsHref(withListFilters(query, { q: undefined })), "/applications?deadline=SOON");
+});
+
+test("rejects duplicate, empty, control and oversized terms, counting Unicode code points", () => {
+  for (const q of ["", "  ", "a\n", "\u007f", "x\u0000", "😀".repeat(101)]) {
+    assert.equal(parseUiPageSearchParams({ q }).ok, false);
+  }
+  assert.equal(parse("q=a&q=b").ok, false);
+  assert.equal(parseUiPageSearchParams({ q: "😀".repeat(100) }).ok, true);
 });
